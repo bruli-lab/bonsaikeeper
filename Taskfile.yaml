@@ -1,0 +1,139 @@
+version: '3'
+
+vars:
+  APP: 'bonsai-keeper'
+  GOLANGCI_LINT_VERSION: 'v2.15.0'
+  DOCKER_COMPOSE: 'docker compose'
+
+tasks:
+  default:
+    desc: Show available tasks
+    cmds:
+      - task --list
+
+  docker-up:
+    desc: Start the app (with air), PostgreSQL and LGTM with Docker Compose
+    cmds:
+      - echo "🚀 Starting services with Docker Compose..."
+      - '{{.DOCKER_COMPOSE}} up -d --build'
+      - echo "🌳 bonsaiKeeper at http://localhost:8095, Grafana at http://localhost:3004"
+
+  docker-down:
+    desc: Stop and remove Docker Compose services
+    cmds:
+      - echo "🛑 Stopping and removing Docker Compose services..."
+      - '{{.DOCKER_COMPOSE}} down'
+
+  docker-logs:
+    desc: Follow the app logs
+    cmds:
+      - '{{.DOCKER_COMPOSE}} logs -f app'
+
+  docker-ps:
+    desc: Show active Docker Compose services
+    cmds:
+      - echo "📋 Active services:"
+      - '{{.DOCKER_COMPOSE}} ps'
+
+  run:
+    desc: Run the app locally with the PostgreSQL and LGTM containers (needs a .env file, see .env.example)
+    dotenv:
+      - .env
+    preconditions:
+      - sh: test -f .env
+        msg: "Create .env from .env.example"
+    cmds:
+      - echo "🚀 Starting PostgreSQL and LGTM..."
+      - '{{.DOCKER_COMPOSE}} up -d --wait postgres lgtm'
+      - echo "🌳 Running bonsaiKeeper at http://localhost:8095..."
+      - go run ./cmd/bonsai-keeper
+
+  fmt:
+    desc: Format code with gofumpt
+    cmds:
+      - echo "👉 Formatting code with gofumpt..."
+      - go tool gofumpt -w .
+
+  fmt-check:
+    desc: Fail if any file is not formatted with gofumpt
+    cmds:
+      - |
+        set -euo pipefail
+        echo "👉 Checking format with gofumpt..."
+        unformatted="$(go tool gofumpt -l .)"
+        if [ -n "${unformatted}" ]; then
+          echo "❌ Files not formatted:"
+          echo "${unformatted}"
+          exit 1
+        fi
+
+  generate:
+    desc: Generate mocks with moq
+    cmds:
+      - echo "🔧 Generating mocks..."
+      - go generate ./...
+
+  security:
+    desc: Check Go vulnerabilities
+    cmds:
+      - echo "👉 Check security"
+      - go tool govulncheck ./...
+
+  install-lint:
+    desc: Install golangci-lint
+    cmds:
+      - echo "🔧 Installing golangci-lint {{.GOLANGCI_LINT_VERSION}}..."
+      - go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@{{.GOLANGCI_LINT_VERSION}}
+
+  lint:
+    desc: Run golangci-lint
+    deps:
+      - install-lint
+    cmds:
+      - echo "🚀 Executing golangci-lint..."
+      - golangci-lint run ./...
+
+  test:
+    desc: Run unit tests with race detector and coverage
+    cmds:
+      - |
+        set -euo pipefail
+        echo "🧪 Running unit tests..."
+        go test -race -count=1 -cover -coverprofile=coverage.out -json ./... | go tool tparse -all
+
+  test-infra:
+    desc: Run infra tests (PostgreSQL in testcontainers, needs Docker)
+    cmds:
+      - |
+        set -euo pipefail
+        echo "🧪 Running infra tests..."
+        go test -race -count=1 -tags=infra -json ./internal/infra/... | go tool tparse -all
+
+  test-functional:
+    desc: Run functional tests (builds the app and runs it against PostgreSQL in testcontainers, needs Docker)
+    cmds:
+      - |
+        set -euo pipefail
+        echo "🧪 Running functional tests..."
+        go test -count=1 -tags=functional -timeout 5m -json ./tests/functional/... | go tool tparse -all
+
+  coverage:
+    desc: Open the HTML coverage report of the last unit test run
+    cmds:
+      - go tool cover -html=coverage.out
+
+  clean:
+    desc: Clean local artifacts
+    cmds:
+      - echo "🧹 Cleaning local artifacts..."
+      - rm -rf bin dist tmp coverage coverage.out .*cache || true
+      - go clean -testcache
+
+  check:
+    desc: Run format, lint, security and unit tests
+    cmds:
+      - task: fmt
+      - task: lint
+      - task: security
+      - task: test
+      - echo "✅ Format, linter, security and tests success."

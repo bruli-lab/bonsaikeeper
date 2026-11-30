@@ -1,0 +1,101 @@
+package config_test
+
+import (
+	"log/slog"
+	"testing"
+	"time"
+
+	"github.com/bruli-lab/bonsaiKeeper/internal/config"
+	"github.com/stretchr/testify/require"
+)
+
+func setRequiredEnv(t *testing.T) {
+	t.Helper()
+	for key, value := range map[string]string{
+		"SERVER_HOST": ":8080",
+		"LOG_LEVEL":   "debug",
+		"DB_HOST":     "localhost",
+		"DB_NAME":     "bonsai_keeper",
+		"DB_USER":     "bonsai",
+		"DB_PASSWORD": "p@ss:/word",
+	} {
+		t.Setenv(key, value)
+	}
+}
+
+func TestNew(t *testing.T) {
+	t.Run(`Given only the required environment variables,
+	when New function is called,
+	then it returns a config with the defaults`, func(t *testing.T) {
+		setRequiredEnv(t)
+
+		conf, err := config.New()
+
+		require.NoError(t, err)
+		require.Equal(t, slog.LevelDebug, conf.LogLevel)
+		require.Equal(t, "ca", conf.DefaultLocale)
+		require.True(t, conf.CookieSecure)
+		require.Equal(t, 10*time.Second, conf.ShutdownTimeout)
+		require.Equal(t, 5432, conf.Database.Port)
+		require.Equal(t, "disable", conf.Database.SSLMode)
+	})
+
+	t.Run(`Given a database password with reserved characters,
+	when the database URL is built,
+	then the credentials are escaped`, func(t *testing.T) {
+		setRequiredEnv(t)
+		t.Setenv("DB_PORT", "5442")
+		t.Setenv("DB_SSLMODE", "require")
+
+		conf, err := config.New()
+
+		require.NoError(t, err)
+		require.Equal(t, "postgres://bonsai:p%40ss%3A%2Fword@localhost:5442/bonsai_keeper?sslmode=require", conf.Database.URL())
+	})
+
+	missing := []string{"SERVER_HOST", "LOG_LEVEL", "DB_HOST", "DB_NAME", "DB_USER", "DB_PASSWORD"}
+	for _, key := range missing {
+		t.Run(`Given the required variable `+key+` is empty,
+		when New function is called,
+		then it returns an error`, func(t *testing.T) {
+			setRequiredEnv(t)
+			t.Setenv(key, "")
+
+			_, err := config.New()
+
+			require.Error(t, err)
+		})
+	}
+
+	invalid := []struct {
+		name, key, value string
+		expectedErr      error
+	}{
+		{name: "a port out of range", key: "DB_PORT", value: "70000", expectedErr: config.ErrInvalidDBPort},
+		{name: "an unknown SSL mode", key: "DB_SSLMODE", value: "always", expectedErr: config.ErrInvalidDBSSLMode},
+		{name: "a negative shutdown timeout", key: "SHUTDOWN_TIMEOUT", value: "-1s", expectedErr: config.ErrInvalidShutdownPeriod},
+	}
+	for _, tt := range invalid {
+		t.Run(`Given `+tt.name+`,
+		when New function is called,
+		then it returns a validation error`, func(t *testing.T) {
+			setRequiredEnv(t)
+			t.Setenv(tt.key, tt.value)
+
+			_, err := config.New()
+
+			require.ErrorIs(t, err, tt.expectedErr)
+		})
+	}
+
+	t.Run(`Given an invalid log level,
+	when New function is called,
+	then it returns an error`, func(t *testing.T) {
+		setRequiredEnv(t)
+		t.Setenv("LOG_LEVEL", "loud")
+
+		_, err := config.New()
+
+		require.Error(t, err)
+	})
+}

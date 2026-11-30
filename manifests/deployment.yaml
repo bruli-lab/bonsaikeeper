@@ -1,0 +1,122 @@
+apiVersion: apps/v1
+kind: Deployment
+
+metadata:
+  namespace: bonsai-keeper
+  labels:
+    app: bonsai-keeper
+  name: bonsai-keeper
+
+spec:
+  replicas: 1
+
+  selector:
+    matchLabels:
+      app: bonsai-keeper
+
+  strategy:
+    type: Recreate
+
+  template:
+    metadata:
+      labels:
+        app: bonsai-keeper
+
+    spec:
+      automountServiceAccountToken: false
+
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+
+      containers:
+        - name: bonsai-keeper
+          image: ghcr.io/bruli-lab/bonsaikeeper:v1.0.0
+          imagePullPolicy: IfNotPresent
+
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+
+          ports:
+            - name: http
+              containerPort: 8080
+
+          env:
+            - name: SERVER_HOST
+              value: :8080
+
+            - name: LOG_LEVEL
+              value: info
+
+            - name: DEFAULT_LOCALE
+              value: ca
+
+            - name: COOKIE_SECURE
+              value: "true"
+
+            - name: DB_HOST
+              value: postgres.postgres.svc.cluster.local
+
+            - name: DB_PORT
+              value: "5432"
+
+            - name: DB_NAME
+              value: bonsai_keeper
+
+            - name: DB_SSLMODE
+              value: disable
+
+            - name: DB_USER
+              valueFrom:
+                secretKeyRef:
+                  name: postgres-secret
+                  key: user
+
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: postgres-secret
+                  key: password
+
+            - name: OTEL_EXPORTER_OTLP_ENDPOINT
+              value: http://otel-collector.observability.svc.cluster.local:4318
+
+            - name: OTEL_EXPORTER_OTLP_PROTOCOL
+              value: http/protobuf
+
+            - name: OTEL_TRACES_SAMPLER
+              value: always_on
+
+          startupProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 2
+            failureThreshold: 30
+
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: http
+            periodSeconds: 10
+
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 20
+
+          resources:
+            requests:
+              cpu: 20m
+              memory: 48Mi
+            limits:
+              cpu: 300m
+              memory: 192Mi

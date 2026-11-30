@@ -1,0 +1,57 @@
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile.dev
+    depends_on:
+      postgres:
+        condition: service_healthy
+    init: true
+    ports:
+      - "127.0.0.1:8095:8080"
+    environment:
+      SERVER_HOST: ":8080"
+      LOG_LEVEL: debug
+      DEFAULT_LOCALE: ca
+      COOKIE_SECURE: "false"
+      DB_HOST: postgres
+      DB_PORT: "5432"
+      DB_NAME: bonsai_keeper
+      DB_USER: bonsai
+      DB_PASSWORD: bonsai_dev
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://lgtm:4318
+      OTEL_SERVICE_NAME: bonsai-keeper
+    volumes:
+      - .:/app
+      - go-mod-cache:/home/dev/go/pkg/mod
+
+  postgres:
+    image: postgres:18
+    environment:
+      POSTGRES_DB: bonsai_keeper
+      POSTGRES_USER: bonsai
+      POSTGRES_PASSWORD: bonsai_dev
+    ports:
+      - "127.0.0.1:5442:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U bonsai -d bonsai_keeper"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+  lgtm:
+    image: grafana/otel-lgtm:0.41.2
+    ports:
+      - "127.0.0.1:3004:3000"
+      - "127.0.0.1:4347:4317"
+      - "127.0.0.1:4348:4318"
+    volumes:
+      - lgtm-data:/data
+
+volumes:
+  postgres-data:
+  lgtm-data:
+  go-mod-cache:

@@ -1,0 +1,288 @@
+package web
+
+import (
+	"bytes"
+	"context"
+	"crypto/sha256"
+	"embed"
+	"encoding/hex"
+	"fmt"
+	"html/template"
+	"io/fs"
+	"log/slog"
+	"net/http"
+	"strings"
+	"time"
+
+	"github.com/bruli-lab/bonsaiKeeper/internal/infra/web/i18n"
+	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
+	"go.opentelemetry.io/otel/codes"
+	"go.opentelemetry.io/otel/trace"
+)
+
+//go:generate go tool moq -out readiness_checker_mock_test.go -pkg web_test . ReadinessChecker
+
+const (
+	localeCookie     = "locale"
+	localeCookieAge  = 365 * 24 * time.Hour
+	readinessTimeout = 2 * time.Second
+	pageHome         = "home"
+)
+
+//go:embed views/*.html
+var viewsFS embed.FS
+
+//go:embed static
+var staticFS embed.FS
+
+type ReadinessChecker interface {
+	Ping(ctx context.Context) error
+}
+
+type Options struct {
+	Bundle       *i18n.Bundle
+	Readiness    ReadinessChecker
+	CookieSecure bool
+	Log          *slog.Logger
+}
+
+type app struct {
+	opts   Options
+	pages  map[string]*template.Template
+	assets map[string]string
+}
+
+func NewHandler(opts *Options) (http.Handler, error) {
+	assets, err := assetVersions()
+	if err != nil {
+		return nil, err
+	}
+	a := &app{opts: *opts, assets: assets}
+	if a.pages, err = parsePages(template.FuncMap{"asset": a.asset, "list": list}); err != nil {
+		return nil, err
+	}
+	static, err := fs.Sub(staticFS, "static")
+	if err != nil {
+		return nil, fmt.Errorf("failed to open static files: %w", err)
+	}
+
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /healthz", healthz)
+	mux.HandleFunc("GET /readyz", a.readyz)
+	mux.Handle("GET /static/", cacheStatic(http.StripPrefix("/static/", http.FileServerFS(static))))
+	mux.HandleFunc("GET /{$}", a.home)
+	mux.HandleFunc("POST /locale", a.changeLocale)
+	mux.HandleFunc("/", a.notFound)
+
+	handler := securityHeaders(http.NewCrossOriginProtection().Handler(a.withLocalizer(mux)))
+	return otelhttp.NewHandler(handler, "web", otelhttp.WithSpanNameFormatter(spanName)), nil
+}
+
+func spanName(_ string, r *http.Request) string {
+	if r.Pattern != "" {
+		return r.Pattern
+	}
+	return r.Method + " " + r.URL.Path
+}
+
+func healthz(w http.ResponseWriter, _ *http.Request) {
+	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	_, _ = w.Write([]byte("ok"))
+}
+
+func (a *app) readyz(w http.ResponseWriter, r *http.Request) {
+	ctx, cancel := context.WithTimeout(r.Context(), readinessTimeout)
+	defer cancel()
+	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	if err := a.opts.Readiness.Ping(ctx); err != nil {
+		span := trace.SpanFromContext(ctx)
+		span.RecordError(err)
+		span.SetStatus(codes.Error, err.Error())
+		a.opts.Log.WarnContext(ctx, "Database is not ready", "err", err)
+		w.WriteHeader(http.StatusServiceUnavailable)
+		_, _ = w.Write([]byte("database unavailable"))
+		return
+	}
+	_, _ = w.Write([]byte("ok"))
+}
+
+func (a *app) home(w http.ResponseWriter, r *http.Request) {
+	a.render(w, r, http.StatusOK, &view{Template: "home.html", Page: pageHome, TitleKey: "home.title"})
+}
+
+func (a *app) notFound(w http.ResponseWriter, r *http.Request) {
+	a.render(w, r, http.StatusNotFound, &view{Template: "not_found.html", TitleKey: "error.not_found.title"})
+}
+
+func (a *app) changeLocale(w http.ResponseWriter, r *http.Request) {
+	locale := r.PostFormValue("locale")
+	if !a.opts.Bundle.Supports(locale) {
+		http.Error(w, "unsupported locale", http.StatusBadRequest)
+		return
+	}
+	http.SetCookie(w, &http.Cookie{
+		Name:     localeCookie,
+		Value:    locale,
+		Path:     "/",
+		MaxAge:   int(localeCookieAge.Seconds()),
+		HttpOnly: true,
+		Secure:   a.opts.CookieSecure,
+		SameSite: http.SameSiteLaxMode,
+	})
+	http.Redirect(w, r, localPath(r.PostFormValue("redirect")), http.StatusSeeOther)
+}
+
+func localPath(target string) string {
+	if !strings.HasPrefix(target, "/") || strings.HasPrefix(target, "//") || strings.ContainsAny(target, "\\\r\n") {
+		return "/"
+	}
+	return target
+}
+
+type localizerKey struct{}
+
+func (a *app) withLocalizer(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		preferred := ""
+		if cookie, err := r.Cookie(localeCookie); err == nil {
+			preferred = cookie.Value
+		}
+		localizer := a.opts.Bundle.Localizer(preferred, r.Header.Get("Accept-Language"))
+		w.Header().Set("Content-Language", localizer.Locale())
+		w.Header().Add("Vary", "Accept-Language, Cookie")
+		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), localizerKey{}, localizer)))
+	})
+}
+
+func localizerFrom(ctx context.Context) i18n.Localizer {
+	localizer, _ := ctx.Value(localizerKey{}).(i18n.Localizer)
+	return localizer
+}
+
+func securityHeaders(next http.Handler) http.Handler {
+	const csp = "default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' https://cdn.jsdelivr.net; " +
+		"font-src 'self' https://cdn.jsdelivr.net; img-src 'self' data:; form-action 'self'; frame-ancestors 'none'; base-uri 'self'"
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		h := w.Header()
+		h.Set("Content-Security-Policy", csp)
+		h.Set("X-Content-Type-Options", "nosniff")
+		h.Set("Referrer-Policy", "same-origin")
+		h.Set("X-Frame-Options", "DENY")
+		h.Set("Permissions-Policy", "camera=(self), geolocation=(), microphone=()")
+		next.ServeHTTP(w, r)
+	})
+}
+
+func cacheStatic(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Query().Has("v") {
+			w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+		} else {
+			w.Header().Set("Cache-Control", "no-cache")
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+func assetVersions() (map[string]string, error) {
+	versions := map[string]string{}
+	err := fs.WalkDir(staticFS, "static", func(path string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		data, err := staticFS.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		sum := sha256.Sum256(data)
+		versions[strings.TrimPrefix(path, "static/")] = hex.EncodeToString(sum[:6])
+		return nil
+	})
+	if err != nil {
+		return nil, fmt.Errorf("failed to hash static files: %w", err)
+	}
+	return versions, nil
+}
+
+func (a *app) asset(path string) (string, error) {
+	version, ok := a.assets[path]
+	if !ok {
+		return "", fmt.Errorf("unknown asset %q", path)
+	}
+	return "/static/" + path + "?v=" + version, nil
+}
+
+func list(values ...any) []any {
+	return values
+}
+
+func parsePages(funcs template.FuncMap) (map[string]*template.Template, error) {
+	files, err := fs.Glob(viewsFS, "views/*.html")
+	if err != nil {
+		return nil, fmt.Errorf("failed to list views: %w", err)
+	}
+	pages := make(map[string]*template.Template, len(files))
+	for _, file := range files {
+		name := strings.TrimPrefix(file, "views/")
+		if name == "layout.html" {
+			continue
+		}
+		tpl, err := template.New(name).Funcs(funcs).ParseFS(viewsFS, "views/layout.html", file)
+		if err != nil {
+			return nil, fmt.Errorf("failed to parse view %s: %w", name, err)
+		}
+		pages[name] = tpl
+	}
+	return pages, nil
+}
+
+type view struct {
+	Template string
+	Page     string
+	TitleKey string
+	Data     any
+}
+
+type localeOption struct {
+	Code   string
+	Active bool
+}
+
+type pageData struct {
+	i18n.Localizer
+	Page    string
+	Title   string
+	Path    string
+	Locales []localeOption
+	Data    any
+}
+
+func (a *app) render(w http.ResponseWriter, r *http.Request, status int, v *view) {
+	ctx := r.Context()
+	localizer := localizerFrom(ctx)
+	tpl, ok := a.pages[v.Template]
+	if !ok {
+		a.opts.Log.ErrorContext(ctx, "Unknown view", "template", v.Template)
+		http.Error(w, "internal server error", http.StatusInternalServerError)
+		return
+	}
+	data := pageData{
+		Localizer: localizer,
+		Page:      v.Page,
+		Title:     localizer.T(v.TitleKey),
+		Path:      r.URL.RequestURI(),
+		Data:      v.Data,
+	}
+	for _, code := range a.opts.Bundle.Locales() {
+		data.Locales = append(data.Locales, localeOption{Code: code, Active: code == localizer.Locale()})
+	}
+	var buf bytes.Buffer
+	if err := tpl.ExecuteTemplate(&buf, "layout", &data); err != nil {
+		a.opts.Log.ErrorContext(ctx, "Error rendering view", "template", v.Template, "err", err)
+		http.Error(w, "internal server error", http.StatusInternalServerError)
+		return
+	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.WriteHeader(status)
+	_, _ = buf.WriteTo(w)
+}
