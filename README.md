@@ -13,7 +13,7 @@ It is being built in phases. This version contains the foundations (the web skel
 - Server-side sessions with an opaque token in an `HttpOnly`, `SameSite=Lax` cookie; only the SHA-256 of the token is stored. Changing the password closes the other sessions.
 - Profile page to change the name, the timezone and the password.
 - Roles: the first account is the administrator; the rest are members.
-- A species catalog shared by every user, with species and bonsai cultivars (for example *Punica granatum 'Nejikan'* or *Pinus thunbergii 'Kotobuki'*), names in Catalan and English, family, group (conifers, broadleaf, tropical) and foliage. It starts with 113 entries.
+- A species catalog shared by every user, with species and bonsai cultivars (for example *Punica granatum 'Nejikan'* or *Pinus thunbergii 'Kotobuki'*), names in Catalan and English, family, group (conifers, broadleaf, tropical) and foliage. It starts with 125 entries.
 - Every user ticks the species of their own collection, with search and an "only mine" filter.
 - Only the administrator can add, edit or delete species of the catalog (`/admin/species`). A species that some user has selected cannot be deleted.
 - Rate limits on login (per email) and on every authentication form.

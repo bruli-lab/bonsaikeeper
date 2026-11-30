@@ -94,11 +94,11 @@ func TestSpeciesCatalog(t *testing.T) {
 		require.Contains(t, page.Body, `href="/admin/species"`)
 		page = owner.Get(t, app.BaseURL+"/admin/species")
 		require.Equal(t, http.StatusOK, page.Status)
-		require.Contains(t, page.Body, "113 espècies")
+		require.Contains(t, page.Body, "125 espècies")
 
 		page = owner.Post(t, app.BaseURL+"/admin/species", zuisho)
 		require.Equal(t, "/admin/species?saved=created", page.Path)
-		require.Contains(t, page.Body, "114 espècies")
+		require.Contains(t, page.Body, "126 espècies")
 		kokonoe := speciesID(t, page.Body, "Pi blanc japonès 'Kokonoe'")
 
 		page = owner.Post(t, app.BaseURL+"/admin/species", zuisho)
@@ -122,7 +122,7 @@ func TestSpeciesCatalog(t *testing.T) {
 		anna.Post(t, app.BaseURL+"/species", url.Values{})
 		page = owner.Post(t, app.BaseURL+"/admin/species/"+kokonoe+"/delete", url.Values{})
 		require.Equal(t, "/admin/species?saved=deleted", page.Path)
-		require.Contains(t, page.Body, "113 espècies")
+		require.Contains(t, page.Body, "125 espècies")
 		require.NotContains(t, page.Body, "Kokonoe")
 	})
 }

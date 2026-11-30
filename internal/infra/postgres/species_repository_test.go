@@ -36,7 +36,7 @@ func TestSpeciesRepository(t *testing.T) {
 		all, err := repo.FindAll(t.Context())
 
 		require.NoError(t, err)
-		require.Len(t, all, 113)
+		require.Len(t, all, 125)
 		nejikan := findByScientificName(t, all, "Punica granatum 'Nejikan'").Details()
 		require.Equal(t, "Magraner 'Nejikan'", nejikan.Names.Catalan.String())
 		require.Equal(t, "Pomegranate 'Nejikan'", nejikan.Names.English.String())

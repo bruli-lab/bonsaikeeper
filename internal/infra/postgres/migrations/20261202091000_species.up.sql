@@ -142,5 +142,17 @@ FROM (VALUES
     ('Crassula ovata', 'Arbre de jade', 'Jade plant', 'Crassulaceae', 'tropical', 'evergreen'),
     ('Schefflera arboricola', 'Xeflera', 'Dwarf umbrella tree', 'Araliaceae', 'tropical', 'evergreen'),
     ('Bougainvillea glabra', 'Buguenvíl·lea', 'Bougainvillea', 'Nyctaginaceae', 'tropical', 'semi_evergreen'),
-    ('Murraya paniculata', 'Murraya', 'Orange jasmine', 'Rutaceae', 'tropical', 'evergreen')
+    ('Murraya paniculata', 'Murraya', 'Orange jasmine', 'Rutaceae', 'tropical', 'evergreen'),
+    ('Juniperus chinensis ''Shimpaku''', 'Ginebre xinès ''Shimpaku''', 'Chinese juniper ''Shimpaku''', 'Cupressaceae', 'conifer', 'evergreen'),
+    ('Acer palmatum ''Seigen''', 'Auró japonès ''Seigen''', 'Japanese maple ''Seigen''', 'Sapindaceae', 'broadleaf', 'deciduous'),
+    ('Zelkova serrata ''Goshiki''', 'Zelkova ''Goshiki''', 'Japanese zelkova ''Goshiki''', 'Ulmaceae', 'broadleaf', 'deciduous'),
+    ('Lonicera nitida', 'Lligabosc de fulla petita', 'Box honeysuckle', 'Caprifoliaceae', 'broadleaf', 'evergreen'),
+    ('Elaeagnus angustifolia', 'Arbre del paradís', 'Russian olive', 'Elaeagnaceae', 'broadleaf', 'deciduous'),
+    ('Euonymus alatus', 'Evònim alat', 'Winged spindle', 'Celastraceae', 'broadleaf', 'deciduous'),
+    ('Stewartia monadelpha', 'Stewartia', 'Tall stewartia', 'Theaceae', 'broadleaf', 'deciduous'),
+    ('Styrax japonicus', 'Estírax japonès', 'Japanese snowbell', 'Styracaceae', 'broadleaf', 'deciduous'),
+    ('Cotoneaster dammeri', 'Cotoneàster rastrer', 'Bearberry cotoneaster', 'Rosaceae', 'broadleaf', 'evergreen'),
+    ('Quercus canariensis', 'Roure africà', 'Algerian oak', 'Fagaceae', 'broadleaf', 'deciduous'),
+    ('Celtis occidentalis', 'Lledoner americà', 'Common hackberry', 'Cannabaceae', 'broadleaf', 'deciduous'),
+    ('Citrus × microcarpa', 'Calamondí', 'Calamondin', 'Rutaceae', 'tropical', 'evergreen')
 ) AS s (scientific_name, name_ca, name_en, family, plant_group, foliage);
