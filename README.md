@@ -2,7 +2,7 @@
 
 bonsaiKeeper is a web application to manage a bonsai collection: the trees and their species, the products used on them, recurring care plans, and the history of everything done to each tree, with photos of its evolution.
 
-It is being built in phases. This version contains the foundations (the web skeleton in Catalan and English, PostgreSQL with migrations, health checks, observability and deployment) user accounts, the species catalog and the products.
+It is being built in phases. This version contains the foundations (the web skeleton in Catalan and English, PostgreSQL with migrations, health checks, observability and deployment) user accounts, the species catalog, the products and the tree inventory.
 
 ## Features
 
@@ -18,6 +18,7 @@ It is being built in phases. This version contains the foundations (the web skel
 - Only the administrator can add, edit or delete species of the catalog (`/admin/species`). A species that some user has selected cannot be deleted.
 - Products (fungicides, insecticides, acaricides, fertilizers, biostimulants and others) with name, brand, type, composition, description, dose and application methods (spray, watering, granules, other). It is not an inventory: there is no stock, price or purchase date.
 - The administrator keeps a shared product catalog, and every user ticks the catalog products they use. Any user can also add own products, which only they can see, edit or delete. A catalog product that some user has ticked cannot be deleted. The catalog starts with 10 products: the fungicides and biostimulant of the spray routine (Sulfatodyo, Re-cobre, Bio-Rend, Duaxo, Aliette) and the complements of the fertilizer bottle (Fosfit, Calci, humic acids, micronutrients, Epsom salt).
+- Tree inventory per user: name, species of the catalog, acquisition date, source (nursery, yamadori, cutting, seed, gift, other), status (active, sold, given away, dead) and notes. Trees are private to their owner. Choosing a species that the user had not ticked adds it to their species. The list has search and filters by species and status, and shows only active trees by default.
 - Rate limits on login (per email) and on every authentication form.
 - PostgreSQL with embedded SQL migrations, applied on startup.
 - Static files embedded in the binary, with content-hashed URLs and long-lived cache.
@@ -35,11 +36,12 @@ Hexagonal architecture with DDD, CQS and an internal event bus, built on [go-cor
 | `internal/domain/user` | `User` aggregate and its value objects (email, name, password, timezone, role). |
 | `internal/domain/species` | `Species` of the shared catalog and its value objects (scientific name, names, family, group, foliage). |
 | `internal/domain/product` | `Product` (catalog or own) and its value objects (name, brand, type, composition, description, dose, methods). |
+| `internal/domain/tree` | `Tree` of a user and its value objects (name, acquisition date, source, status, notes). |
 | `internal/domain/session` | Session tokens and sessions. |
 | `internal/app` | Commands and queries (one file per handler) and the ports they use (`repositories.go`). |
 | `internal/infra/password` | Argon2id password hasher. |
-| `internal/infra/postgres` | Connection pool, embedded migrations (`migrations/`) and the user, session, species and product repositories. |
-| `internal/infra/web` | HTTP handler: pages, authentication, profile, species selection, catalog administration, products, static files, health checks, language switch, rate limits and security headers. Templates in `views/`, assets in `static/`. |
+| `internal/infra/postgres` | Connection pool, embedded migrations (`migrations/`) and the user, session, species, product and tree repositories. |
+| `internal/infra/web` | HTTP handler: pages, authentication, profile, species selection, catalog administration, products, trees, static files, health checks, language switch, rate limits and security headers. Templates in `views/`, assets in `static/`. |
 | `internal/infra/web/i18n` | Translation catalogs (`locales/*.json`) and language negotiation. |
 | `internal/infra/tracing` | OpenTelemetry setup. |
 | `cmd/bonsai-keeper` | Composition root. |

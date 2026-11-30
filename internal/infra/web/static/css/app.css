@@ -642,3 +642,47 @@ body {
     font-size: 1rem;
     margin-bottom: .5rem;
 }
+
+.bk-tree {
+    color: inherit;
+    text-decoration: none;
+}
+
+.bk-tree:hover,
+.bk-tree:focus-visible {
+    border-color: var(--bk-moss);
+}
+
+.bk-tree-icon {
+    flex: none;
+    font-size: 1.25rem;
+    color: var(--bk-moss);
+}
+
+.bk-status {
+    flex: none;
+    font-size: .7rem;
+    padding: .15rem .45rem;
+    border-radius: 1rem;
+    border: 1px solid var(--bk-border);
+    color: var(--bk-text-muted);
+}
+
+.bk-status-active {
+    color: var(--bk-moss);
+    border-color: var(--bk-moss);
+}
+
+.bk-status-dead {
+    color: var(--bk-bark);
+    border-color: var(--bk-bark);
+}
+
+.bk-tree-count {
+    margin-top: 1rem;
+}
+
+.bk-coming {
+    margin-top: 1rem;
+    font-size: .9rem;
+}

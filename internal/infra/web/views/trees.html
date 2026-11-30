@@ -1,0 +1,48 @@
+{{define "content"}}{{$d := .Data}}
+<section class="bk-page-header bk-page-header-row">
+    <h1>{{.T "trees.title"}}</h1>
+    <a class="btn btn-sm btn-success" href="/trees/new"><i class="bi bi-plus-lg" aria-hidden="true"></i> {{.T "trees.new"}}</a>
+</section>
+<p class="bk-page-intro">{{.T "trees.intro"}}</p>
+{{with $d.Saved}}<div class="alert alert-success" role="status"><i class="bi bi-check-circle" aria-hidden="true"></i> {{.}}</div>{{end}}
+{{if not $d.Trees}}
+<p class="bk-empty">{{.T "trees.empty"}}</p>
+{{else}}
+<div class="bk-toolbar">
+    <label class="visually-hidden" for="trees-search">{{.T "trees.search"}}</label>
+    <div class="input-group">
+        <span class="input-group-text"><i class="bi bi-search" aria-hidden="true"></i></span>
+        <input type="search" class="form-control" id="trees-search" placeholder="{{.T "trees.search_placeholder"}}" autocomplete="off" data-filter-search>
+    </div>
+    <label class="visually-hidden" for="trees-species">{{.T "field.species"}}</label>
+    <select class="form-select bk-toolbar-select" id="trees-species" data-filter-select="species">
+        <option value="">{{.T "trees.all_species"}}</option>
+        {{range $d.Species}}<option value="{{.ID}}">{{.Name}}</option>{{end}}
+    </select>
+    <label class="visually-hidden" for="trees-status">{{.T "field.status"}}</label>
+    <select class="form-select bk-toolbar-select" id="trees-status" data-filter-select="status">
+        <option value="">{{.T "trees.all_statuses"}}</option>
+        {{range $d.Statuses}}<option value="{{.}}"{{if eq .String "active"}} selected{{end}}>{{$.T (print "tree.status." .)}}</option>{{end}}
+    </select>
+</div>
+<div data-filter-scope>
+    <section data-filter-group>
+        <div class="bk-species-grid">
+            {{range $d.Trees}}
+            <a class="bk-species bk-tree" href="/trees/{{.ID}}" data-filter-item data-filter-text="{{.Name}} {{.Species}} {{.ScientificName}}" data-filter-species="{{.SpeciesID}}" data-filter-status="{{.Status}}">
+                <i class="bi bi-tree bk-tree-icon" aria-hidden="true"></i>
+                <span class="bk-species-text">
+                    <span class="bk-species-name">{{.Name}}</span>
+                    <span class="bk-species-scientific">{{.Species}}</span>
+                    {{with .Year}}<span class="bk-product-meta">{{$.T "trees.since" .}}</span>{{end}}
+                </span>
+                <span class="bk-status bk-status-{{.Status}}">{{$.T (print "tree.status." .Status)}}</span>
+            </a>
+            {{end}}
+        </div>
+    </section>
+    <p class="bk-empty" data-filter-empty hidden>{{.T "trees.none_found"}}</p>
+</div>
+<p class="bk-page-intro bk-tree-count">{{.T "trees.active_count"}} <strong>{{$d.Active}}</strong></p>
+{{end}}
+{{end}}

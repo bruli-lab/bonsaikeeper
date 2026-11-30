@@ -9,6 +9,7 @@ import (
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/product"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/session"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/species"
+	"github.com/bruli-lab/bonsaiKeeper/internal/domain/tree"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/user"
 	"github.com/google/uuid"
 	"sync"
@@ -750,6 +751,9 @@ var _ app.SpeciesRepository = &SpeciesRepositoryMock{}
 //			AddFunc: func(ctx context.Context, s *species.Species) error {
 //				panic("mock out the Add method")
 //			},
+//			AddToSelectionFunc: func(ctx context.Context, userID uuid.UUID, speciesID uuid.UUID, at time.Time) error {
+//				panic("mock out the AddToSelection method")
+//			},
 //			DeleteFunc: func(ctx context.Context, id uuid.UUID) error {
 //				panic("mock out the Delete method")
 //			},
@@ -778,6 +782,9 @@ type SpeciesRepositoryMock struct {
 	// AddFunc mocks the Add method.
 	AddFunc func(ctx context.Context, s *species.Species) error
 
+	// AddToSelectionFunc mocks the AddToSelection method.
+	AddToSelectionFunc func(ctx context.Context, userID uuid.UUID, speciesID uuid.UUID, at time.Time) error
+
 	// DeleteFunc mocks the Delete method.
 	DeleteFunc func(ctx context.Context, id uuid.UUID) error
 
@@ -804,6 +811,17 @@ type SpeciesRepositoryMock struct {
 			Ctx context.Context
 			// S is the s argument value.
 			S *species.Species
+		}
+		// AddToSelection holds details about calls to the AddToSelection method.
+		AddToSelection []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// UserID is the userID argument value.
+			UserID uuid.UUID
+			// SpeciesID is the speciesID argument value.
+			SpeciesID uuid.UUID
+			// At is the at argument value.
+			At time.Time
 		}
 		// Delete holds details about calls to the Delete method.
 		Delete []struct {
@@ -851,6 +869,7 @@ type SpeciesRepositoryMock struct {
 		}
 	}
 	lockAdd              sync.RWMutex
+	lockAddToSelection   sync.RWMutex
 	lockDelete           sync.RWMutex
 	lockFindAll          sync.RWMutex
 	lockFindByID         sync.RWMutex
@@ -892,6 +911,50 @@ func (mock *SpeciesRepositoryMock) AddCalls() []struct {
 	mock.lockAdd.RLock()
 	calls = mock.calls.Add
 	mock.lockAdd.RUnlock()
+	return calls
+}
+
+// AddToSelection calls AddToSelectionFunc.
+func (mock *SpeciesRepositoryMock) AddToSelection(ctx context.Context, userID uuid.UUID, speciesID uuid.UUID, at time.Time) error {
+	if mock.AddToSelectionFunc == nil {
+		panic("SpeciesRepositoryMock.AddToSelectionFunc: method is nil but SpeciesRepository.AddToSelection was just called")
+	}
+	callInfo := struct {
+		Ctx       context.Context
+		UserID    uuid.UUID
+		SpeciesID uuid.UUID
+		At        time.Time
+	}{
+		Ctx:       ctx,
+		UserID:    userID,
+		SpeciesID: speciesID,
+		At:        at,
+	}
+	mock.lockAddToSelection.Lock()
+	mock.calls.AddToSelection = append(mock.calls.AddToSelection, callInfo)
+	mock.lockAddToSelection.Unlock()
+	return mock.AddToSelectionFunc(ctx, userID, speciesID, at)
+}
+
+// AddToSelectionCalls gets all the calls that were made to AddToSelection.
+// Check the length with:
+//
+//	len(mockedSpeciesRepository.AddToSelectionCalls())
+func (mock *SpeciesRepositoryMock) AddToSelectionCalls() []struct {
+	Ctx       context.Context
+	UserID    uuid.UUID
+	SpeciesID uuid.UUID
+	At        time.Time
+} {
+	var calls []struct {
+		Ctx       context.Context
+		UserID    uuid.UUID
+		SpeciesID uuid.UUID
+		At        time.Time
+	}
+	mock.lockAddToSelection.RLock()
+	calls = mock.calls.AddToSelection
+	mock.lockAddToSelection.RUnlock()
 	return calls
 }
 
@@ -1492,6 +1555,278 @@ func (mock *ProductRepositoryMock) UpdateCalls() []struct {
 	var calls []struct {
 		Ctx context.Context
 		P   *product.Product
+	}
+	mock.lockUpdate.RLock()
+	calls = mock.calls.Update
+	mock.lockUpdate.RUnlock()
+	return calls
+}
+
+// Ensure, that TreeRepositoryMock does implement app.TreeRepository.
+// If this is not the case, regenerate this file with moq.
+var _ app.TreeRepository = &TreeRepositoryMock{}
+
+// TreeRepositoryMock is a mock implementation of app.TreeRepository.
+//
+//	func TestSomethingThatUsesTreeRepository(t *testing.T) {
+//
+//		// make and configure a mocked app.TreeRepository
+//		mockedTreeRepository := &TreeRepositoryMock{
+//			AddFunc: func(ctx context.Context, t *tree.Tree) error {
+//				panic("mock out the Add method")
+//			},
+//			DeleteFunc: func(ctx context.Context, id uuid.UUID) error {
+//				panic("mock out the Delete method")
+//			},
+//			FindByIDFunc: func(ctx context.Context, id uuid.UUID) (*tree.Tree, error) {
+//				panic("mock out the FindByID method")
+//			},
+//			FindByOwnerFunc: func(ctx context.Context, ownerID uuid.UUID) ([]*tree.Tree, error) {
+//				panic("mock out the FindByOwner method")
+//			},
+//			UpdateFunc: func(ctx context.Context, t *tree.Tree) error {
+//				panic("mock out the Update method")
+//			},
+//		}
+//
+//		// use mockedTreeRepository in code that requires app.TreeRepository
+//		// and then make assertions.
+//
+//	}
+type TreeRepositoryMock struct {
+	// AddFunc mocks the Add method.
+	AddFunc func(ctx context.Context, t *tree.Tree) error
+
+	// DeleteFunc mocks the Delete method.
+	DeleteFunc func(ctx context.Context, id uuid.UUID) error
+
+	// FindByIDFunc mocks the FindByID method.
+	FindByIDFunc func(ctx context.Context, id uuid.UUID) (*tree.Tree, error)
+
+	// FindByOwnerFunc mocks the FindByOwner method.
+	FindByOwnerFunc func(ctx context.Context, ownerID uuid.UUID) ([]*tree.Tree, error)
+
+	// UpdateFunc mocks the Update method.
+	UpdateFunc func(ctx context.Context, t *tree.Tree) error
+
+	// calls tracks calls to the methods.
+	calls struct {
+		// Add holds details about calls to the Add method.
+		Add []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// T is the t argument value.
+			T *tree.Tree
+		}
+		// Delete holds details about calls to the Delete method.
+		Delete []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// ID is the id argument value.
+			ID uuid.UUID
+		}
+		// FindByID holds details about calls to the FindByID method.
+		FindByID []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// ID is the id argument value.
+			ID uuid.UUID
+		}
+		// FindByOwner holds details about calls to the FindByOwner method.
+		FindByOwner []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// OwnerID is the ownerID argument value.
+			OwnerID uuid.UUID
+		}
+		// Update holds details about calls to the Update method.
+		Update []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// T is the t argument value.
+			T *tree.Tree
+		}
+	}
+	lockAdd         sync.RWMutex
+	lockDelete      sync.RWMutex
+	lockFindByID    sync.RWMutex
+	lockFindByOwner sync.RWMutex
+	lockUpdate      sync.RWMutex
+}
+
+// Add calls AddFunc.
+func (mock *TreeRepositoryMock) Add(ctx context.Context, t *tree.Tree) error {
+	if mock.AddFunc == nil {
+		panic("TreeRepositoryMock.AddFunc: method is nil but TreeRepository.Add was just called")
+	}
+	callInfo := struct {
+		Ctx context.Context
+		T   *tree.Tree
+	}{
+		Ctx: ctx,
+		T:   t,
+	}
+	mock.lockAdd.Lock()
+	mock.calls.Add = append(mock.calls.Add, callInfo)
+	mock.lockAdd.Unlock()
+	return mock.AddFunc(ctx, t)
+}
+
+// AddCalls gets all the calls that were made to Add.
+// Check the length with:
+//
+//	len(mockedTreeRepository.AddCalls())
+func (mock *TreeRepositoryMock) AddCalls() []struct {
+	Ctx context.Context
+	T   *tree.Tree
+} {
+	var calls []struct {
+		Ctx context.Context
+		T   *tree.Tree
+	}
+	mock.lockAdd.RLock()
+	calls = mock.calls.Add
+	mock.lockAdd.RUnlock()
+	return calls
+}
+
+// Delete calls DeleteFunc.
+func (mock *TreeRepositoryMock) Delete(ctx context.Context, id uuid.UUID) error {
+	if mock.DeleteFunc == nil {
+		panic("TreeRepositoryMock.DeleteFunc: method is nil but TreeRepository.Delete was just called")
+	}
+	callInfo := struct {
+		Ctx context.Context
+		ID  uuid.UUID
+	}{
+		Ctx: ctx,
+		ID:  id,
+	}
+	mock.lockDelete.Lock()
+	mock.calls.Delete = append(mock.calls.Delete, callInfo)
+	mock.lockDelete.Unlock()
+	return mock.DeleteFunc(ctx, id)
+}
+
+// DeleteCalls gets all the calls that were made to Delete.
+// Check the length with:
+//
+//	len(mockedTreeRepository.DeleteCalls())
+func (mock *TreeRepositoryMock) DeleteCalls() []struct {
+	Ctx context.Context
+	ID  uuid.UUID
+} {
+	var calls []struct {
+		Ctx context.Context
+		ID  uuid.UUID
+	}
+	mock.lockDelete.RLock()
+	calls = mock.calls.Delete
+	mock.lockDelete.RUnlock()
+	return calls
+}
+
+// FindByID calls FindByIDFunc.
+func (mock *TreeRepositoryMock) FindByID(ctx context.Context, id uuid.UUID) (*tree.Tree, error) {
+	if mock.FindByIDFunc == nil {
+		panic("TreeRepositoryMock.FindByIDFunc: method is nil but TreeRepository.FindByID was just called")
+	}
+	callInfo := struct {
+		Ctx context.Context
+		ID  uuid.UUID
+	}{
+		Ctx: ctx,
+		ID:  id,
+	}
+	mock.lockFindByID.Lock()
+	mock.calls.FindByID = append(mock.calls.FindByID, callInfo)
+	mock.lockFindByID.Unlock()
+	return mock.FindByIDFunc(ctx, id)
+}
+
+// FindByIDCalls gets all the calls that were made to FindByID.
+// Check the length with:
+//
+//	len(mockedTreeRepository.FindByIDCalls())
+func (mock *TreeRepositoryMock) FindByIDCalls() []struct {
+	Ctx context.Context
+	ID  uuid.UUID
+} {
+	var calls []struct {
+		Ctx context.Context
+		ID  uuid.UUID
+	}
+	mock.lockFindByID.RLock()
+	calls = mock.calls.FindByID
+	mock.lockFindByID.RUnlock()
+	return calls
+}
+
+// FindByOwner calls FindByOwnerFunc.
+func (mock *TreeRepositoryMock) FindByOwner(ctx context.Context, ownerID uuid.UUID) ([]*tree.Tree, error) {
+	if mock.FindByOwnerFunc == nil {
+		panic("TreeRepositoryMock.FindByOwnerFunc: method is nil but TreeRepository.FindByOwner was just called")
+	}
+	callInfo := struct {
+		Ctx     context.Context
+		OwnerID uuid.UUID
+	}{
+		Ctx:     ctx,
+		OwnerID: ownerID,
+	}
+	mock.lockFindByOwner.Lock()
+	mock.calls.FindByOwner = append(mock.calls.FindByOwner, callInfo)
+	mock.lockFindByOwner.Unlock()
+	return mock.FindByOwnerFunc(ctx, ownerID)
+}
+
+// FindByOwnerCalls gets all the calls that were made to FindByOwner.
+// Check the length with:
+//
+//	len(mockedTreeRepository.FindByOwnerCalls())
+func (mock *TreeRepositoryMock) FindByOwnerCalls() []struct {
+	Ctx     context.Context
+	OwnerID uuid.UUID
+} {
+	var calls []struct {
+		Ctx     context.Context
+		OwnerID uuid.UUID
+	}
+	mock.lockFindByOwner.RLock()
+	calls = mock.calls.FindByOwner
+	mock.lockFindByOwner.RUnlock()
+	return calls
+}
+
+// Update calls UpdateFunc.
+func (mock *TreeRepositoryMock) Update(ctx context.Context, t *tree.Tree) error {
+	if mock.UpdateFunc == nil {
+		panic("TreeRepositoryMock.UpdateFunc: method is nil but TreeRepository.Update was just called")
+	}
+	callInfo := struct {
+		Ctx context.Context
+		T   *tree.Tree
+	}{
+		Ctx: ctx,
+		T:   t,
+	}
+	mock.lockUpdate.Lock()
+	mock.calls.Update = append(mock.calls.Update, callInfo)
+	mock.lockUpdate.Unlock()
+	return mock.UpdateFunc(ctx, t)
+}
+
+// UpdateCalls gets all the calls that were made to Update.
+// Check the length with:
+//
+//	len(mockedTreeRepository.UpdateCalls())
+func (mock *TreeRepositoryMock) UpdateCalls() []struct {
+	Ctx context.Context
+	T   *tree.Tree
+} {
+	var calls []struct {
+		Ctx context.Context
+		T   *tree.Tree
 	}
 	mock.lockUpdate.RLock()
 	calls = mock.calls.Update

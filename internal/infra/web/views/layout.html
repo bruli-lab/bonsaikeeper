@@ -114,7 +114,9 @@
 <a class="bk-nav-item{{if eq .Page "home"}} active{{end}}" href="/"{{if eq .Page "home"}} aria-current="page"{{end}}>
     <i class="bi bi-house" aria-hidden="true"></i><span>{{.T "nav.home"}}</span>
 </a>
-<span class="bk-nav-item disabled" aria-disabled="true" title="{{.T "home.soon"}}"><i class="bi bi-tree" aria-hidden="true"></i><span>{{.T "nav.trees"}}</span></span>
+<a class="bk-nav-item{{if eq .Page "trees"}} active{{end}}" href="/trees"{{if eq .Page "trees"}} aria-current="page"{{end}}>
+    <i class="bi bi-tree" aria-hidden="true"></i><span>{{.T "nav.trees"}}</span>
+</a>
 <a class="bk-nav-item{{if eq .Page "species"}} active{{end}}" href="/species"{{if eq .Page "species"}} aria-current="page"{{end}}>
     <i class="bi bi-flower1" aria-hidden="true"></i><span>{{.T "nav.species"}}</span>
 </a>

@@ -15,6 +15,7 @@ import (
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/product"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/session"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/species"
+	"github.com/bruli-lab/bonsaiKeeper/internal/domain/tree"
 	"github.com/bruli-lab/bonsaiKeeper/internal/infra/web"
 	"github.com/bruli-lab/bonsaiKeeper/internal/infra/web/i18n"
 	"github.com/bruli-lab/go-core/cqs"
@@ -32,6 +33,7 @@ type envOptions struct {
 	admin         bool
 	species       []app.SpeciesView
 	products      []app.ProductView
+	trees         []app.TreeView
 }
 
 type env struct {
@@ -72,26 +74,8 @@ func newEnv(t *testing.T, change func(o *envOptions)) *env {
 				return e.user, nil
 			}
 			return nil, app.ErrUnauthenticated
-		case app.ListSpeciesQuery:
-			return opts.species, nil
-		case app.FindSpeciesQuery:
-			for i := range opts.species {
-				if opts.species[i].ID == q.ID {
-					return opts.species[i], nil
-				}
-			}
-			return nil, species.ErrNotFound
-		case app.ListProductsQuery:
-			return opts.products, nil
-		case app.FindProductQuery:
-			for i := range opts.products {
-				if opts.products[i].ID == q.ID {
-					return opts.products[i], nil
-				}
-			}
-			return nil, product.ErrNotFound
 		}
-		return nil, cqs.NewInvalidQueryError("known", query.Name())
+		return opts.answer(query)
 	}}
 	bundle, err := i18n.NewBundle("ca")
 	require.NoError(t, err)
@@ -187,4 +171,31 @@ func (e *env) queriesOf(name string) []cqs.Query {
 		}
 	}
 	return queries
+}
+
+func findView[T any](views []T, id uuid.UUID, idOf func(T) uuid.UUID, notFound error) (any, error) {
+	for i := range views {
+		if idOf(views[i]) == id {
+			return views[i], nil
+		}
+	}
+	return nil, notFound
+}
+
+func (o *envOptions) answer(query cqs.Query) (any, error) {
+	switch q := query.(type) {
+	case app.ListSpeciesQuery:
+		return o.species, nil
+	case app.FindSpeciesQuery:
+		return findView(o.species, q.ID, func(v app.SpeciesView) uuid.UUID { return v.ID }, species.ErrNotFound)
+	case app.ListProductsQuery:
+		return o.products, nil
+	case app.FindProductQuery:
+		return findView(o.products, q.ID, func(v app.ProductView) uuid.UUID { return v.ID }, product.ErrNotFound)
+	case app.ListTreesQuery:
+		return o.trees, nil
+	case app.FindTreeQuery:
+		return findView(o.trees, q.ID, func(v app.TreeView) uuid.UUID { return v.ID }, tree.ErrNotFound)
+	}
+	return nil, cqs.NewInvalidQueryError("known", query.Name())
 }

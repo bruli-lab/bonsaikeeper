@@ -6,6 +6,7 @@ import (
 
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/product"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/species"
+	"github.com/bruli-lab/bonsaiKeeper/internal/domain/tree"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/user"
 	"github.com/bruli-lab/bonsaiKeeper/internal/infra/web/i18n"
 )
@@ -48,6 +49,12 @@ var formErrors = []struct {
 	{err: product.ErrNameInUse, key: "error.product.name_in_use"},
 	{err: product.ErrInUse, key: "error.product.in_use"},
 	{err: product.ErrNotFound, key: "error.product.unknown"},
+	{err: tree.ErrInvalidName, key: "error.tree.name"},
+	{err: tree.ErrInvalidSpecies, key: "error.tree.species"},
+	{err: tree.ErrInvalidAcquiredOn, key: "error.tree.acquired_on"},
+	{err: tree.ErrInvalidSource, key: "error.tree.source"},
+	{err: tree.ErrInvalidStatus, key: "error.tree.status"},
+	{err: tree.ErrInvalidNotes, key: "error.tree.notes"},
 }
 
 func formErrorMessage(localizer i18n.Localizer, err error) (string, bool) {

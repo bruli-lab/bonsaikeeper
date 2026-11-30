@@ -157,6 +157,24 @@ func (r *SpeciesRepository) ReplaceSelection(ctx context.Context, userID uuid.UU
 	return nil
 }
 
+func (r *SpeciesRepository) AddToSelection(ctx context.Context, userID, speciesID uuid.UUID, at time.Time) error {
+	ctx, span := r.tracer.Start(ctx, "SpeciesRepository.AddToSelection",
+		trace.WithAttributes(attribute.String("user.id", userID.String()), attribute.String("species.id", speciesID.String())))
+	defer span.End()
+	_, err := r.pool.Exec(ctx,
+		"INSERT INTO user_species (user_id, species_id, selected_at) VALUES ($1, $2, $3) ON CONFLICT (user_id, species_id) DO NOTHING",
+		userID, speciesID, at,
+	)
+	if isReferenced(err) {
+		return recordError(span, species.ErrNotFound)
+	}
+	if err != nil {
+		return recordError(span, fmt.Errorf("failed to add species to the selection: %w", err))
+	}
+	span.SetStatus(codes.Ok, "species added to the selection")
+	return nil
+}
+
 func speciesWriteError(err error) error {
 	var pgErr *pgconn.PgError
 	if errors.As(err, &pgErr) && pgErr.Code == uniqueViolation {

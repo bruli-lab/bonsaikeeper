@@ -17,12 +17,14 @@ document.addEventListener("submit", event => {
     }
 });
 
+const capitalize = value => value.charAt(0).toUpperCase() + value.slice(1);
+
 const fold = value => value.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
 
 function applyFilters() {
     const search = document.querySelector("[data-filter-search]");
     const onlySelected = document.querySelector("[data-filter-selected]");
-    const kind = document.querySelector("[data-filter-select]")?.value ?? "";
+    const selects = [...document.querySelectorAll("[data-filter-select]")].filter(select => select.value !== "");
     const scope = document.querySelector("[data-filter-scope]");
     if (!search || !scope) {
         return;
@@ -36,7 +38,7 @@ function applyFilters() {
             const checkbox = item.querySelector("input[type=checkbox]");
             const show = terms.every(term => text.includes(term))
                 && !(onlySelected?.checked && checkbox && !checkbox.checked)
-                && (kind === "" || item.dataset.filterKind === kind);
+                && selects.every(select => item.dataset["filter" + capitalize(select.dataset.filterSelect)] === select.value);
             item.hidden = !show;
             groupVisible += show ? 1 : 0;
         });
@@ -72,3 +74,5 @@ document.addEventListener("change", event => {
         updateSelectedCount();
     }
 });
+
+applyFilters();

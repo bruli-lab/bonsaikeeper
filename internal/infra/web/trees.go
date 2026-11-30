@@ -1,0 +1,277 @@
+package web
+
+import (
+	"errors"
+	"net/http"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/bruli-lab/bonsaiKeeper/internal/app"
+	"github.com/bruli-lab/bonsaiKeeper/internal/domain/tree"
+	"github.com/google/uuid"
+	"golang.org/x/text/collate"
+	"golang.org/x/text/language"
+)
+
+const (
+	pageTrees = "trees"
+	treesPath = "/trees"
+)
+
+var treeSavedMessages = map[string]string{
+	"created": "trees.saved.created",
+	"updated": "trees.saved.updated",
+	"deleted": "trees.saved.deleted",
+}
+
+type treeCard struct {
+	app.TreeView
+	Year string
+}
+
+type speciesOption struct {
+	ID   string
+	Name string
+}
+
+type treesPageData struct {
+	Trees    []treeCard
+	Species  []speciesOption
+	Statuses []tree.Status
+	Active   int
+	Saved    string
+}
+
+func (a *server) treesPage(w http.ResponseWriter, r *http.Request) {
+	u, _ := currentUser(r.Context())
+	locale := localizerFrom(r.Context()).Locale()
+	result, err := a.opts.Queries.Handle(r.Context(), app.ListTreesQuery{OwnerID: u.ID, Locale: locale})
+	if err != nil {
+		a.fail(w, r, "Error listing trees", err)
+		return
+	}
+	views, ok := result.([]app.TreeView)
+	if !ok {
+		a.fail(w, r, "Error listing trees", errUnexpectedResult)
+		return
+	}
+	data := &treesPageData{Statuses: tree.Statuses, Trees: make([]treeCard, 0, len(views))}
+	seen := map[uuid.UUID]bool{}
+	for i := range views {
+		data.Trees = append(data.Trees, treeCard{TreeView: views[i], Year: yearOf(views[i].AcquiredOn)})
+		if views[i].Status == tree.Active.String() {
+			data.Active++
+		}
+		if !seen[views[i].SpeciesID] {
+			seen[views[i].SpeciesID] = true
+			data.Species = append(data.Species, speciesOption{ID: views[i].SpeciesID.String(), Name: views[i].Species})
+		}
+	}
+	collator := collate.New(language.Make(locale), collate.IgnoreCase)
+	slices.SortFunc(data.Species, func(x, y speciesOption) int { return collator.CompareString(x.Name, y.Name) })
+	if key, found := treeSavedMessages[r.URL.Query().Get("saved")]; found {
+		data.Saved = localizerFrom(r.Context()).T(key)
+	}
+	a.render(w, r, http.StatusOK, &view{Template: "trees.html", Page: pageTrees, TitleKey: "trees.title", Data: data})
+}
+
+func yearOf(date string) string {
+	year, _, _ := strings.Cut(date, "-")
+	return year
+}
+
+func formatDate(locale, value string) string {
+	d, err := time.Parse(time.DateOnly, value)
+	if err != nil {
+		return value
+	}
+	if locale == "en" {
+		return d.Format("Jan 2, 2006")
+	}
+	return d.Format("02/01/2006")
+}
+
+type treeDetailData struct {
+	Tree       app.TreeView
+	AcquiredOn string
+	Saved      string
+}
+
+func (a *server) findTree(w http.ResponseWriter, r *http.Request) (app.TreeView, bool) {
+	id, err := uuid.Parse(r.PathValue("id"))
+	if err != nil {
+		a.notFound(w, r)
+		return app.TreeView{}, false
+	}
+	u, _ := currentUser(r.Context())
+	result, err := a.opts.Queries.Handle(r.Context(), app.FindTreeQuery{ID: id, OwnerID: u.ID, Locale: localizerFrom(r.Context()).Locale()})
+	switch {
+	case errors.Is(err, tree.ErrNotFound):
+		a.notFound(w, r)
+		return app.TreeView{}, false
+	case err != nil:
+		a.fail(w, r, "Error finding tree", err)
+		return app.TreeView{}, false
+	}
+	v, ok := result.(app.TreeView)
+	if !ok {
+		a.fail(w, r, "Error finding tree", errUnexpectedResult)
+		return app.TreeView{}, false
+	}
+	return v, true
+}
+
+func (a *server) treePage(w http.ResponseWriter, r *http.Request) {
+	v, ok := a.findTree(w, r)
+	if !ok {
+		return
+	}
+	data := &treeDetailData{Tree: v, AcquiredOn: formatDate(localizerFrom(r.Context()).Locale(), v.AcquiredOn)}
+	if key, found := treeSavedMessages[r.URL.Query().Get("saved")]; found {
+		data.Saved = localizerFrom(r.Context()).T(key)
+	}
+	a.render(w, r, http.StatusOK, &view{Template: "tree.html", Page: pageTrees, TitleKey: "trees.details", Data: data})
+}
+
+type speciesChoice struct {
+	ID       string
+	Name     string
+	Selected bool
+}
+
+type treeFormInput struct {
+	Name       string
+	SpeciesID  string
+	AcquiredOn string
+	Source     string
+	Status     string
+	Notes      string
+}
+
+type treeForm struct {
+	ID           string
+	Input        treeFormInput
+	MySpecies    []speciesChoice
+	OtherSpecies []speciesChoice
+	Sources      []tree.Source
+	Statuses     []tree.Status
+	Today        string
+	Error        string
+}
+
+func (f *treeForm) setError(message string) { f.Error = message }
+
+func treeFormInputFrom(r *http.Request) treeFormInput {
+	return treeFormInput{
+		Name:       r.PostFormValue("name"),
+		SpeciesID:  r.PostFormValue("species"),
+		AcquiredOn: r.PostFormValue("acquired_on"),
+		Source:     r.PostFormValue("source"),
+		Status:     r.PostFormValue("status"),
+		Notes:      r.PostFormValue("notes"),
+	}
+}
+
+func (in *treeFormInput) appInput() app.TreeInput {
+	speciesID, err := uuid.Parse(in.SpeciesID)
+	if err != nil {
+		speciesID = uuid.Nil
+	}
+	return app.TreeInput{Name: in.Name, SpeciesID: speciesID, AcquiredOn: in.AcquiredOn, Source: in.Source, Status: in.Status, Notes: in.Notes}
+}
+
+func (a *server) renderTreeForm(w http.ResponseWriter, r *http.Request, status int, form *treeForm) {
+	speciesViews, err := a.findAllSpecies(r)
+	if err != nil {
+		a.fail(w, r, "Error listing species", err)
+		return
+	}
+	for i := range speciesViews {
+		choice := speciesChoice{ID: speciesViews[i].ID.String(), Name: speciesViews[i].Name, Selected: speciesViews[i].ID.String() == form.Input.SpeciesID}
+		if speciesViews[i].Selected {
+			form.MySpecies = append(form.MySpecies, choice)
+			continue
+		}
+		form.OtherSpecies = append(form.OtherSpecies, choice)
+	}
+	form.Sources, form.Statuses = tree.Sources, tree.Statuses
+	u, _ := currentUser(r.Context())
+	loc, err := time.LoadLocation(u.Timezone)
+	if err != nil {
+		loc = time.UTC
+	}
+	form.Today = time.Now().In(loc).Format(time.DateOnly)
+	titleKey := "trees.new"
+	if form.ID != "" {
+		titleKey = "trees.edit_title"
+	}
+	a.render(w, r, status, &view{Template: "tree_form.html", Page: pageTrees, TitleKey: titleKey, Data: form})
+}
+
+func (a *server) newTreeForm(w http.ResponseWriter, r *http.Request) {
+	a.renderTreeForm(w, r, http.StatusOK, &treeForm{Input: treeFormInput{Status: tree.Active.String()}})
+}
+
+func (a *server) createTree(w http.ResponseWriter, r *http.Request) {
+	u, _ := currentUser(r.Context())
+	form := &treeForm{Input: treeFormInputFrom(r)}
+	cmd := app.CreateTreeCmd{ID: uuid.New(), OwnerID: u.ID, Input: form.Input.appInput(), At: time.Now()}
+	if _, err := a.opts.Commands.Handle(r.Context(), cmd); err != nil {
+		a.treeCommandError(w, r, err, form)
+		return
+	}
+	http.Redirect(w, r, treesPath+"/"+cmd.ID.String()+"?saved=created", http.StatusSeeOther)
+}
+
+func (a *server) editTreeForm(w http.ResponseWriter, r *http.Request) {
+	v, ok := a.findTree(w, r)
+	if !ok {
+		return
+	}
+	a.renderTreeForm(w, r, http.StatusOK, &treeForm{ID: v.ID.String(), Input: treeFormInput{
+		Name: v.Name, SpeciesID: v.SpeciesID.String(), AcquiredOn: v.AcquiredOn, Source: v.Source, Status: v.Status, Notes: v.Notes,
+	}})
+}
+
+func (a *server) updateTree(w http.ResponseWriter, r *http.Request) {
+	id, err := uuid.Parse(r.PathValue("id"))
+	if err != nil {
+		a.notFound(w, r)
+		return
+	}
+	u, _ := currentUser(r.Context())
+	form := &treeForm{ID: id.String(), Input: treeFormInputFrom(r)}
+	cmd := app.UpdateTreeCmd{ID: id, OwnerID: u.ID, Input: form.Input.appInput(), At: time.Now()}
+	if _, err = a.opts.Commands.Handle(r.Context(), cmd); err != nil {
+		a.treeCommandError(w, r, err, form)
+		return
+	}
+	http.Redirect(w, r, treesPath+"/"+id.String()+"?saved=updated", http.StatusSeeOther)
+}
+
+func (a *server) deleteTree(w http.ResponseWriter, r *http.Request) {
+	id, err := uuid.Parse(r.PathValue("id"))
+	if err != nil {
+		a.notFound(w, r)
+		return
+	}
+	u, _ := currentUser(r.Context())
+	_, err = a.opts.Commands.Handle(r.Context(), app.DeleteTreeCmd{ID: id, OwnerID: u.ID})
+	switch {
+	case errors.Is(err, tree.ErrNotFound):
+		a.notFound(w, r)
+	case err != nil:
+		a.fail(w, r, "Error deleting tree", err)
+	default:
+		http.Redirect(w, r, treesPath+"?saved=deleted", http.StatusSeeOther)
+	}
+}
+
+func (a *server) treeCommandError(w http.ResponseWriter, r *http.Request, err error, form *treeForm) {
+	if errors.Is(err, tree.ErrNotFound) {
+		a.notFound(w, r)
+		return
+	}
+	a.formError(w, r, err, form, func(status int) { a.renderTreeForm(w, r, status, form) })
+}

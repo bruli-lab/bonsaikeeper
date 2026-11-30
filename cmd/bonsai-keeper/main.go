@@ -77,6 +77,7 @@ func run() error {
 	sessions := postgres.NewSessionRepository(pool, tracer)
 	speciesRepo := postgres.NewSpeciesRepository(pool, tracer)
 	productRepo := postgres.NewProductRepository(pool, tracer)
+	treeRepo := postgres.NewTreeRepository(pool, tracer)
 	hasher := password.NewArgon2Hasher(tracer)
 
 	commandBus := cqs.NewCommandBus()
@@ -93,6 +94,9 @@ func run() error {
 	commandBus.Subscribe(app.UpdateProductCmdName, app.NewUpdateProduct(users, productRepo, tracer))
 	commandBus.Subscribe(app.DeleteProductCmdName, app.NewDeleteProduct(users, productRepo, tracer))
 	commandBus.Subscribe(app.SelectProductsCmdName, app.NewSelectProducts(productRepo, tracer))
+	commandBus.Subscribe(app.CreateTreeCmdName, app.NewCreateTree(users, speciesRepo, treeRepo, tracer))
+	commandBus.Subscribe(app.UpdateTreeCmdName, app.NewUpdateTree(users, speciesRepo, treeRepo, tracer))
+	commandBus.Subscribe(app.DeleteTreeCmdName, app.NewDeleteTree(treeRepo, tracer))
 
 	queryBus := cqs.NewQueryBus()
 	queryBus.Subscribe(app.SetupRequiredQueryName, app.NewSetupRequired(users, tracer))
@@ -101,6 +105,8 @@ func run() error {
 	queryBus.Subscribe(app.FindSpeciesQueryName, app.NewFindSpecies(speciesRepo, tracer))
 	queryBus.Subscribe(app.ListProductsQueryName, app.NewListProducts(users, productRepo, tracer))
 	queryBus.Subscribe(app.FindProductQueryName, app.NewFindProduct(users, productRepo, tracer))
+	queryBus.Subscribe(app.ListTreesQueryName, app.NewListTrees(speciesRepo, treeRepo, tracer))
+	queryBus.Subscribe(app.FindTreeQueryName, app.NewFindTree(speciesRepo, treeRepo, tracer))
 
 	handler, err := web.NewHandler(&web.Options{
 		Bundle:              bundle,

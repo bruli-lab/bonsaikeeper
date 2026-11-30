@@ -7,11 +7,12 @@ import (
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/product"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/session"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/species"
+	"github.com/bruli-lab/bonsaiKeeper/internal/domain/tree"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/user"
 	"github.com/google/uuid"
 )
 
-//go:generate go tool moq -out repositories_mock_test.go -pkg app_test . UserRepository SessionRepository PasswordHasher SpeciesRepository ProductRepository
+//go:generate go tool moq -out repositories_mock_test.go -pkg app_test . UserRepository SessionRepository PasswordHasher SpeciesRepository ProductRepository TreeRepository
 
 type UserRepository interface {
 	Count(ctx context.Context) (int, error)
@@ -43,6 +44,7 @@ type SpeciesRepository interface {
 	Delete(ctx context.Context, id uuid.UUID) error
 	FindSelected(ctx context.Context, userID uuid.UUID) ([]uuid.UUID, error)
 	ReplaceSelection(ctx context.Context, userID uuid.UUID, speciesIDs []uuid.UUID, at time.Time) error
+	AddToSelection(ctx context.Context, userID, speciesID uuid.UUID, at time.Time) error
 }
 
 type ProductRepository interface {
@@ -53,4 +55,12 @@ type ProductRepository interface {
 	Delete(ctx context.Context, id uuid.UUID) error
 	FindSelected(ctx context.Context, userID uuid.UUID) ([]uuid.UUID, error)
 	ReplaceSelection(ctx context.Context, userID uuid.UUID, productIDs []uuid.UUID, at time.Time) error
+}
+
+type TreeRepository interface {
+	FindByOwner(ctx context.Context, ownerID uuid.UUID) ([]*tree.Tree, error)
+	FindByID(ctx context.Context, id uuid.UUID) (*tree.Tree, error)
+	Add(ctx context.Context, t *tree.Tree) error
+	Update(ctx context.Context, t *tree.Tree) error
+	Delete(ctx context.Context, id uuid.UUID) error
 }

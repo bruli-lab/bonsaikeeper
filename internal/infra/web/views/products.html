@@ -16,7 +16,7 @@
         <input type="search" class="form-control" id="products-search" placeholder="{{.T "products.search_placeholder"}}" autocomplete="off" data-filter-search>
     </div>
     <label class="visually-hidden" for="products-type">{{.T "field.type"}}</label>
-    <select class="form-select bk-toolbar-select" id="products-type" data-filter-select>
+    <select class="form-select bk-toolbar-select" id="products-type" data-filter-select="kind">
         <option value="">{{.T "products.all_types"}}</option>
         {{range $d.Types}}<option value="{{.}}">{{$.T (print "product.type." .)}}</option>{{end}}
     </select>
