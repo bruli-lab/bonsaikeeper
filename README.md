@@ -17,7 +17,7 @@ It is being built in phases. This version contains the foundations (the web skel
 - Every user ticks the species of their own collection, with search and an "only mine" filter.
 - Only the administrator can add, edit or delete species of the catalog (`/admin/species`). A species that some user has selected cannot be deleted.
 - Products (fungicides, insecticides, acaricides, fertilizers, biostimulants and others) with name, brand, type, composition, description, dose and application methods (spray, watering, granules, other). It is not an inventory: there is no stock, price or purchase date.
-- The administrator keeps a shared product catalog, and every user ticks the catalog products they use. Any user can also add own products, which only they can see, edit or delete. A catalog product that some user has ticked cannot be deleted.
+- The administrator keeps a shared product catalog, and every user ticks the catalog products they use. Any user can also add own products, which only they can see, edit or delete. A catalog product that some user has ticked cannot be deleted. The catalog starts with 10 products: the fungicides and biostimulant of the spray routine (Sulfatodyo, Re-cobre, Bio-Rend, Duaxo, Aliette) and the complements of the fertilizer bottle (Fosfit, Calci, humic acids, micronutrients, Epsom salt).
 - Rate limits on login (per email) and on every authentication form.
 - PostgreSQL with embedded SQL migrations, applied on startup.
 - Static files embedded in the binary, with content-hashed URLs and long-lived cache.
@@ -113,7 +113,7 @@ Every text of the interface is a key in `internal/infra/web/i18n/locales/ca.json
 
 ### Migrations
 
-Migrations are SQL files in `internal/infra/postgres/migrations`, named `<timestamp>_<name>.up.sql` and `.down.sql`. They are embedded in the binary and applied on startup. An applied migration is never edited: add a new one. The initial species catalog is inserted by the `species` migration; later changes are made from the web by the administrator.
+Migrations are SQL files in `internal/infra/postgres/migrations`, named `<timestamp>_<name>.up.sql` and `.down.sql`. They are embedded in the binary and applied on startup. An applied migration is never edited: add a new one. The initial species catalog is inserted by the `species` migration and the initial products by `product_catalog`; later changes are made from the web by the administrator.
 
 ## CI/CD
 

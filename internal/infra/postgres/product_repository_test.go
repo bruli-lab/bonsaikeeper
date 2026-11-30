@@ -15,6 +15,8 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+var testBrand = new("Test brand")
+
 func addUsers(t *testing.T, pool *pgxpool.Pool) (owner, other uuid.UUID) {
 	t.Helper()
 	users := postgres.NewUserRepository(pool, tracer())
@@ -25,8 +27,40 @@ func addUsers(t *testing.T, pool *pgxpool.Pool) (owner, other uuid.UUID) {
 	return pau.ID(), anna.ID()
 }
 
+const seededProducts = 10
+
+func productIDs(products []*product.Product) []uuid.UUID {
+	ids := make([]uuid.UUID, 0, len(products))
+	for _, p := range products {
+		ids = append(ids, p.ID())
+	}
+	return ids
+}
+
 func TestProductRepository(t *testing.T) {
 	t.Parallel()
+	t.Run(`Given a migrated database,
+	when the products visible to a new user are found,
+	then they are the seeded catalog`, func(t *testing.T) {
+		t.Parallel()
+		pool := newPool(t)
+		repo := postgres.NewProductRepository(pool, tracer())
+		owner, _ := addUsers(t, pool)
+
+		visible, err := repo.FindVisible(t.Context(), owner)
+
+		require.NoError(t, err)
+		require.Len(t, visible, seededProducts)
+		names := make([]string, 0, len(visible))
+		for _, p := range visible {
+			require.True(t, p.IsCatalog())
+			names = append(names, p.Details().Name.String())
+		}
+		require.ElementsMatch(t, []string{
+			"Sulfatodyo", "Re-cobre", "Bio-Rend", "Duaxo", "Aliette", "Fosfit", "Calci", "Àcids húmics", "Microelements", "Sal d'Epsom",
+		}, names)
+	})
+
 	t.Run(`Given catalog and private products,
 	when they are added, found, updated and deleted,
 	then every operation sees the stored data and private products are only visible to the owner`, func(t *testing.T) {
@@ -34,8 +68,8 @@ func TestProductRepository(t *testing.T) {
 		pool := newPool(t)
 		repo := postgres.NewProductRepository(pool, tracer())
 		owner, other := addUsers(t, pool)
-		catalog := fixtures.ProductBuilder{ID: new(uuid.New())}.Build()
-		private := fixtures.ProductBuilder{ID: new(uuid.New()), OwnerID: &owner, Name: new("Bio-Rend"), Methods: &[]string{"spray", "watering"}}.Build()
+		catalog := fixtures.ProductBuilder{ID: new(uuid.New()), Brand: testBrand}.Build()
+		private := fixtures.ProductBuilder{ID: new(uuid.New()), Brand: testBrand, OwnerID: &owner, Name: new("Bio-Rend"), Methods: &[]string{"spray", "watering"}}.Build()
 
 		require.NoError(t, repo.Add(t.Context(), catalog))
 		require.NoError(t, repo.Add(t.Context(), private))
@@ -49,15 +83,17 @@ func TestProductRepository(t *testing.T) {
 
 		visible, err := repo.FindVisible(t.Context(), owner)
 		require.NoError(t, err)
-		require.Len(t, visible, 2)
+		require.Len(t, visible, seededProducts+2)
+		require.Contains(t, productIDs(visible), private.ID())
 		visible, err = repo.FindVisible(t.Context(), other)
 		require.NoError(t, err)
-		require.Len(t, visible, 1)
-		require.Equal(t, catalog.ID(), visible[0].ID())
+		require.Len(t, visible, seededProducts+1)
+		require.Contains(t, productIDs(visible), catalog.ID())
+		require.NotContains(t, productIDs(visible), private.ID())
 
 		later := fixtures.CreatedAt.Add(time.Hour)
 		details := fixtures.ProductBuilder{
-			Name: new("Aliette"), Brand: new("Bayer"), Type: new(product.Fungicide), Dose: new("3 g/L"), Methods: &[]string{"watering"},
+			Name: new("Aliette"), Brand: testBrand, Type: new(product.Fungicide), Dose: new("3 g/L"), Methods: &[]string{"watering"},
 		}.Details()
 		require.NoError(t, catalog.Update(&details, later))
 		require.NoError(t, repo.Update(t.Context(), catalog))
@@ -78,14 +114,14 @@ func TestProductRepository(t *testing.T) {
 		pool := newPool(t)
 		repo := postgres.NewProductRepository(pool, tracer())
 		owner, other := addUsers(t, pool)
-		require.NoError(t, repo.Add(t.Context(), fixtures.ProductBuilder{ID: new(uuid.New())}.Build()))
-		require.NoError(t, repo.Add(t.Context(), fixtures.ProductBuilder{ID: new(uuid.New()), OwnerID: &owner}.Build()))
+		require.NoError(t, repo.Add(t.Context(), fixtures.ProductBuilder{ID: new(uuid.New()), Brand: testBrand}.Build()))
+		require.NoError(t, repo.Add(t.Context(), fixtures.ProductBuilder{ID: new(uuid.New()), Brand: testBrand, OwnerID: &owner}.Build()))
 
-		require.ErrorIs(t, repo.Add(t.Context(), fixtures.ProductBuilder{ID: new(uuid.New()), Name: new("DUAXO"), Brand: new("compo")}.Build()), product.ErrNameInUse)
-		require.ErrorIs(t, repo.Add(t.Context(), fixtures.ProductBuilder{ID: new(uuid.New()), OwnerID: &owner}.Build()), product.ErrNameInUse)
-		require.NoError(t, repo.Add(t.Context(), fixtures.ProductBuilder{ID: new(uuid.New()), OwnerID: &other}.Build()))
+		require.ErrorIs(t, repo.Add(t.Context(), fixtures.ProductBuilder{ID: new(uuid.New()), Name: new("DUAXO"), Brand: new("TEST BRAND")}.Build()), product.ErrNameInUse)
+		require.ErrorIs(t, repo.Add(t.Context(), fixtures.ProductBuilder{ID: new(uuid.New()), Brand: testBrand, OwnerID: &owner}.Build()), product.ErrNameInUse)
+		require.NoError(t, repo.Add(t.Context(), fixtures.ProductBuilder{ID: new(uuid.New()), Brand: testBrand, OwnerID: &other}.Build()))
 		require.NoError(t, repo.Add(t.Context(), fixtures.ProductBuilder{ID: new(uuid.New()), Brand: new("Other brand")}.Build()))
-		require.ErrorIs(t, repo.Update(t.Context(), fixtures.ProductBuilder{ID: new(uuid.New())}.Build()), product.ErrNotFound)
+		require.ErrorIs(t, repo.Update(t.Context(), fixtures.ProductBuilder{ID: new(uuid.New()), Brand: testBrand}.Build()), product.ErrNotFound)
 		require.ErrorIs(t, repo.Delete(t.Context(), uuid.New()), product.ErrNotFound)
 		_, err := repo.FindByID(t.Context(), uuid.New())
 		require.ErrorIs(t, err, product.ErrNotFound)
@@ -98,9 +134,9 @@ func TestProductRepository(t *testing.T) {
 		pool := newPool(t)
 		repo := postgres.NewProductRepository(pool, tracer())
 		owner, other := addUsers(t, pool)
-		duaxo := fixtures.ProductBuilder{ID: new(uuid.New())}.Build()
-		aliette := fixtures.ProductBuilder{ID: new(uuid.New()), Name: new("Aliette")}.Build()
-		private := fixtures.ProductBuilder{ID: new(uuid.New()), OwnerID: &other, Name: new("Bio-Rend")}.Build()
+		duaxo := fixtures.ProductBuilder{ID: new(uuid.New()), Brand: testBrand}.Build()
+		aliette := fixtures.ProductBuilder{ID: new(uuid.New()), Brand: testBrand, Name: new("Aliette")}.Build()
+		private := fixtures.ProductBuilder{ID: new(uuid.New()), Brand: testBrand, OwnerID: &other, Name: new("Bio-Rend")}.Build()
 		for _, p := range []*product.Product{duaxo, aliette, private} {
 			require.NoError(t, repo.Add(t.Context(), p))
 		}
