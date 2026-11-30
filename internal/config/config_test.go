@@ -36,6 +36,9 @@ func TestNew(t *testing.T) {
 		require.Equal(t, "ca", conf.DefaultLocale)
 		require.True(t, conf.CookieSecure)
 		require.Equal(t, 10*time.Second, conf.ShutdownTimeout)
+		require.Equal(t, 720*time.Hour, conf.SessionTTL)
+		require.Equal(t, "Europe/Madrid", conf.DefaultTimezone)
+		require.False(t, conf.Registration)
 		require.Equal(t, 5432, conf.Database.Port)
 		require.Equal(t, "disable", conf.Database.SSLMode)
 	})
@@ -74,6 +77,7 @@ func TestNew(t *testing.T) {
 		{name: "a port out of range", key: "DB_PORT", value: "70000", expectedErr: config.ErrInvalidDBPort},
 		{name: "an unknown SSL mode", key: "DB_SSLMODE", value: "always", expectedErr: config.ErrInvalidDBSSLMode},
 		{name: "a negative shutdown timeout", key: "SHUTDOWN_TIMEOUT", value: "-1s", expectedErr: config.ErrInvalidShutdownPeriod},
+		{name: "a zero session lifetime", key: "SESSION_TTL", value: "0s", expectedErr: config.ErrInvalidSessionTTL},
 	}
 	for _, tt := range invalid {
 		t.Run(`Given `+tt.name+`,
@@ -85,6 +89,19 @@ func TestNew(t *testing.T) {
 			_, err := config.New()
 
 			require.ErrorIs(t, err, tt.expectedErr)
+		})
+	}
+
+	for _, tz := range []string{"Mars/Base", "Local"} {
+		t.Run(`Given the default timezone `+tz+`,
+		when New function is called,
+		then it returns an error`, func(t *testing.T) {
+			setRequiredEnv(t)
+			t.Setenv("DEFAULT_TIMEZONE", tz)
+
+			_, err := config.New()
+
+			require.Error(t, err)
 		})
 	}
 

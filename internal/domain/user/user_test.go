@@ -1,0 +1,86 @@
+package user_test
+
+import (
+	"testing"
+	"time"
+
+	"github.com/bruli-lab/bonsaiKeeper/internal/domain/user"
+	"github.com/bruli-lab/bonsaiKeeper/internal/fixtures"
+	"github.com/google/uuid"
+	"github.com/stretchr/testify/require"
+)
+
+func TestNew(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name, hash  string
+		expectedErr error
+	}{
+		{name: "a password hash", hash: "hash"},
+		{name: "an empty password hash", expectedErr: user.ErrEmptyHash},
+	}
+	for _, tt := range tests {
+		t.Run(`Given `+tt.name+`,
+		when New function is called,
+		then it returns the expected result`, func(t *testing.T) {
+			t.Parallel()
+			id := uuid.New()
+			now := time.Date(2026, time.December, 1, 10, 0, 0, 0, time.UTC)
+
+			u, err := user.New(id, fixtures.MustEmail("pau@example.com"), fixtures.MustName("Pau"), fixtures.MustTimezone("Europe/Madrid"), tt.hash, now)
+
+			require.ErrorIs(t, err, tt.expectedErr)
+			if err != nil {
+				return
+			}
+			require.Equal(t, id, u.ID())
+			require.Equal(t, "pau@example.com", u.Email().String())
+			require.Equal(t, "Pau", u.Name().String())
+			require.Equal(t, "Europe/Madrid", u.Timezone().String())
+			require.Equal(t, tt.hash, u.PasswordHash())
+			require.Equal(t, now, u.CreatedAt())
+			require.Equal(t, now, u.UpdatedAt())
+		})
+	}
+}
+
+func TestUser_UpdateProfile(t *testing.T) {
+	t.Parallel()
+	t.Run(`Given a user,
+	when UpdateProfile method is called,
+	then it changes the name, the timezone and the update time`, func(t *testing.T) {
+		t.Parallel()
+		u := fixtures.UserBuilder{}.Build()
+		now := u.CreatedAt().Add(time.Hour)
+
+		u.UpdateProfile(fixtures.MustName("Pau Bonsai"), fixtures.MustTimezone("Atlantic/Canary"), now)
+
+		require.Equal(t, "Pau Bonsai", u.Name().String())
+		require.Equal(t, "Atlantic/Canary", u.Timezone().String())
+		require.Equal(t, now, u.UpdatedAt())
+	})
+}
+
+func TestUser_ChangePassword(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name, hash, expectedHash string
+		expectedErr              error
+	}{
+		{name: "a new hash", hash: "new-hash", expectedHash: "new-hash"},
+		{name: "an empty hash", expectedHash: "hash", expectedErr: user.ErrEmptyHash},
+	}
+	for _, tt := range tests {
+		t.Run(`Given a user and `+tt.name+`,
+		when ChangePassword method is called,
+		then it returns the expected result`, func(t *testing.T) {
+			t.Parallel()
+			u := fixtures.UserBuilder{PasswordHash: new("hash")}.Build()
+
+			err := u.ChangePassword(tt.hash, u.CreatedAt().Add(time.Minute))
+
+			require.ErrorIs(t, err, tt.expectedErr)
+			require.Equal(t, tt.expectedHash, u.PasswordHash())
+		})
+	}
+}

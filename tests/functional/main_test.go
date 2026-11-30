@@ -11,7 +11,7 @@ import (
 	"github.com/bruli-lab/bonsaiKeeper/tests/harness"
 )
 
-var databaseURL string
+var adminURL string
 
 func TestMain(m *testing.M) {
 	os.Exit(run(m))
@@ -31,6 +31,6 @@ func run(m *testing.M) int {
 		return 1
 	}
 	defer terminate()
-	databaseURL = dsn
+	adminURL = dsn
 	return m.Run()
 }

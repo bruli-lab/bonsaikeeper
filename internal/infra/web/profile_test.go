@@ -1,0 +1,103 @@
+package web_test
+
+import (
+	"net/http"
+	"net/url"
+	"testing"
+
+	"github.com/bruli-lab/bonsaiKeeper/internal/app"
+	"github.com/bruli-lab/bonsaiKeeper/internal/domain/user"
+	"github.com/stretchr/testify/require"
+)
+
+func TestHandler_Profile(t *testing.T) {
+	t.Parallel()
+	t.Run(`Given a logged in user that has just changed the password,
+	when the profile page is requested,
+	then it shows the user data and the confirmation`, func(t *testing.T) {
+		t.Parallel()
+
+		resp := newEnv(t, nil).get(t, "/profile?saved=password", true)
+
+		require.Equal(t, http.StatusOK, resp.StatusCode)
+		require.Contains(t, resp.Body, `value="pau@example.com"`)
+		require.Contains(t, resp.Body, `<option value="Europe/Madrid" selected>`)
+		require.Contains(t, resp.Body, "S&#39;ha canviat la contrasenya.")
+	})
+
+	t.Run(`Given a logged in user,
+	when the profile form is submitted,
+	then it updates the profile of that user`, func(t *testing.T) {
+		t.Parallel()
+		e := newEnv(t, nil)
+
+		resp := e.post(t, "/profile", url.Values{"name": {"Pau Bonsai"}, "timezone": {"Atlantic/Canary"}}, true)
+
+		require.Equal(t, http.StatusSeeOther, resp.StatusCode)
+		require.Equal(t, "/profile?saved=profile", resp.Header.Get("Location"))
+		cmd, ok := e.commandsOf(app.UpdateProfileCmdName)[0].(app.UpdateProfileCmd)
+		require.True(t, ok)
+		require.Equal(t, e.user.ID, cmd.UserID)
+		require.Equal(t, "Pau Bonsai", cmd.UserName)
+		require.Equal(t, "Atlantic/Canary", cmd.Timezone)
+	})
+
+	t.Run(`Given an invalid name,
+	when the profile form is submitted,
+	then it shows the error with the submitted values`, func(t *testing.T) {
+		t.Parallel()
+		e := newEnv(t, func(o *envOptions) { o.commandErrs[app.UpdateProfileCmdName] = user.ErrInvalidName })
+
+		resp := e.post(t, "/profile", url.Values{"name": {" "}, "timezone": {"Asia/Kolkata"}}, true)
+
+		require.Equal(t, http.StatusUnprocessableEntity, resp.StatusCode)
+		require.Contains(t, resp.Body, "Escriu un nom d&#39;entre 1 i 80 caràcters.")
+		require.Contains(t, resp.Body, `<option value="Asia/Kolkata" selected>`)
+	})
+}
+
+func TestHandler_ChangePassword(t *testing.T) {
+	t.Parallel()
+	t.Run(`Given a logged in user,
+	when the password form is submitted,
+	then it changes the password keeping the current session`, func(t *testing.T) {
+		t.Parallel()
+		e := newEnv(t, nil)
+
+		resp := e.post(t, "/profile/password", url.Values{"current_password": {"a-very-long-password"}, "new_password": {"another-long-password"}}, true)
+
+		require.Equal(t, http.StatusSeeOther, resp.StatusCode)
+		require.Equal(t, "/profile?saved=password", resp.Header.Get("Location"))
+		cmd, ok := e.commandsOf(app.ChangePasswordCmdName)[0].(app.ChangePasswordCmd)
+		require.True(t, ok)
+		require.Equal(t, e.user.ID, cmd.UserID)
+		require.Equal(t, "another-long-password", cmd.NewPassword)
+		require.Equal(t, e.token.Value(), cmd.KeepToken.Value())
+	})
+
+	tests := []struct {
+		name, expectedText string
+		err                error
+		expectedStatus     int
+	}{
+		{
+			name: "a wrong current password", err: user.ErrInvalidCredentials,
+			expectedStatus: http.StatusUnprocessableEntity, expectedText: "La contrasenya actual no és correcta.",
+		},
+		{name: "a short new password", err: user.ErrInvalidPassword, expectedStatus: http.StatusUnprocessableEntity, expectedText: "entre 8 i 128 caràcters"},
+		{name: "an unexpected error", err: user.ErrNotFound, expectedStatus: http.StatusInternalServerError, expectedText: "Alguna cosa ha fallat"},
+	}
+	for _, tt := range tests {
+		t.Run(`Given `+tt.name+`,
+		when the password form is submitted,
+		then it shows the expected error`, func(t *testing.T) {
+			t.Parallel()
+			e := newEnv(t, func(o *envOptions) { o.commandErrs[app.ChangePasswordCmdName] = tt.err })
+
+			resp := e.post(t, "/profile/password", url.Values{"current_password": {"x"}, "new_password": {"y"}}, true)
+
+			require.Equal(t, tt.expectedStatus, resp.StatusCode)
+			require.Contains(t, resp.Body, tt.expectedText)
+		})
+	}
+}

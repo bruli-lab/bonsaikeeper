@@ -12,11 +12,15 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/bruli-lab/bonsaiKeeper/internal/app"
 	"github.com/bruli-lab/bonsaiKeeper/internal/config"
+	"github.com/bruli-lab/bonsaiKeeper/internal/infra/password"
 	"github.com/bruli-lab/bonsaiKeeper/internal/infra/postgres"
 	"github.com/bruli-lab/bonsaiKeeper/internal/infra/tracing"
 	"github.com/bruli-lab/bonsaiKeeper/internal/infra/web"
 	"github.com/bruli-lab/bonsaiKeeper/internal/infra/web/i18n"
+	"github.com/bruli-lab/go-core/cqs"
+	"go.opentelemetry.io/otel"
 )
 
 const serviceName = "bonsai-keeper"
@@ -68,7 +72,33 @@ func run() error {
 		return err
 	}
 
-	handler, err := web.NewHandler(&web.Options{Bundle: bundle, Readiness: pool, CookieSecure: conf.CookieSecure, Log: log})
+	tracer := otel.Tracer(serviceName)
+	users := postgres.NewUserRepository(pool, tracer)
+	sessions := postgres.NewSessionRepository(pool, tracer)
+	hasher := password.NewArgon2Hasher(tracer)
+
+	commandBus := cqs.NewCommandBus()
+	commandBus.Subscribe(app.CreateUserCmdName, app.NewCreateUser(users, hasher, conf.Registration, tracer))
+	commandBus.Subscribe(app.LogInCmdName, app.NewLogIn(users, sessions, hasher, conf.SessionTTL, tracer))
+	commandBus.Subscribe(app.LogOutCmdName, app.NewLogOut(sessions, tracer))
+	commandBus.Subscribe(app.UpdateProfileCmdName, app.NewUpdateProfile(users, tracer))
+	commandBus.Subscribe(app.ChangePasswordCmdName, app.NewChangePassword(users, sessions, hasher, tracer))
+
+	queryBus := cqs.NewQueryBus()
+	queryBus.Subscribe(app.SetupRequiredQueryName, app.NewSetupRequired(users, tracer))
+	queryBus.Subscribe(app.FindSessionUserQueryName, app.NewFindSessionUser(users, sessions, tracer))
+
+	handler, err := web.NewHandler(&web.Options{
+		Bundle:              bundle,
+		Readiness:           pool,
+		Commands:            commandBus,
+		Queries:             queryBus,
+		CookieSecure:        conf.CookieSecure,
+		SessionTTL:          conf.SessionTTL,
+		DefaultTimezone:     conf.DefaultTimezone,
+		RegistrationEnabled: conf.Registration,
+		Log:                 log,
+	})
 	if err != nil {
 		log.ErrorContext(ctx, "Error building the web handler", "err", err)
 		return err

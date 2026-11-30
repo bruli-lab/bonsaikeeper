@@ -1,0 +1,158 @@
+package postgres
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"time"
+
+	"github.com/bruli-lab/bonsaiKeeper/internal/domain/user"
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgxpool"
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/codes"
+	"go.opentelemetry.io/otel/trace"
+)
+
+const (
+	uniqueViolation = "23505"
+	userColumns     = "id, email, display_name, timezone, password_hash, created_at, updated_at"
+	insertUser      = "INSERT INTO users (" + userColumns + ") VALUES ($1, $2, $3, $4, $5, $6, $7)"
+)
+
+type UserRepository struct {
+	pool   *pgxpool.Pool
+	tracer trace.Tracer
+}
+
+func NewUserRepository(pool *pgxpool.Pool, tracer trace.Tracer) *UserRepository {
+	return &UserRepository{pool: pool, tracer: tracer}
+}
+
+func (r *UserRepository) Count(ctx context.Context) (int, error) {
+	ctx, span := r.tracer.Start(ctx, "UserRepository.Count")
+	defer span.End()
+	var count int
+	if err := r.pool.QueryRow(ctx, "SELECT count(*) FROM users").Scan(&count); err != nil {
+		return 0, recordError(span, fmt.Errorf("failed to count users: %w", err))
+	}
+	span.SetStatus(codes.Ok, "users counted")
+	return count, nil
+}
+
+func (r *UserRepository) FindByID(ctx context.Context, id uuid.UUID) (*user.User, error) {
+	ctx, span := r.tracer.Start(ctx, "UserRepository.FindByID", trace.WithAttributes(attribute.String("user.id", id.String())))
+	defer span.End()
+	u, err := scanUser(r.pool.QueryRow(ctx, "SELECT "+userColumns+" FROM users WHERE id = $1", id))
+	if err != nil {
+		return nil, recordError(span, err)
+	}
+	span.SetStatus(codes.Ok, "user found")
+	return u, nil
+}
+
+func (r *UserRepository) FindByEmail(ctx context.Context, email user.Email) (*user.User, error) {
+	ctx, span := r.tracer.Start(ctx, "UserRepository.FindByEmail")
+	defer span.End()
+	u, err := scanUser(r.pool.QueryRow(ctx, "SELECT "+userColumns+" FROM users WHERE email = $1", email.String()))
+	if err != nil {
+		return nil, recordError(span, err)
+	}
+	span.SetStatus(codes.Ok, "user found")
+	return u, nil
+}
+
+func (r *UserRepository) Add(ctx context.Context, u *user.User) error {
+	ctx, span := r.tracer.Start(ctx, "UserRepository.Add", trace.WithAttributes(attribute.String("user.id", u.ID().String())))
+	defer span.End()
+	if _, err := r.pool.Exec(ctx, insertUser, userArgs(u)...); err != nil {
+		return recordError(span, insertError(err))
+	}
+	span.SetStatus(codes.Ok, "user added")
+	return nil
+}
+
+func (r *UserRepository) AddFirst(ctx context.Context, u *user.User) error {
+	ctx, span := r.tracer.Start(ctx, "UserRepository.AddFirst", trace.WithAttributes(attribute.String("user.id", u.ID().String())))
+	defer span.End()
+	err := pgx.BeginFunc(ctx, r.pool, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, "LOCK TABLE users IN SHARE ROW EXCLUSIVE MODE"); err != nil {
+			return fmt.Errorf("failed to lock users: %w", err)
+		}
+		var exists bool
+		if err := tx.QueryRow(ctx, "SELECT EXISTS (SELECT 1 FROM users)").Scan(&exists); err != nil {
+			return fmt.Errorf("failed to check users: %w", err)
+		}
+		if exists {
+			return user.ErrRegistrationClosed
+		}
+		if _, err := tx.Exec(ctx, insertUser, userArgs(u)...); err != nil {
+			return insertError(err)
+		}
+		return nil
+	})
+	if err != nil {
+		return recordError(span, err)
+	}
+	span.SetStatus(codes.Ok, "first user added")
+	return nil
+}
+
+func (r *UserRepository) Update(ctx context.Context, u *user.User) error {
+	ctx, span := r.tracer.Start(ctx, "UserRepository.Update", trace.WithAttributes(attribute.String("user.id", u.ID().String())))
+	defer span.End()
+	tag, err := r.pool.Exec(ctx,
+		"UPDATE users SET display_name = $2, timezone = $3, password_hash = $4, updated_at = $5 WHERE id = $1",
+		u.ID(), u.Name().String(), u.Timezone().String(), u.PasswordHash(), u.UpdatedAt(),
+	)
+	if err != nil {
+		return recordError(span, fmt.Errorf("failed to update user: %w", err))
+	}
+	if tag.RowsAffected() == 0 {
+		return recordError(span, user.ErrNotFound)
+	}
+	span.SetStatus(codes.Ok, "user updated")
+	return nil
+}
+
+func userArgs(u *user.User) []any {
+	return []any{u.ID(), u.Email().String(), u.Name().String(), u.Timezone().String(), u.PasswordHash(), u.CreatedAt(), u.UpdatedAt()}
+}
+
+func insertError(err error) error {
+	var pgErr *pgconn.PgError
+	if errors.As(err, &pgErr) && pgErr.Code == uniqueViolation {
+		return user.ErrEmailInUse
+	}
+	return fmt.Errorf("failed to insert user: %w", err)
+}
+
+func scanUser(row pgx.Row) (*user.User, error) {
+	var (
+		id                                  uuid.UUID
+		email, name, timezone, passwordHash string
+		createdAt, updatedAt                time.Time
+	)
+	err := row.Scan(&id, &email, &name, &timezone, &passwordHash, &createdAt, &updatedAt)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, user.ErrNotFound
+	}
+	if err != nil {
+		return nil, fmt.Errorf("failed to read user: %w", err)
+	}
+	parsedEmail, err := user.ParseEmail(email)
+	if err != nil {
+		return nil, fmt.Errorf("invalid stored email of user %s: %w", id, err)
+	}
+	parsedName, err := user.ParseName(name)
+	if err != nil {
+		return nil, fmt.Errorf("invalid stored name of user %s: %w", id, err)
+	}
+	parsedTimezone, err := user.ParseTimezone(timezone)
+	if err != nil {
+		return nil, fmt.Errorf("invalid stored timezone of user %s: %w", id, err)
+	}
+	return user.Restore(id, parsedEmail, parsedName, parsedTimezone, passwordHash, createdAt, updatedAt), nil
+}

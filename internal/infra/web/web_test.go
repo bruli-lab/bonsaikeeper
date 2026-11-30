@@ -3,8 +3,6 @@ package web_test
 import (
 	"context"
 	"errors"
-	"io"
-	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -12,40 +10,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/bruli-lab/bonsaiKeeper/internal/infra/web"
-	"github.com/bruli-lab/bonsaiKeeper/internal/infra/web/i18n"
 	"github.com/stretchr/testify/require"
 )
-
-func newHandler(t *testing.T, readiness web.ReadinessChecker) http.Handler {
-	t.Helper()
-	bundle, err := i18n.NewBundle("ca")
-	require.NoError(t, err)
-	if readiness == nil {
-		readiness = &ReadinessCheckerMock{PingFunc: func(context.Context) error { return nil }}
-	}
-	handler, err := web.NewHandler(&web.Options{Bundle: bundle, Readiness: readiness, CookieSecure: true, Log: slog.New(slog.DiscardHandler)})
-	require.NoError(t, err)
-	return handler
-}
-
-type response struct {
-	StatusCode int
-	Header     http.Header
-	Cookies    []*http.Cookie
-	Body       string
-}
-
-func serve(handler http.Handler, req *http.Request) response {
-	rec := httptest.NewRecorder()
-	handler.ServeHTTP(rec, req)
-	resp := rec.Result()
-	defer func() {
-		_ = resp.Body.Close()
-	}()
-	body, _ := io.ReadAll(resp.Body)
-	return response{StatusCode: resp.StatusCode, Header: resp.Header, Cookies: resp.Cookies(), Body: string(body)}
-}
 
 func TestHandler_Health(t *testing.T) {
 	t.Parallel()
@@ -69,7 +35,7 @@ func TestHandler_Health(t *testing.T) {
 			t.Parallel()
 			readiness := &ReadinessCheckerMock{PingFunc: func(context.Context) error { return tt.pingErr }}
 
-			resp := serve(newHandler(t, readiness), httptest.NewRequestWithContext(t.Context(), http.MethodGet, tt.path, http.NoBody))
+			resp := serve(newEnv(t, func(o *envOptions) { o.readiness = readiness }).handler, httptest.NewRequestWithContext(t.Context(), http.MethodGet, tt.path, http.NoBody))
 
 			require.Equal(t, tt.expectedStatus, resp.StatusCode)
 			require.Equal(t, tt.expectedBody, resp.Body)
@@ -108,10 +74,14 @@ func TestHandler_Pages(t *testing.T) {
 				req.Header.Set("Accept-Language", tt.acceptLanguage)
 			}
 
-			resp := serve(newHandler(t, nil), req)
+			e := newEnv(t, nil)
+			e.logIn(req)
+
+			resp := serve(e.handler, req)
 
 			require.Equal(t, tt.expectedStatus, resp.StatusCode)
 			require.Equal(t, "text/html; charset=utf-8", resp.Header.Get("Content-Type"))
+			require.Equal(t, "no-store", resp.Header.Get("Cache-Control"))
 			require.Equal(t, tt.expectedLocale, resp.Header.Get("Content-Language"))
 			require.Contains(t, resp.Body, `<html lang="`+tt.expectedLocale+`">`)
 			require.Contains(t, resp.Body, tt.expectedText)
@@ -127,8 +97,11 @@ func TestHandler_Static(t *testing.T) {
 	when its versioned stylesheet is requested,
 	then it is served with an immutable cache`, func(t *testing.T) {
 		t.Parallel()
-		handler := newHandler(t, nil)
-		page := serve(handler, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/", http.NoBody))
+		e := newEnv(t, nil)
+		handler := e.handler
+		home := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/", http.NoBody)
+		e.logIn(home)
+		page := serve(handler, home)
 		href := regexp.MustCompile(`/static/css/app\.css\?v=[0-9a-f]+`).FindString(page.Body)
 		require.NotEmpty(t, href)
 
@@ -144,7 +117,7 @@ func TestHandler_Static(t *testing.T) {
 	then it must be revalidated`, func(t *testing.T) {
 		t.Parallel()
 
-		resp := serve(newHandler(t, nil), httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/static/logo.svg", http.NoBody))
+		resp := serve(newEnv(t, nil).handler, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/static/logo.svg", http.NoBody))
 
 		require.Equal(t, http.StatusOK, resp.StatusCode)
 		require.Equal(t, "no-cache", resp.Header.Get("Cache-Control"))
@@ -176,7 +149,7 @@ func TestHandler_ChangeLocale(t *testing.T) {
 				req.Header.Set("Origin", tt.origin)
 			}
 
-			resp := serve(newHandler(t, nil), req)
+			resp := serve(newEnv(t, nil).handler, req)
 
 			require.Equal(t, tt.expectedStatus, resp.StatusCode)
 			if tt.expectedStatus != http.StatusSeeOther {

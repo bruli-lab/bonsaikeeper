@@ -1,5 +1,6 @@
 {{define "content"}}
 <section class="bk-hero">
+    <p class="bk-greeting">{{with .User}}{{$.T "home.greeting" .Name}}{{end}}</p>
     <h1>{{.T "home.welcome"}}</h1>
     <p class="lead">{{.T "home.intro"}}</p>
 </section>

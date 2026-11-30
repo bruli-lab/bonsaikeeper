@@ -1,0 +1,17 @@
+{{define "content"}}{{$f := .Data}}
+<h1 class="bk-auth-title">{{.T "auth.login.title"}}</h1>
+{{template "alert" $f.Error}}
+<form method="post" action="/login" class="bk-form" novalidate>
+    <input type="hidden" name="next" value="{{$f.Next}}">
+    <div>
+        <label class="form-label" for="email">{{.T "field.email"}}</label>
+        <input type="email" class="form-control" id="email" name="email" value="{{$f.Email}}" autocomplete="username" required autofocus>
+    </div>
+    <div>
+        <label class="form-label" for="password">{{.T "field.password"}}</label>
+        {{template "password_input" (list . "password" "current-password")}}
+    </div>
+    <button type="submit" class="btn btn-success w-100">{{.T "auth.login.submit"}}</button>
+</form>
+{{if $f.CanRegister}}<p class="bk-auth-alt"><a href="/register">{{.T "auth.register.link"}}</a></p>{{end}}
+{{end}}

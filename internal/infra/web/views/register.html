@@ -1,0 +1,6 @@
+{{define "content"}}
+<h1 class="bk-auth-title">{{.T "auth.register.title"}}</h1>
+<p class="text-body-secondary">{{.T "auth.register.intro"}}</p>
+{{template "account_form" (list . "/register" "auth.register.submit")}}
+<p class="bk-auth-alt"><a href="/login">{{.T "auth.login.link"}}</a></p>
+{{end}}

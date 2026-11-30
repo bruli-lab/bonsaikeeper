@@ -1,15 +1,7 @@
 {{define "layout"}}<!DOCTYPE html>
 <html lang="{{.Locale}}">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-    <meta name="color-scheme" content="light dark">
-    <title>{{with .Title}}{{.}} · {{end}}{{.T "app.name"}}</title>
-    <script src="{{asset "js/theme.js"}}"></script>
-    <link rel="icon" type="image/svg+xml" href="{{asset "logo.svg"}}">
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH" crossorigin="anonymous">
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet" crossorigin="anonymous">
-    <link href="{{asset "css/app.css"}}" rel="stylesheet">
+    {{template "head" .}}
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" integrity="sha384-YvpcrYf0tY3lHB60NNkmXc5s9fDVZLESaAA55NDzOxhy9GkcIdslK1eN7N6jIeHz" crossorigin="anonymous" defer></script>
 </head>
 <body>
@@ -20,7 +12,10 @@
             <span>{{.T "app.name"}}</span>
         </a>
         <nav class="bk-nav">{{template "nav" .}}</nav>
-        <div class="bk-sidebar-footer">{{template "locale_switch" .}}</div>
+        <div class="bk-sidebar-footer">
+            {{template "user_menu" .}}
+            {{template "locale_switch" .}}
+        </div>
     </aside>
     <div class="bk-main">
         <header class="bk-topbar">
@@ -28,7 +23,10 @@
                 <img src="{{asset "logo.svg"}}" alt="" width="30" height="30">
                 <span>{{.T "app.name"}}</span>
             </a>
-            {{template "locale_switch" .}}
+            <div class="bk-topbar-actions">
+                {{template "locale_switch" .}}
+                {{with .User}}<a class="btn btn-sm btn-outline-secondary" href="/profile" aria-label="{{$.T "nav.profile"}}"><i class="bi bi-person" aria-hidden="true"></i></a>{{end}}
+            </div>
         </header>
         <main class="bk-content">
             {{template "content" .}}
@@ -38,6 +36,78 @@
 <nav class="bk-bottomnav" aria-label="{{.T "nav.main"}}">{{template "nav" .}}</nav>
 </body>
 </html>
+{{end}}
+
+{{define "head"}}
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="color-scheme" content="light dark">
+    <title>{{with .Title}}{{.}} · {{end}}{{.T "app.name"}}</title>
+    <script src="{{asset "js/theme.js"}}"></script>
+    <script src="{{asset "js/forms.js"}}" defer></script>
+    <link rel="icon" type="image/svg+xml" href="{{asset "logo.svg"}}">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH" crossorigin="anonymous">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet" crossorigin="anonymous">
+    <link href="{{asset "css/app.css"}}" rel="stylesheet">
+{{end}}
+
+{{define "auth"}}<!DOCTYPE html>
+<html lang="{{.Locale}}">
+<head>
+    {{template "head" .}}
+</head>
+<body>
+<main class="bk-auth">
+    <div class="bk-auth-card">
+        <div class="bk-auth-header">
+            <span class="bk-brand"><img src="{{asset "logo.svg"}}" alt="" width="36" height="36"><span>{{.T "app.name"}}</span></span>
+            {{template "locale_switch" .}}
+        </div>
+        {{template "content" .}}
+    </div>
+</main>
+</body>
+</html>
+{{end}}
+
+{{define "user_menu"}}{{with .User}}
+<div class="bk-user">
+    <a class="bk-nav-item{{if eq $.Page "profile"}} active{{end}}" href="/profile"{{if eq $.Page "profile"}} aria-current="page"{{end}}>
+        <i class="bi bi-person-circle" aria-hidden="true"></i><span>{{.Name}}</span>
+    </a>
+    <form method="post" action="/logout">
+        <button type="submit" class="bk-nav-item bk-logout"><i class="bi bi-box-arrow-right" aria-hidden="true"></i><span>{{$.T "nav.logout"}}</span></button>
+    </form>
+</div>
+{{end}}{{end}}
+
+{{define "alert"}}{{with .}}<div class="alert alert-danger" role="alert"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i> {{.}}</div>{{end}}{{end}}
+
+{{define "password_input"}}{{$p := index . 0}}
+<div class="input-group">
+    <input type="password" class="form-control" id="{{index . 1}}" name="{{index . 1}}" autocomplete="{{index . 2}}" required>
+    <button type="button" class="btn btn-outline-secondary" data-reveal="{{index . 1}}" data-show="{{$p.T "password.show"}}" data-hide="{{$p.T "password.hide"}}" aria-pressed="false">{{$p.T "password.show"}}</button>
+</div>
+{{end}}
+
+{{define "account_form"}}{{$p := index . 0}}{{$f := $p.Data}}
+{{template "alert" $f.Error}}
+<form method="post" action="{{index . 1}}" class="bk-form" novalidate>
+    <div>
+        <label class="form-label" for="name">{{$p.T "field.name"}}</label>
+        <input type="text" class="form-control" id="name" name="name" value="{{$f.Name}}" autocomplete="name" maxlength="80" required>
+    </div>
+    <div>
+        <label class="form-label" for="email">{{$p.T "field.email"}}</label>
+        <input type="email" class="form-control" id="email" name="email" value="{{$f.Email}}" autocomplete="email" required>
+    </div>
+    <div>
+        <label class="form-label" for="password">{{$p.T "field.password"}}</label>
+        {{template "password_input" (list $p "password" "new-password")}}
+        <div class="form-text">{{$f.PasswordHint}}</div>
+    </div>
+    <button type="submit" class="btn btn-success w-100">{{$p.T (index . 2)}}</button>
+</form>
 {{end}}
 
 {{define "nav"}}

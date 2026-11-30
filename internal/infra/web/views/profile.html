@@ -1,0 +1,52 @@
+{{define "content"}}{{$d := .Data}}
+<section class="bk-page-header">
+    <h1>{{.T "profile.title"}}</h1>
+</section>
+{{with $d.Saved}}<div class="alert alert-success" role="status"><i class="bi bi-check-circle" aria-hidden="true"></i> {{.}}</div>{{end}}
+<div class="bk-panels">
+    <section class="bk-panel">
+        <h2>{{.T "profile.details"}}</h2>
+        {{template "alert" $d.ProfileError}}
+        <form method="post" action="/profile" class="bk-form" novalidate>
+            <div>
+                <label class="form-label" for="email">{{.T "field.email"}}</label>
+                <input type="email" class="form-control" id="email" value="{{.User.Email}}" readonly aria-describedby="email-note">
+                <div class="form-text" id="email-note">{{.T "profile.email_note"}}</div>
+            </div>
+            <div>
+                <label class="form-label" for="name">{{.T "field.name"}}</label>
+                <input type="text" class="form-control" id="name" name="name" value="{{$d.Name}}" autocomplete="name" maxlength="80" required>
+            </div>
+            <div>
+                <label class="form-label" for="timezone">{{.T "field.timezone"}}</label>
+                <select class="form-select" id="timezone" name="timezone" aria-describedby="timezone-note">
+                    {{range $d.Timezones}}<option value="{{.}}"{{if eq . $d.Timezone}} selected{{end}}>{{.}}</option>{{end}}
+                </select>
+                <div class="form-text" id="timezone-note">{{.T "profile.timezone_note"}}</div>
+            </div>
+            <button type="submit" class="btn btn-success">{{.T "profile.save"}}</button>
+        </form>
+    </section>
+    <section class="bk-panel">
+        <h2>{{.T "profile.password"}}</h2>
+        {{template "alert" $d.PasswordError}}
+        <form method="post" action="/profile/password" class="bk-form" novalidate>
+            <input type="email" class="visually-hidden" value="{{.User.Email}}" autocomplete="username" readonly tabindex="-1" aria-hidden="true">
+            <div>
+                <label class="form-label" for="current_password">{{.T "field.current_password"}}</label>
+                {{template "password_input" (list . "current_password" "current-password")}}
+            </div>
+            <div>
+                <label class="form-label" for="new_password">{{.T "field.new_password"}}</label>
+                {{template "password_input" (list . "new_password" "new-password")}}
+                <div class="form-text">{{$d.PasswordHint}}</div>
+            </div>
+            <p class="form-text">{{.T "profile.password_note"}}</p>
+            <button type="submit" class="btn btn-success">{{.T "profile.change_password"}}</button>
+        </form>
+    </section>
+</div>
+<form method="post" action="/logout" class="bk-mobile-logout">
+    <button type="submit" class="btn btn-outline-secondary w-100"><i class="bi bi-box-arrow-right" aria-hidden="true"></i> {{.T "nav.logout"}}</button>
+</form>
+{{end}}

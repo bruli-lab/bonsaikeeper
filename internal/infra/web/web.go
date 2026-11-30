@@ -14,7 +14,9 @@ import (
 	"strings"
 	"time"
 
+	"github.com/bruli-lab/bonsaiKeeper/internal/app"
 	"github.com/bruli-lab/bonsaiKeeper/internal/infra/web/i18n"
+	"github.com/bruli-lab/go-core/cqs"
 	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
 	"go.opentelemetry.io/otel/codes"
 	"go.opentelemetry.io/otel/trace"
@@ -40,16 +42,23 @@ type ReadinessChecker interface {
 }
 
 type Options struct {
-	Bundle       *i18n.Bundle
-	Readiness    ReadinessChecker
-	CookieSecure bool
-	Log          *slog.Logger
+	Bundle              *i18n.Bundle
+	Readiness           ReadinessChecker
+	Commands            cqs.CommandHandler
+	Queries             cqs.QueryHandler
+	CookieSecure        bool
+	SessionTTL          time.Duration
+	DefaultTimezone     string
+	RegistrationEnabled bool
+	Log                 *slog.Logger
 }
 
-type app struct {
-	opts   Options
-	pages  map[string]*template.Template
-	assets map[string]string
+type server struct {
+	opts         Options
+	pages        map[string]*template.Template
+	assets       map[string]string
+	loginLimits  *attemptLimiter
+	globalLimits *attemptLimiter
 }
 
 func NewHandler(opts *Options) (http.Handler, error) {
@@ -57,7 +66,12 @@ func NewHandler(opts *Options) (http.Handler, error) {
 	if err != nil {
 		return nil, err
 	}
-	a := &app{opts: *opts, assets: assets}
+	a := &server{
+		opts:         *opts,
+		assets:       assets,
+		loginLimits:  newAttemptLimiter(loginAttemptEvery, loginAttemptBurst),
+		globalLimits: newAttemptLimiter(globalAttemptEvery, globalAttemptBurst),
+	}
 	if a.pages, err = parsePages(template.FuncMap{"asset": a.asset, "list": list}); err != nil {
 		return nil, err
 	}
@@ -70,9 +84,19 @@ func NewHandler(opts *Options) (http.Handler, error) {
 	mux.HandleFunc("GET /healthz", healthz)
 	mux.HandleFunc("GET /readyz", a.readyz)
 	mux.Handle("GET /static/", cacheStatic(http.StripPrefix("/static/", http.FileServerFS(static))))
-	mux.HandleFunc("GET /{$}", a.home)
 	mux.HandleFunc("POST /locale", a.changeLocale)
-	mux.HandleFunc("/", a.notFound)
+	mux.HandleFunc("GET /setup", a.setupForm)
+	mux.HandleFunc("POST /setup", a.setup)
+	mux.HandleFunc("GET /register", a.registerForm)
+	mux.HandleFunc("POST /register", a.register)
+	mux.HandleFunc("GET /login", a.loginForm)
+	mux.HandleFunc("POST /login", a.login)
+	mux.Handle("POST /logout", a.requireUser(http.HandlerFunc(a.logout)))
+	mux.Handle("GET /profile", a.requireUser(http.HandlerFunc(a.profile)))
+	mux.Handle("POST /profile", a.requireUser(http.HandlerFunc(a.updateProfile)))
+	mux.Handle("POST /profile/password", a.requireUser(http.HandlerFunc(a.changePassword)))
+	mux.Handle("GET /{$}", a.requireUser(http.HandlerFunc(a.home)))
+	mux.Handle("/", a.optionalUser(http.HandlerFunc(a.notFound)))
 
 	handler := securityHeaders(http.NewCrossOriginProtection().Handler(a.withLocalizer(mux)))
 	return otelhttp.NewHandler(handler, "web", otelhttp.WithSpanNameFormatter(spanName)), nil
@@ -90,7 +114,7 @@ func healthz(w http.ResponseWriter, _ *http.Request) {
 	_, _ = w.Write([]byte("ok"))
 }
 
-func (a *app) readyz(w http.ResponseWriter, r *http.Request) {
+func (a *server) readyz(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), readinessTimeout)
 	defer cancel()
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
@@ -106,15 +130,15 @@ func (a *app) readyz(w http.ResponseWriter, r *http.Request) {
 	_, _ = w.Write([]byte("ok"))
 }
 
-func (a *app) home(w http.ResponseWriter, r *http.Request) {
+func (a *server) home(w http.ResponseWriter, r *http.Request) {
 	a.render(w, r, http.StatusOK, &view{Template: "home.html", Page: pageHome, TitleKey: "home.title"})
 }
 
-func (a *app) notFound(w http.ResponseWriter, r *http.Request) {
+func (a *server) notFound(w http.ResponseWriter, r *http.Request) {
 	a.render(w, r, http.StatusNotFound, &view{Template: "not_found.html", TitleKey: "error.not_found.title"})
 }
 
-func (a *app) changeLocale(w http.ResponseWriter, r *http.Request) {
+func (a *server) changeLocale(w http.ResponseWriter, r *http.Request) {
 	locale := r.PostFormValue("locale")
 	if !a.opts.Bundle.Supports(locale) {
 		http.Error(w, "unsupported locale", http.StatusBadRequest)
@@ -141,7 +165,7 @@ func localPath(target string) string {
 
 type localizerKey struct{}
 
-func (a *app) withLocalizer(next http.Handler) http.Handler {
+func (a *server) withLocalizer(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		preferred := ""
 		if cookie, err := r.Cookie(localeCookie); err == nil {
@@ -204,7 +228,7 @@ func assetVersions() (map[string]string, error) {
 	return versions, nil
 }
 
-func (a *app) asset(path string) (string, error) {
+func (a *server) asset(path string) (string, error) {
 	version, ok := a.assets[path]
 	if !ok {
 		return "", fmt.Errorf("unknown asset %q", path)
@@ -238,6 +262,7 @@ func parsePages(funcs template.FuncMap) (map[string]*template.Template, error) {
 
 type view struct {
 	Template string
+	Root     string
 	Page     string
 	TitleKey string
 	Data     any
@@ -250,6 +275,7 @@ type localeOption struct {
 
 type pageData struct {
 	i18n.Localizer
+	User    *app.UserView
 	Page    string
 	Title   string
 	Path    string
@@ -257,7 +283,7 @@ type pageData struct {
 	Data    any
 }
 
-func (a *app) render(w http.ResponseWriter, r *http.Request, status int, v *view) {
+func (a *server) render(w http.ResponseWriter, r *http.Request, status int, v *view) {
 	ctx := r.Context()
 	localizer := localizerFrom(ctx)
 	tpl, ok := a.pages[v.Template]
@@ -273,16 +299,24 @@ func (a *app) render(w http.ResponseWriter, r *http.Request, status int, v *view
 		Path:      r.URL.RequestURI(),
 		Data:      v.Data,
 	}
+	if u, ok := currentUser(ctx); ok {
+		data.User = &u
+	}
 	for _, code := range a.opts.Bundle.Locales() {
 		data.Locales = append(data.Locales, localeOption{Code: code, Active: code == localizer.Locale()})
 	}
+	root := v.Root
+	if root == "" {
+		root = "layout"
+	}
 	var buf bytes.Buffer
-	if err := tpl.ExecuteTemplate(&buf, "layout", &data); err != nil {
+	if err := tpl.ExecuteTemplate(&buf, root, &data); err != nil {
 		a.opts.Log.ErrorContext(ctx, "Error rendering view", "template", v.Template, "err", err)
 		http.Error(w, "internal server error", http.StatusInternalServerError)
 		return
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
 	w.WriteHeader(status)
 	_, _ = buf.WriteTo(w)
 }

@@ -12,6 +12,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"syscall"
@@ -55,7 +56,8 @@ func moduleRoot(ctx context.Context) (string, error) {
 }
 
 type Options struct {
-	DatabaseURL string
+	DatabaseURL  string
+	Registration bool
 }
 
 type App struct {
@@ -82,6 +84,7 @@ func Start(t *testing.T, opts *Options) *App {
 		"DB_USER="+db.User.Username(),
 		"DB_PASSWORD="+password,
 		"OTEL_TRACES_EXPORTER=none",
+		"REGISTRATION_ENABLED="+strconv.FormatBool(opts.Registration),
 	)
 	logs := &syncBuffer{}
 	cmd.Stdout = logs

@@ -16,6 +16,7 @@ var (
 	ErrInvalidDBPort         = errors.New("DB_PORT must be between 1 and 65535")
 	ErrInvalidDBSSLMode      = errors.New("DB_SSLMODE must be disable, allow, prefer, require, verify-ca or verify-full")
 	ErrInvalidShutdownPeriod = errors.New("SHUTDOWN_TIMEOUT must be positive")
+	ErrInvalidSessionTTL     = errors.New("SESSION_TTL must be positive")
 )
 
 type Config struct {
@@ -24,6 +25,9 @@ type Config struct {
 	DefaultLocale   string        `env:"DEFAULT_LOCALE" envDefault:"ca"`
 	CookieSecure    bool          `env:"COOKIE_SECURE" envDefault:"true"`
 	ShutdownTimeout time.Duration `env:"SHUTDOWN_TIMEOUT" envDefault:"10s"`
+	SessionTTL      time.Duration `env:"SESSION_TTL" envDefault:"720h"`
+	DefaultTimezone string        `env:"DEFAULT_TIMEZONE" envDefault:"Europe/Madrid"`
+	Registration    bool          `env:"REGISTRATION_ENABLED" envDefault:"false"`
 	Database        Database      `envPrefix:"DB_"`
 }
 
@@ -67,8 +71,14 @@ func New() (*Config, error) {
 	if err := cfg.Database.validate(); err != nil {
 		return nil, err
 	}
-	if cfg.ShutdownTimeout <= 0 {
+	switch {
+	case cfg.ShutdownTimeout <= 0:
 		return nil, ErrInvalidShutdownPeriod
+	case cfg.SessionTTL <= 0:
+		return nil, ErrInvalidSessionTTL
+	}
+	if _, err := time.LoadLocation(cfg.DefaultTimezone); err != nil || cfg.DefaultTimezone == "Local" {
+		return nil, fmt.Errorf("invalid DEFAULT_TIMEZONE %q", cfg.DefaultTimezone)
 	}
 	return &cfg, nil
 }

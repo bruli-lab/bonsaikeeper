@@ -2,12 +2,17 @@
 
 bonsaiKeeper is a web application to manage a bonsai collection: the trees and their species, the products used on them, recurring care plans, and the history of everything done to each tree, with photos of its evolution.
 
-It is being built in phases. This version contains the foundations: the web skeleton in Catalan and English, PostgreSQL with migrations, health checks, observability and deployment.
+It is being built in phases. This version contains the foundations (the web skeleton in Catalan and English, PostgreSQL with migrations, health checks, observability and deployment) and user accounts.
 
 ## Features
 
 - Server-rendered web with `html/template` and Bootstrap 5.3, designed for the phone first, with light and dark themes that follow the system.
 - Interface in Catalan and English. The language comes from the `locale` cookie, then from the browser `Accept-Language`, then `DEFAULT_LOCALE`. Both catalogs must have the same keys, or the app does not start.
+- User accounts. On the first start, with no users, a setup page creates the owner account. Self registration is closed unless `REGISTRATION_ENABLED` is `true`.
+- Login with email and password. Passwords are hashed with Argon2id and must have between 8 and 128 characters.
+- Server-side sessions with an opaque token in an `HttpOnly`, `SameSite=Lax` cookie; only the SHA-256 of the token is stored. Changing the password closes the other sessions.
+- Profile page to change the name, the timezone and the password.
+- Rate limits on login (per email) and on every authentication form.
 - PostgreSQL with embedded SQL migrations, applied on startup.
 - Static files embedded in the binary, with content-hashed URLs and long-lived cache.
 - Security headers (CSP, `nosniff`, `DENY` framing) and cross-origin protection for every form.
@@ -16,13 +21,17 @@ It is being built in phases. This version contains the foundations: the web skel
 
 ## Architecture
 
-Hexagonal architecture with DDD, CQS and an internal event bus, built on [go-core](https://github.com/bruli-lab/go-core). The domain and application layers arrive with the first features.
+Hexagonal architecture with DDD, CQS and an internal event bus, built on [go-core](https://github.com/bruli-lab/go-core).
 
 | Package | Responsibility |
 |---|---|
 | `internal/config` | Environment configuration, validated at startup. |
-| `internal/infra/postgres` | Connection pool and embedded migrations (`migrations/`). |
-| `internal/infra/web` | HTTP handler: pages, static files, health checks, language switch and security headers. Templates in `views/`, assets in `static/`. |
+| `internal/domain/user` | `User` aggregate and its value objects (email, name, password, timezone). |
+| `internal/domain/session` | Session tokens and sessions. |
+| `internal/app` | Commands and queries (one file per handler) and the ports they use (`repositories.go`). |
+| `internal/infra/password` | Argon2id password hasher. |
+| `internal/infra/postgres` | Connection pool, embedded migrations (`migrations/`) and the user and session repositories. |
+| `internal/infra/web` | HTTP handler: pages, authentication, profile, static files, health checks, language switch, rate limits and security headers. Templates in `views/`, assets in `static/`. |
 | `internal/infra/web/i18n` | Translation catalogs (`locales/*.json`) and language negotiation. |
 | `internal/infra/tracing` | OpenTelemetry setup. |
 | `cmd/bonsai-keeper` | Composition root. |
@@ -49,6 +58,9 @@ All configuration comes from environment variables.
 | `DB_SSLMODE` | no | `disable` | `disable`, `allow`, `prefer`, `require`, `verify-ca` or `verify-full` |
 | `DEFAULT_LOCALE` | no | `ca` | Language used when neither the cookie nor the browser asks for a supported one |
 | `COOKIE_SECURE` | no | `true` | Send cookies only over HTTPS. Set it to `false` for local HTTP |
+| `SESSION_TTL` | no | `720h` | Lifetime of a session |
+| `DEFAULT_TIMEZONE` | no | `Europe/Madrid` | Timezone of new accounts (IANA name) |
+| `REGISTRATION_ENABLED` | no | `false` | Let anyone create an account at `/register`. The first account is always created from the setup page |
 | `SHUTDOWN_TIMEOUT` | no | `10s` | Grace period to finish requests on shutdown |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | no | | OpenTelemetry collector endpoint (standard `OTEL_*` variables apply) |
 
