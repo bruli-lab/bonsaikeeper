@@ -18,8 +18,8 @@ import (
 
 const (
 	uniqueViolation = "23505"
-	userColumns     = "id, email, display_name, timezone, password_hash, created_at, updated_at"
-	insertUser      = "INSERT INTO users (" + userColumns + ") VALUES ($1, $2, $3, $4, $5, $6, $7)"
+	userColumns     = "id, email, display_name, timezone, role, password_hash, created_at, updated_at"
+	insertUser      = "INSERT INTO users (" + userColumns + ") VALUES ($1, $2, $3, $4, $5, $6, $7, $8)"
 )
 
 type UserRepository struct {
@@ -118,7 +118,7 @@ func (r *UserRepository) Update(ctx context.Context, u *user.User) error {
 }
 
 func userArgs(u *user.User) []any {
-	return []any{u.ID(), u.Email().String(), u.Name().String(), u.Timezone().String(), u.PasswordHash(), u.CreatedAt(), u.UpdatedAt()}
+	return []any{u.ID(), u.Email().String(), u.Name().String(), u.Timezone().String(), u.Role().String(), u.PasswordHash(), u.CreatedAt(), u.UpdatedAt()}
 }
 
 func insertError(err error) error {
@@ -131,11 +131,11 @@ func insertError(err error) error {
 
 func scanUser(row pgx.Row) (*user.User, error) {
 	var (
-		id                                  uuid.UUID
-		email, name, timezone, passwordHash string
-		createdAt, updatedAt                time.Time
+		id                                        uuid.UUID
+		email, name, timezone, role, passwordHash string
+		createdAt, updatedAt                      time.Time
 	)
-	err := row.Scan(&id, &email, &name, &timezone, &passwordHash, &createdAt, &updatedAt)
+	err := row.Scan(&id, &email, &name, &timezone, &role, &passwordHash, &createdAt, &updatedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, user.ErrNotFound
 	}
@@ -154,5 +154,9 @@ func scanUser(row pgx.Row) (*user.User, error) {
 	if err != nil {
 		return nil, fmt.Errorf("invalid stored timezone of user %s: %w", id, err)
 	}
-	return user.Restore(id, parsedEmail, parsedName, parsedTimezone, passwordHash, createdAt, updatedAt), nil
+	parsedRole, err := user.ParseRole(role)
+	if err != nil {
+		return nil, fmt.Errorf("invalid stored role of user %s: %w", id, err)
+	}
+	return user.Restore(id, parsedEmail, parsedName, parsedTimezone, parsedRole, passwordHash, createdAt, updatedAt), nil
 }

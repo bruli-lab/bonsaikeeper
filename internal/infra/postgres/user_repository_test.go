@@ -32,6 +32,7 @@ func TestUserRepository(t *testing.T) {
 		require.NoError(t, err)
 		require.Equal(t, u.ID(), byEmail.ID())
 		require.Equal(t, u.PasswordHash(), byEmail.PasswordHash())
+		require.Equal(t, user.RoleAdmin, byEmail.Role())
 		require.True(t, u.CreatedAt().Equal(byEmail.CreatedAt()))
 
 		u.UpdateProfile(fixtures.MustName("Pau Bonsai"), fixtures.MustTimezone("Atlantic/Canary"), u.CreatedAt().Add(time.Hour))
@@ -54,8 +55,12 @@ func TestUserRepository(t *testing.T) {
 
 		require.ErrorIs(t, repo.AddFirst(t.Context(), fixtures.UserBuilder{ID: new(uuid.New()), Email: new("other@example.com")}.Build()), user.ErrRegistrationClosed)
 		require.ErrorIs(t, repo.Add(t.Context(), fixtures.UserBuilder{ID: new(uuid.New())}.Build()), user.ErrEmailInUse)
-		require.NoError(t, repo.Add(t.Context(), fixtures.UserBuilder{ID: new(uuid.New()), Email: new("other@example.com")}.Build()))
-		_, err := repo.FindByID(t.Context(), uuid.New())
+		member := fixtures.UserBuilder{ID: new(uuid.New()), Email: new("other@example.com"), Role: new(user.RoleMember)}.Build()
+		require.NoError(t, repo.Add(t.Context(), member))
+		stored, err := repo.FindByID(t.Context(), member.ID())
+		require.NoError(t, err)
+		require.Equal(t, user.RoleMember, stored.Role())
+		_, err = repo.FindByID(t.Context(), uuid.New())
 		require.ErrorIs(t, err, user.ErrNotFound)
 		_, err = repo.FindByEmail(t.Context(), fixtures.MustEmail("nobody@example.com"))
 		require.ErrorIs(t, err, user.ErrNotFound)

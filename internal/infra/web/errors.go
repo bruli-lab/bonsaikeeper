@@ -4,6 +4,7 @@ import (
 	"errors"
 	"net/http"
 
+	"github.com/bruli-lab/bonsaiKeeper/internal/domain/species"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/user"
 	"github.com/bruli-lab/bonsaiKeeper/internal/infra/web/i18n"
 )
@@ -18,7 +19,7 @@ func (f *authForm) setError(message string) {
 	f.Error = message
 }
 
-var userErrors = []struct {
+var formErrors = []struct {
 	err error
 	key string
 }{
@@ -28,13 +29,21 @@ var userErrors = []struct {
 	{err: user.ErrInvalidCredentials, key: "error.invalid_credentials"},
 	{err: user.ErrEmailInUse, key: "error.email_in_use"},
 	{err: user.ErrRegistrationClosed, key: "error.registration_closed"},
+	{err: species.ErrInvalidScientificName, key: "error.species.scientific_name"},
+	{err: species.ErrInvalidName, key: "error.species.name"},
+	{err: species.ErrInvalidFamily, key: "error.species.family"},
+	{err: species.ErrInvalidGroup, key: "error.species.group"},
+	{err: species.ErrInvalidFoliage, key: "error.species.foliage"},
+	{err: species.ErrScientificNameInUse, key: "error.species.scientific_name_in_use"},
+	{err: species.ErrInUse, key: "error.species.in_use"},
+	{err: species.ErrNotFound, key: "error.species.unknown"},
 }
 
-func userErrorMessage(localizer i18n.Localizer, err error) (string, bool) {
+func formErrorMessage(localizer i18n.Localizer, err error) (string, bool) {
 	if errors.Is(err, user.ErrInvalidPassword) {
 		return passwordError(localizer), true
 	}
-	for _, known := range userErrors {
+	for _, known := range formErrors {
 		if errors.Is(err, known.err) {
 			return localizer.T(known.key), true
 		}
@@ -51,7 +60,7 @@ func passwordHint(localizer i18n.Localizer) string {
 }
 
 func (a *server) formError(w http.ResponseWriter, r *http.Request, err error, target errorTarget, rerender func(status int)) {
-	message, ok := userErrorMessage(localizerFrom(r.Context()), err)
+	message, ok := formErrorMessage(localizerFrom(r.Context()), err)
 	if !ok {
 		a.fail(w, r, "Error handling form", err)
 		return

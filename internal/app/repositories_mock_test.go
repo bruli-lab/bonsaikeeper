@@ -7,6 +7,7 @@ import (
 	"context"
 	"github.com/bruli-lab/bonsaiKeeper/internal/app"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/session"
+	"github.com/bruli-lab/bonsaiKeeper/internal/domain/species"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/user"
 	"github.com/google/uuid"
 	"sync"
@@ -732,5 +733,383 @@ func (mock *PasswordHasherMock) VerifyCalls() []struct {
 	mock.lockVerify.RLock()
 	calls = mock.calls.Verify
 	mock.lockVerify.RUnlock()
+	return calls
+}
+
+// Ensure, that SpeciesRepositoryMock does implement app.SpeciesRepository.
+// If this is not the case, regenerate this file with moq.
+var _ app.SpeciesRepository = &SpeciesRepositoryMock{}
+
+// SpeciesRepositoryMock is a mock implementation of app.SpeciesRepository.
+//
+//	func TestSomethingThatUsesSpeciesRepository(t *testing.T) {
+//
+//		// make and configure a mocked app.SpeciesRepository
+//		mockedSpeciesRepository := &SpeciesRepositoryMock{
+//			AddFunc: func(ctx context.Context, s *species.Species) error {
+//				panic("mock out the Add method")
+//			},
+//			DeleteFunc: func(ctx context.Context, id uuid.UUID) error {
+//				panic("mock out the Delete method")
+//			},
+//			FindAllFunc: func(ctx context.Context) ([]*species.Species, error) {
+//				panic("mock out the FindAll method")
+//			},
+//			FindByIDFunc: func(ctx context.Context, id uuid.UUID) (*species.Species, error) {
+//				panic("mock out the FindByID method")
+//			},
+//			FindSelectedFunc: func(ctx context.Context, userID uuid.UUID) ([]uuid.UUID, error) {
+//				panic("mock out the FindSelected method")
+//			},
+//			ReplaceSelectionFunc: func(ctx context.Context, userID uuid.UUID, speciesIDs []uuid.UUID, at time.Time) error {
+//				panic("mock out the ReplaceSelection method")
+//			},
+//			UpdateFunc: func(ctx context.Context, s *species.Species) error {
+//				panic("mock out the Update method")
+//			},
+//		}
+//
+//		// use mockedSpeciesRepository in code that requires app.SpeciesRepository
+//		// and then make assertions.
+//
+//	}
+type SpeciesRepositoryMock struct {
+	// AddFunc mocks the Add method.
+	AddFunc func(ctx context.Context, s *species.Species) error
+
+	// DeleteFunc mocks the Delete method.
+	DeleteFunc func(ctx context.Context, id uuid.UUID) error
+
+	// FindAllFunc mocks the FindAll method.
+	FindAllFunc func(ctx context.Context) ([]*species.Species, error)
+
+	// FindByIDFunc mocks the FindByID method.
+	FindByIDFunc func(ctx context.Context, id uuid.UUID) (*species.Species, error)
+
+	// FindSelectedFunc mocks the FindSelected method.
+	FindSelectedFunc func(ctx context.Context, userID uuid.UUID) ([]uuid.UUID, error)
+
+	// ReplaceSelectionFunc mocks the ReplaceSelection method.
+	ReplaceSelectionFunc func(ctx context.Context, userID uuid.UUID, speciesIDs []uuid.UUID, at time.Time) error
+
+	// UpdateFunc mocks the Update method.
+	UpdateFunc func(ctx context.Context, s *species.Species) error
+
+	// calls tracks calls to the methods.
+	calls struct {
+		// Add holds details about calls to the Add method.
+		Add []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// S is the s argument value.
+			S *species.Species
+		}
+		// Delete holds details about calls to the Delete method.
+		Delete []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// ID is the id argument value.
+			ID uuid.UUID
+		}
+		// FindAll holds details about calls to the FindAll method.
+		FindAll []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+		}
+		// FindByID holds details about calls to the FindByID method.
+		FindByID []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// ID is the id argument value.
+			ID uuid.UUID
+		}
+		// FindSelected holds details about calls to the FindSelected method.
+		FindSelected []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// UserID is the userID argument value.
+			UserID uuid.UUID
+		}
+		// ReplaceSelection holds details about calls to the ReplaceSelection method.
+		ReplaceSelection []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// UserID is the userID argument value.
+			UserID uuid.UUID
+			// SpeciesIDs is the speciesIDs argument value.
+			SpeciesIDs []uuid.UUID
+			// At is the at argument value.
+			At time.Time
+		}
+		// Update holds details about calls to the Update method.
+		Update []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// S is the s argument value.
+			S *species.Species
+		}
+	}
+	lockAdd              sync.RWMutex
+	lockDelete           sync.RWMutex
+	lockFindAll          sync.RWMutex
+	lockFindByID         sync.RWMutex
+	lockFindSelected     sync.RWMutex
+	lockReplaceSelection sync.RWMutex
+	lockUpdate           sync.RWMutex
+}
+
+// Add calls AddFunc.
+func (mock *SpeciesRepositoryMock) Add(ctx context.Context, s *species.Species) error {
+	if mock.AddFunc == nil {
+		panic("SpeciesRepositoryMock.AddFunc: method is nil but SpeciesRepository.Add was just called")
+	}
+	callInfo := struct {
+		Ctx context.Context
+		S   *species.Species
+	}{
+		Ctx: ctx,
+		S:   s,
+	}
+	mock.lockAdd.Lock()
+	mock.calls.Add = append(mock.calls.Add, callInfo)
+	mock.lockAdd.Unlock()
+	return mock.AddFunc(ctx, s)
+}
+
+// AddCalls gets all the calls that were made to Add.
+// Check the length with:
+//
+//	len(mockedSpeciesRepository.AddCalls())
+func (mock *SpeciesRepositoryMock) AddCalls() []struct {
+	Ctx context.Context
+	S   *species.Species
+} {
+	var calls []struct {
+		Ctx context.Context
+		S   *species.Species
+	}
+	mock.lockAdd.RLock()
+	calls = mock.calls.Add
+	mock.lockAdd.RUnlock()
+	return calls
+}
+
+// Delete calls DeleteFunc.
+func (mock *SpeciesRepositoryMock) Delete(ctx context.Context, id uuid.UUID) error {
+	if mock.DeleteFunc == nil {
+		panic("SpeciesRepositoryMock.DeleteFunc: method is nil but SpeciesRepository.Delete was just called")
+	}
+	callInfo := struct {
+		Ctx context.Context
+		ID  uuid.UUID
+	}{
+		Ctx: ctx,
+		ID:  id,
+	}
+	mock.lockDelete.Lock()
+	mock.calls.Delete = append(mock.calls.Delete, callInfo)
+	mock.lockDelete.Unlock()
+	return mock.DeleteFunc(ctx, id)
+}
+
+// DeleteCalls gets all the calls that were made to Delete.
+// Check the length with:
+//
+//	len(mockedSpeciesRepository.DeleteCalls())
+func (mock *SpeciesRepositoryMock) DeleteCalls() []struct {
+	Ctx context.Context
+	ID  uuid.UUID
+} {
+	var calls []struct {
+		Ctx context.Context
+		ID  uuid.UUID
+	}
+	mock.lockDelete.RLock()
+	calls = mock.calls.Delete
+	mock.lockDelete.RUnlock()
+	return calls
+}
+
+// FindAll calls FindAllFunc.
+func (mock *SpeciesRepositoryMock) FindAll(ctx context.Context) ([]*species.Species, error) {
+	if mock.FindAllFunc == nil {
+		panic("SpeciesRepositoryMock.FindAllFunc: method is nil but SpeciesRepository.FindAll was just called")
+	}
+	callInfo := struct {
+		Ctx context.Context
+	}{
+		Ctx: ctx,
+	}
+	mock.lockFindAll.Lock()
+	mock.calls.FindAll = append(mock.calls.FindAll, callInfo)
+	mock.lockFindAll.Unlock()
+	return mock.FindAllFunc(ctx)
+}
+
+// FindAllCalls gets all the calls that were made to FindAll.
+// Check the length with:
+//
+//	len(mockedSpeciesRepository.FindAllCalls())
+func (mock *SpeciesRepositoryMock) FindAllCalls() []struct {
+	Ctx context.Context
+} {
+	var calls []struct {
+		Ctx context.Context
+	}
+	mock.lockFindAll.RLock()
+	calls = mock.calls.FindAll
+	mock.lockFindAll.RUnlock()
+	return calls
+}
+
+// FindByID calls FindByIDFunc.
+func (mock *SpeciesRepositoryMock) FindByID(ctx context.Context, id uuid.UUID) (*species.Species, error) {
+	if mock.FindByIDFunc == nil {
+		panic("SpeciesRepositoryMock.FindByIDFunc: method is nil but SpeciesRepository.FindByID was just called")
+	}
+	callInfo := struct {
+		Ctx context.Context
+		ID  uuid.UUID
+	}{
+		Ctx: ctx,
+		ID:  id,
+	}
+	mock.lockFindByID.Lock()
+	mock.calls.FindByID = append(mock.calls.FindByID, callInfo)
+	mock.lockFindByID.Unlock()
+	return mock.FindByIDFunc(ctx, id)
+}
+
+// FindByIDCalls gets all the calls that were made to FindByID.
+// Check the length with:
+//
+//	len(mockedSpeciesRepository.FindByIDCalls())
+func (mock *SpeciesRepositoryMock) FindByIDCalls() []struct {
+	Ctx context.Context
+	ID  uuid.UUID
+} {
+	var calls []struct {
+		Ctx context.Context
+		ID  uuid.UUID
+	}
+	mock.lockFindByID.RLock()
+	calls = mock.calls.FindByID
+	mock.lockFindByID.RUnlock()
+	return calls
+}
+
+// FindSelected calls FindSelectedFunc.
+func (mock *SpeciesRepositoryMock) FindSelected(ctx context.Context, userID uuid.UUID) ([]uuid.UUID, error) {
+	if mock.FindSelectedFunc == nil {
+		panic("SpeciesRepositoryMock.FindSelectedFunc: method is nil but SpeciesRepository.FindSelected was just called")
+	}
+	callInfo := struct {
+		Ctx    context.Context
+		UserID uuid.UUID
+	}{
+		Ctx:    ctx,
+		UserID: userID,
+	}
+	mock.lockFindSelected.Lock()
+	mock.calls.FindSelected = append(mock.calls.FindSelected, callInfo)
+	mock.lockFindSelected.Unlock()
+	return mock.FindSelectedFunc(ctx, userID)
+}
+
+// FindSelectedCalls gets all the calls that were made to FindSelected.
+// Check the length with:
+//
+//	len(mockedSpeciesRepository.FindSelectedCalls())
+func (mock *SpeciesRepositoryMock) FindSelectedCalls() []struct {
+	Ctx    context.Context
+	UserID uuid.UUID
+} {
+	var calls []struct {
+		Ctx    context.Context
+		UserID uuid.UUID
+	}
+	mock.lockFindSelected.RLock()
+	calls = mock.calls.FindSelected
+	mock.lockFindSelected.RUnlock()
+	return calls
+}
+
+// ReplaceSelection calls ReplaceSelectionFunc.
+func (mock *SpeciesRepositoryMock) ReplaceSelection(ctx context.Context, userID uuid.UUID, speciesIDs []uuid.UUID, at time.Time) error {
+	if mock.ReplaceSelectionFunc == nil {
+		panic("SpeciesRepositoryMock.ReplaceSelectionFunc: method is nil but SpeciesRepository.ReplaceSelection was just called")
+	}
+	callInfo := struct {
+		Ctx        context.Context
+		UserID     uuid.UUID
+		SpeciesIDs []uuid.UUID
+		At         time.Time
+	}{
+		Ctx:        ctx,
+		UserID:     userID,
+		SpeciesIDs: speciesIDs,
+		At:         at,
+	}
+	mock.lockReplaceSelection.Lock()
+	mock.calls.ReplaceSelection = append(mock.calls.ReplaceSelection, callInfo)
+	mock.lockReplaceSelection.Unlock()
+	return mock.ReplaceSelectionFunc(ctx, userID, speciesIDs, at)
+}
+
+// ReplaceSelectionCalls gets all the calls that were made to ReplaceSelection.
+// Check the length with:
+//
+//	len(mockedSpeciesRepository.ReplaceSelectionCalls())
+func (mock *SpeciesRepositoryMock) ReplaceSelectionCalls() []struct {
+	Ctx        context.Context
+	UserID     uuid.UUID
+	SpeciesIDs []uuid.UUID
+	At         time.Time
+} {
+	var calls []struct {
+		Ctx        context.Context
+		UserID     uuid.UUID
+		SpeciesIDs []uuid.UUID
+		At         time.Time
+	}
+	mock.lockReplaceSelection.RLock()
+	calls = mock.calls.ReplaceSelection
+	mock.lockReplaceSelection.RUnlock()
+	return calls
+}
+
+// Update calls UpdateFunc.
+func (mock *SpeciesRepositoryMock) Update(ctx context.Context, s *species.Species) error {
+	if mock.UpdateFunc == nil {
+		panic("SpeciesRepositoryMock.UpdateFunc: method is nil but SpeciesRepository.Update was just called")
+	}
+	callInfo := struct {
+		Ctx context.Context
+		S   *species.Species
+	}{
+		Ctx: ctx,
+		S:   s,
+	}
+	mock.lockUpdate.Lock()
+	mock.calls.Update = append(mock.calls.Update, callInfo)
+	mock.lockUpdate.Unlock()
+	return mock.UpdateFunc(ctx, s)
+}
+
+// UpdateCalls gets all the calls that were made to Update.
+// Check the length with:
+//
+//	len(mockedSpeciesRepository.UpdateCalls())
+func (mock *SpeciesRepositoryMock) UpdateCalls() []struct {
+	Ctx context.Context
+	S   *species.Species
+} {
+	var calls []struct {
+		Ctx context.Context
+		S   *species.Species
+	}
+	mock.lockUpdate.RLock()
+	calls = mock.calls.Update
+	mock.lockUpdate.RUnlock()
 	return calls
 }

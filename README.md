@@ -2,7 +2,7 @@
 
 bonsaiKeeper is a web application to manage a bonsai collection: the trees and their species, the products used on them, recurring care plans, and the history of everything done to each tree, with photos of its evolution.
 
-It is being built in phases. This version contains the foundations (the web skeleton in Catalan and English, PostgreSQL with migrations, health checks, observability and deployment) and user accounts.
+It is being built in phases. This version contains the foundations (the web skeleton in Catalan and English, PostgreSQL with migrations, health checks, observability and deployment) user accounts and the species catalog.
 
 ## Features
 
@@ -12,6 +12,10 @@ It is being built in phases. This version contains the foundations (the web skel
 - Login with email and password. Passwords are hashed with Argon2id and must have between 8 and 128 characters.
 - Server-side sessions with an opaque token in an `HttpOnly`, `SameSite=Lax` cookie; only the SHA-256 of the token is stored. Changing the password closes the other sessions.
 - Profile page to change the name, the timezone and the password.
+- Roles: the first account is the administrator; the rest are members.
+- A species catalog shared by every user, with species and bonsai cultivars (for example *Punica granatum 'Nejikan'* or *Pinus thunbergii 'Kotobuki'*), names in Catalan and English, family, group (conifers, broadleaf, tropical) and foliage. It starts with 113 entries.
+- Every user ticks the species of their own collection, with search and an "only mine" filter.
+- Only the administrator can add, edit or delete species of the catalog (`/admin/species`). A species that some user has selected cannot be deleted.
 - Rate limits on login (per email) and on every authentication form.
 - PostgreSQL with embedded SQL migrations, applied on startup.
 - Static files embedded in the binary, with content-hashed URLs and long-lived cache.
@@ -26,12 +30,13 @@ Hexagonal architecture with DDD, CQS and an internal event bus, built on [go-cor
 | Package | Responsibility |
 |---|---|
 | `internal/config` | Environment configuration, validated at startup. |
-| `internal/domain/user` | `User` aggregate and its value objects (email, name, password, timezone). |
+| `internal/domain/user` | `User` aggregate and its value objects (email, name, password, timezone, role). |
+| `internal/domain/species` | `Species` of the shared catalog and its value objects (scientific name, names, family, group, foliage). |
 | `internal/domain/session` | Session tokens and sessions. |
 | `internal/app` | Commands and queries (one file per handler) and the ports they use (`repositories.go`). |
 | `internal/infra/password` | Argon2id password hasher. |
-| `internal/infra/postgres` | Connection pool, embedded migrations (`migrations/`) and the user and session repositories. |
-| `internal/infra/web` | HTTP handler: pages, authentication, profile, static files, health checks, language switch, rate limits and security headers. Templates in `views/`, assets in `static/`. |
+| `internal/infra/postgres` | Connection pool, embedded migrations (`migrations/`) and the user, session and species repositories. |
+| `internal/infra/web` | HTTP handler: pages, authentication, profile, species selection, catalog administration, static files, health checks, language switch, rate limits and security headers. Templates in `views/`, assets in `static/`. |
 | `internal/infra/web/i18n` | Translation catalogs (`locales/*.json`) and language negotiation. |
 | `internal/infra/tracing` | OpenTelemetry setup. |
 | `cmd/bonsai-keeper` | Composition root. |
@@ -105,7 +110,7 @@ Every text of the interface is a key in `internal/infra/web/i18n/locales/ca.json
 
 ### Migrations
 
-Migrations are SQL files in `internal/infra/postgres/migrations`, named `<timestamp>_<name>.up.sql` and `.down.sql`. They are embedded in the binary and applied on startup. An applied migration is never edited: add a new one.
+Migrations are SQL files in `internal/infra/postgres/migrations`, named `<timestamp>_<name>.up.sql` and `.down.sql`. They are embedded in the binary and applied on startup. An applied migration is never edited: add a new one. The initial species catalog is inserted by the `species` migration; later changes are made from the web by the administrator.
 
 ## CI/CD
 

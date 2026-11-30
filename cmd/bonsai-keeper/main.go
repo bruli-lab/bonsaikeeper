@@ -75,6 +75,7 @@ func run() error {
 	tracer := otel.Tracer(serviceName)
 	users := postgres.NewUserRepository(pool, tracer)
 	sessions := postgres.NewSessionRepository(pool, tracer)
+	speciesRepo := postgres.NewSpeciesRepository(pool, tracer)
 	hasher := password.NewArgon2Hasher(tracer)
 
 	commandBus := cqs.NewCommandBus()
@@ -83,10 +84,16 @@ func run() error {
 	commandBus.Subscribe(app.LogOutCmdName, app.NewLogOut(sessions, tracer))
 	commandBus.Subscribe(app.UpdateProfileCmdName, app.NewUpdateProfile(users, tracer))
 	commandBus.Subscribe(app.ChangePasswordCmdName, app.NewChangePassword(users, sessions, hasher, tracer))
+	commandBus.Subscribe(app.CreateSpeciesCmdName, app.NewCreateSpecies(users, speciesRepo, tracer))
+	commandBus.Subscribe(app.UpdateSpeciesCmdName, app.NewUpdateSpecies(users, speciesRepo, tracer))
+	commandBus.Subscribe(app.DeleteSpeciesCmdName, app.NewDeleteSpecies(users, speciesRepo, tracer))
+	commandBus.Subscribe(app.SelectSpeciesCmdName, app.NewSelectSpecies(speciesRepo, tracer))
 
 	queryBus := cqs.NewQueryBus()
 	queryBus.Subscribe(app.SetupRequiredQueryName, app.NewSetupRequired(users, tracer))
 	queryBus.Subscribe(app.FindSessionUserQueryName, app.NewFindSessionUser(users, sessions, tracer))
+	queryBus.Subscribe(app.ListSpeciesQueryName, app.NewListSpecies(speciesRepo, tracer))
+	queryBus.Subscribe(app.FindSpeciesQueryName, app.NewFindSpecies(speciesRepo, tracer))
 
 	handler, err := web.NewHandler(&web.Options{
 		Bundle:              bundle,

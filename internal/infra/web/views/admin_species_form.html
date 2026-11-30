@@ -1,0 +1,52 @@
+{{define "content"}}{{$f := .Data}}{{$in := $f.Input}}
+<a class="bk-back" href="/admin/species"><i class="bi bi-arrow-left" aria-hidden="true"></i> {{.T "admin.species.back"}}</a>
+<section class="bk-page-header">
+    <h1>{{.Title}}</h1>
+</section>
+<section class="bk-panel bk-form-panel">
+    {{template "alert" $f.Error}}
+    <form method="post" action="/admin/species{{with $f.ID}}/{{.}}{{end}}" class="bk-form" novalidate>
+        <div>
+            <label class="form-label" for="scientific_name">{{.T "field.scientific_name"}}</label>
+            <input type="text" class="form-control bk-scientific-input" id="scientific_name" name="scientific_name" value="{{$in.ScientificName}}" maxlength="120" required aria-describedby="scientific_name-hint">
+            <div class="form-text" id="scientific_name-hint">{{.T "field.scientific_name_hint"}}</div>
+        </div>
+        <div class="bk-form-row">
+            <div>
+                <label class="form-label" for="name_ca">{{.T "field.name_ca"}}</label>
+                <input type="text" class="form-control" id="name_ca" name="name_ca" value="{{$in.Catalan}}" maxlength="80" lang="ca" required>
+            </div>
+            <div>
+                <label class="form-label" for="name_en">{{.T "field.name_en"}}</label>
+                <input type="text" class="form-control" id="name_en" name="name_en" value="{{$in.English}}" maxlength="80" lang="en" required>
+            </div>
+        </div>
+        <div>
+            <label class="form-label" for="family">{{.T "field.family"}}</label>
+            <input type="text" class="form-control" id="family" name="family" value="{{$in.Family}}" maxlength="80" required>
+        </div>
+        <div class="bk-form-row">
+            <div>
+                <label class="form-label" for="group">{{.T "field.group"}}</label>
+                <select class="form-select" id="group" name="group" required>
+                    <option value=""{{if not $in.Group}} selected{{end}} disabled>{{.T "admin.species.choose"}}</option>
+                    {{range $f.Groups}}<option value="{{.}}"{{if eq .String $in.Group}} selected{{end}}>{{$.T (print "species.group." .)}}</option>{{end}}
+                </select>
+            </div>
+            <div>
+                <label class="form-label" for="foliage">{{.T "field.foliage"}}</label>
+                <select class="form-select" id="foliage" name="foliage" required>
+                    <option value=""{{if not $in.Foliage}} selected{{end}} disabled>{{.T "admin.species.choose"}}</option>
+                    {{range $f.Foliages}}<option value="{{.}}"{{if eq .String $in.Foliage}} selected{{end}}>{{$.T (print "species.foliage." .)}}</option>{{end}}
+                </select>
+            </div>
+        </div>
+        <button type="submit" class="btn btn-success"><i class="bi bi-check2" aria-hidden="true"></i> {{.T "admin.species.save"}}</button>
+    </form>
+</section>
+{{with $f.ID}}
+<form method="post" action="/admin/species/{{.}}/delete" class="bk-danger-zone" data-confirm="{{$.T "admin.species.delete_confirm"}}">
+    <button type="submit" class="btn btn-outline-danger"><i class="bi bi-trash" aria-hidden="true"></i> {{$.T "admin.species.delete"}}</button>
+</form>
+{{end}}
+{{end}}

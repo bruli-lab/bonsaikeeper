@@ -13,6 +13,7 @@ import (
 
 	"github.com/bruli-lab/bonsaiKeeper/internal/app"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/session"
+	"github.com/bruli-lab/bonsaiKeeper/internal/domain/species"
 	"github.com/bruli-lab/bonsaiKeeper/internal/infra/web"
 	"github.com/bruli-lab/bonsaiKeeper/internal/infra/web/i18n"
 	"github.com/bruli-lab/go-core/cqs"
@@ -27,6 +28,8 @@ type envOptions struct {
 	registration  bool
 	commandErrs   map[string]error
 	queryErr      error
+	admin         bool
+	species       []app.SpeciesView
 }
 
 type env struct {
@@ -50,7 +53,7 @@ func newEnv(t *testing.T, change func(o *envOptions)) *env {
 	require.NoError(t, err)
 	e := &env{
 		token: token,
-		user:  app.UserView{ID: uuid.New(), Email: "pau@example.com", Name: "Pau", Timezone: "Europe/Madrid"},
+		user:  app.UserView{ID: uuid.New(), Email: "pau@example.com", Name: "Pau", Timezone: "Europe/Madrid", IsAdmin: opts.admin},
 	}
 	e.commands = &cqs.CommandHandlerMock{HandleFunc: func(_ context.Context, cmd cqs.Command) ([]event.Event, error) {
 		return nil, opts.commandErrs[cmd.Name()]
@@ -67,6 +70,15 @@ func newEnv(t *testing.T, change func(o *envOptions)) *env {
 				return e.user, nil
 			}
 			return nil, app.ErrUnauthenticated
+		case app.ListSpeciesQuery:
+			return opts.species, nil
+		case app.FindSpeciesQuery:
+			for i := range opts.species {
+				if opts.species[i].ID == q.ID {
+					return opts.species[i], nil
+				}
+			}
+			return nil, species.ErrNotFound
 		}
 		return nil, cqs.NewInvalidQueryError("known", query.Name())
 	}}
@@ -154,4 +166,14 @@ func newRequest(t *testing.T, method, path string, form url.Values) *http.Reques
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	}
 	return req
+}
+
+func (e *env) queriesOf(name string) []cqs.Query {
+	var queries []cqs.Query
+	for _, call := range e.queries.HandleCalls() {
+		if call.Query.Name() == name {
+			queries = append(queries, call.Query)
+		}
+	}
+	return queries
 }

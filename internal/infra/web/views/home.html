@@ -6,19 +6,19 @@
 </section>
 <section class="bk-modules">
     {{template "module" (list . "bi-tree" "nav.trees" "home.trees")}}
-    {{template "module" (list . "bi-flower1" "nav.species" "home.species")}}
+    {{template "module" (list . "bi-flower1" "nav.species" "home.species" "/species")}}
     {{template "module" (list . "bi-droplet-half" "nav.products" "home.products")}}
     {{template "module" (list . "bi-calendar2-check" "nav.plans" "home.plans")}}
     {{template "module" (list . "bi-journal-text" "nav.history" "home.history")}}
 </section>
 {{end}}
 
-{{define "module"}}{{$p := index . 0}}
-<article class="bk-card">
+{{define "module"}}{{$p := index . 0}}{{$href := ""}}{{if gt (len .) 4}}{{$href = index . 4}}{{end}}
+{{if $href}}<a class="bk-card bk-card-link" href="{{$href}}">{{else}}<article class="bk-card">{{end}}
     <div class="bk-card-icon"><i class="bi {{index . 1}}" aria-hidden="true"></i></div>
     <div>
-        <h2>{{$p.T (index . 2)}} <span class="badge text-bg-secondary">{{$p.T "home.soon"}}</span></h2>
+        <h2>{{$p.T (index . 2)}}{{if not $href}} <span class="badge text-bg-secondary">{{$p.T "home.soon"}}</span>{{end}}</h2>
         <p>{{$p.T (index . 3)}}</p>
     </div>
-</article>
+{{if $href}}</a>{{else}}</article>{{end}}
 {{end}}

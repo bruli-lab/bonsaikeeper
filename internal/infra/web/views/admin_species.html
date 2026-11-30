@@ -1,0 +1,33 @@
+{{define "content"}}{{$d := .Data}}
+<section class="bk-page-header bk-page-header-row">
+    <h1>{{.T "admin.species.title"}}</h1>
+    <a class="btn btn-success" href="/admin/species/new"><i class="bi bi-plus-lg" aria-hidden="true"></i> {{.T "admin.species.new"}}</a>
+</section>
+<p class="bk-page-intro">{{.T "admin.species.intro"}} {{.T "admin.species.count" (len $d.Species)}}</p>
+{{with $d.Saved}}<div class="alert alert-success" role="status"><i class="bi bi-check-circle" aria-hidden="true"></i> {{.}}</div>{{end}}
+<div class="bk-toolbar">
+    <label class="visually-hidden" for="species-search">{{.T "species.search"}}</label>
+    <div class="input-group">
+        <span class="input-group-text"><i class="bi bi-search" aria-hidden="true"></i></span>
+        <input type="search" class="form-control" id="species-search" placeholder="{{.T "species.search_placeholder"}}" autocomplete="off" data-filter-search>
+    </div>
+</div>
+<div class="bk-panel bk-table-panel" data-filter-scope>
+    <ul class="bk-catalog" data-filter-group>
+        {{range $d.Species}}
+        <li data-filter-item data-filter-text="{{.Catalan}} {{.English}} {{.ScientificName}} {{.Family}}">
+            <a href="/admin/species/{{.ID}}">
+                <span class="bk-species-text">
+                    <span class="bk-species-name">{{.Name}}</span>
+                    <span class="bk-species-scientific">{{.ScientificName}}</span>
+                </span>
+                <span class="bk-catalog-meta">{{.Family}} · {{$.T (print "species.group." .Group)}}</span>
+                <span class="bk-foliage bk-foliage-{{.Foliage}}">{{$.T (print "species.foliage." .Foliage)}}</span>
+                <i class="bi bi-chevron-right" aria-hidden="true"></i>
+            </a>
+        </li>
+        {{end}}
+    </ul>
+    <p class="bk-empty" data-filter-empty hidden>{{.T "species.none_found"}}</p>
+</div>
+{{end}}

@@ -111,3 +111,28 @@ func TestParseTimezone(t *testing.T) {
 		})
 	}
 }
+
+func TestParseRole(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name, value string
+		expected    user.Role
+		expectedErr error
+	}{
+		{name: "the admin role", value: "admin", expected: user.RoleAdmin},
+		{name: "the member role", value: "member", expected: user.RoleMember},
+		{name: "an unknown role", value: "Admin", expectedErr: user.ErrInvalidRole},
+	}
+	for _, tt := range tests {
+		t.Run(`Given `+tt.name+`,
+		when ParseRole function is called,
+		then it returns the expected result`, func(t *testing.T) {
+			t.Parallel()
+
+			role, err := user.ParseRole(tt.value)
+
+			require.ErrorIs(t, err, tt.expectedErr)
+			require.Equal(t, tt.expected, role)
+		})
+	}
+}

@@ -117,7 +117,7 @@ func TestFindSessionUser_Handle(t *testing.T) {
 				return
 			}
 			require.NoError(t, err)
-			require.Equal(t, app.UserView{ID: u.ID(), Email: "pau@example.com", Name: "Pau", Timezone: "Europe/Madrid"}, result)
+			require.Equal(t, app.UserView{ID: u.ID(), Email: "pau@example.com", Name: "Pau", Timezone: "Europe/Madrid", IsAdmin: true}, result)
 			require.Equal(t, token.Hash(), sessions.FindByTokenHashCalls()[0].TokenHash)
 		})
 	}

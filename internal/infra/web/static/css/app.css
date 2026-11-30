@@ -340,3 +340,240 @@ body {
         display: none;
     }
 }
+
+.bk-page-header-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: .75rem;
+    margin-bottom: 1.25rem;
+}
+
+.bk-page-header-row h1 {
+    margin-bottom: 0;
+}
+
+.bk-page-intro {
+    color: var(--bk-text-muted);
+    max-width: 42rem;
+}
+
+.bk-card-link {
+    color: inherit;
+    text-decoration: none;
+    transition: border-color .15s ease;
+}
+
+.bk-card-link:hover,
+.bk-card-link:focus-visible {
+    border-color: var(--bk-moss);
+    color: inherit;
+}
+
+.bk-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .75rem 1.25rem;
+    margin-bottom: 1.25rem;
+}
+
+.bk-toolbar .input-group {
+    flex: 1 1 16rem;
+    max-width: 28rem;
+}
+
+.bk-toolbar .form-check {
+    margin: 0;
+}
+
+.bk-species-group {
+    margin-bottom: 1.75rem;
+}
+
+.bk-species-group h2 {
+    font-size: 1.05rem;
+    font-weight: 600;
+    color: var(--bk-text-muted);
+    text-transform: uppercase;
+    letter-spacing: .04em;
+    margin-bottom: .75rem;
+}
+
+.bk-species-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
+    gap: .5rem;
+}
+
+.bk-species {
+    display: flex;
+    align-items: center;
+    gap: .75rem;
+    padding: .65rem .85rem;
+    background: var(--bk-surface);
+    border: 1px solid var(--bk-border);
+    border-radius: .6rem;
+    cursor: pointer;
+}
+
+.bk-species[hidden],
+.bk-species-group[hidden],
+.bk-catalog li[hidden] {
+    display: none;
+}
+
+.bk-species .form-check-input {
+    flex: none;
+    margin: 0;
+    width: 1.2rem;
+    height: 1.2rem;
+}
+
+.bk-species:has(input:checked) {
+    border-color: var(--bk-moss);
+    background: var(--bk-moss-soft);
+}
+
+.form-check-input:checked {
+    background-color: var(--bk-moss);
+    border-color: var(--bk-moss);
+}
+
+.form-check-input:focus {
+    border-color: var(--bk-moss);
+    box-shadow: 0 0 0 .25rem var(--bk-moss-soft);
+}
+
+.bk-species-text {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-width: 0;
+}
+
+.bk-species-name {
+    font-weight: 500;
+}
+
+.bk-species-scientific {
+    font-size: .85rem;
+    font-style: italic;
+    color: var(--bk-text-muted);
+}
+
+.bk-foliage {
+    flex: none;
+    font-size: .7rem;
+    padding: .15rem .45rem;
+    border-radius: 1rem;
+    border: 1px solid var(--bk-border);
+    color: var(--bk-text-muted);
+}
+
+.bk-foliage-deciduous {
+    color: var(--bk-bark);
+    border-color: var(--bk-bark);
+}
+
+.bk-foliage-evergreen {
+    color: var(--bk-moss);
+    border-color: var(--bk-moss);
+}
+
+.bk-empty {
+    color: var(--bk-text-muted);
+    text-align: center;
+    padding: 2rem 0;
+}
+
+.bk-savebar {
+    position: sticky;
+    bottom: calc(var(--bk-bottomnav-height) + env(safe-area-inset-bottom) + .75rem);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: .75rem 1rem;
+    background: var(--bk-surface);
+    border: 1px solid var(--bk-border);
+    border-radius: .75rem;
+    box-shadow: 0 .25rem 1rem rgb(0 0 0 / 12%);
+}
+
+.bk-table-panel {
+    padding: 0;
+    overflow: hidden;
+}
+
+.bk-catalog {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.bk-catalog li + li {
+    border-top: 1px solid var(--bk-border);
+}
+
+.bk-catalog a {
+    display: flex;
+    align-items: center;
+    gap: .75rem;
+    padding: .7rem 1rem;
+    color: inherit;
+    text-decoration: none;
+}
+
+.bk-catalog a:hover,
+.bk-catalog a:focus-visible {
+    background: var(--bk-moss-soft);
+}
+
+.bk-catalog-meta {
+    display: none;
+    font-size: .85rem;
+    color: var(--bk-text-muted);
+}
+
+.bk-catalog .bi-chevron-right {
+    color: var(--bk-text-muted);
+}
+
+.bk-back {
+    display: inline-flex;
+    gap: .35rem;
+    margin-bottom: 1rem;
+    color: var(--bk-text-muted);
+    text-decoration: none;
+}
+
+.bk-form-panel {
+    max-width: 40rem;
+}
+
+.bk-form-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+    gap: 1rem;
+}
+
+.bk-scientific-input {
+    font-style: italic;
+}
+
+.bk-danger-zone {
+    margin-top: 1.5rem;
+}
+
+@media (min-width: 768px) {
+    .bk-savebar {
+        bottom: 1rem;
+    }
+
+    .bk-catalog-meta {
+        display: block;
+        min-width: 12rem;
+    }
+}

@@ -11,20 +11,24 @@ type User struct {
 	email        Email
 	name         Name
 	timezone     Timezone
+	role         Role
 	passwordHash string
 	createdAt    time.Time
 	updatedAt    time.Time
 }
 
-func New(id uuid.UUID, email Email, name Name, timezone Timezone, passwordHash string, now time.Time) (*User, error) {
+func New(id uuid.UUID, email Email, name Name, timezone Timezone, role Role, passwordHash string, now time.Time) (*User, error) {
 	if passwordHash == "" {
 		return nil, ErrEmptyHash
 	}
-	return &User{id: id, email: email, name: name, timezone: timezone, passwordHash: passwordHash, createdAt: now, updatedAt: now}, nil
+	if _, err := ParseRole(role.String()); err != nil {
+		return nil, err
+	}
+	return &User{id: id, email: email, name: name, timezone: timezone, role: role, passwordHash: passwordHash, createdAt: now, updatedAt: now}, nil
 }
 
-func Restore(id uuid.UUID, email Email, name Name, timezone Timezone, passwordHash string, createdAt, updatedAt time.Time) *User {
-	return &User{id: id, email: email, name: name, timezone: timezone, passwordHash: passwordHash, createdAt: createdAt, updatedAt: updatedAt}
+func Restore(id uuid.UUID, email Email, name Name, timezone Timezone, role Role, passwordHash string, createdAt, updatedAt time.Time) *User {
+	return &User{id: id, email: email, name: name, timezone: timezone, role: role, passwordHash: passwordHash, createdAt: createdAt, updatedAt: updatedAt}
 }
 
 func (u *User) ID() uuid.UUID {
@@ -41,6 +45,14 @@ func (u *User) Name() Name {
 
 func (u *User) Timezone() Timezone {
 	return u.timezone
+}
+
+func (u *User) Role() Role {
+	return u.role
+}
+
+func (u *User) IsAdmin() bool {
+	return u.role == RoleAdmin
 }
 
 func (u *User) PasswordHash() string {

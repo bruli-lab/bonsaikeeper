@@ -30,6 +30,7 @@ type UserBuilder struct {
 	Email        *string
 	Name         *string
 	Timezone     *string
+	Role         *user.Role
 	PasswordHash *string
 	CreatedAt    *time.Time
 }
@@ -41,6 +42,7 @@ func (b UserBuilder) Build() *user.User {
 		MustEmail(setData("pau@example.com", b.Email)),
 		MustName(setData("Pau", b.Name)),
 		MustTimezone(setData("Europe/Madrid", b.Timezone)),
+		setData(user.RoleAdmin, b.Role),
 		setData("$argon2id$v=19$m=19456,t=2,p=1$c2FsdHNhbHRzYWx0c2FsdA$aGFzaGhhc2hoYXNoaGFzaGhhc2hoYXNoaGFzaGhhc2g", b.PasswordHash),
 		createdAt,
 		createdAt,

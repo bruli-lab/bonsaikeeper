@@ -12,4 +12,6 @@ var (
 	ErrRegistrationClosed = errors.New("registration closed")
 	ErrNotFound           = errors.New("user not found")
 	ErrEmptyHash          = errors.New("empty password hash")
+	ErrInvalidRole        = errors.New("invalid role")
+	ErrForbidden          = errors.New("forbidden")
 )

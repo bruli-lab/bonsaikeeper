@@ -1,0 +1,2 @@
+DROP TABLE IF EXISTS user_species;
+DROP TABLE IF EXISTS species;

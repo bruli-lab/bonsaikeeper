@@ -31,6 +31,7 @@ type UserView struct {
 	Email    string
 	Name     string
 	Timezone string
+	IsAdmin  bool
 }
 
 type FindSessionUser struct {
@@ -63,7 +64,7 @@ func (f FindSessionUser) Handle(ctx context.Context, query cqs.Query) (any, erro
 		return nil, recordError(span, err)
 	}
 	span.SetStatus(codes.Ok, "session user found")
-	return UserView{ID: u.ID(), Email: u.Email().String(), Name: u.Name().String(), Timezone: u.Timezone().String()}, nil
+	return UserView{ID: u.ID(), Email: u.Email().String(), Name: u.Name().String(), Timezone: u.Timezone().String(), IsAdmin: u.IsAdmin()}, nil
 }
 
 func NewFindSessionUser(users UserRepository, sessions SessionRepository, tracer trace.Tracer) *FindSessionUser {

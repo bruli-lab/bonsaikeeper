@@ -14,10 +14,13 @@ func TestNew(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
 		name, hash  string
+		role        user.Role
 		expectedErr error
 	}{
-		{name: "a password hash", hash: "hash"},
-		{name: "an empty password hash", expectedErr: user.ErrEmptyHash},
+		{name: "an admin with a password hash", hash: "hash", role: user.RoleAdmin},
+		{name: "a member with a password hash", hash: "hash", role: user.RoleMember},
+		{name: "an empty password hash", role: user.RoleMember, expectedErr: user.ErrEmptyHash},
+		{name: "an unknown role", hash: "hash", role: user.Role("owner"), expectedErr: user.ErrInvalidRole},
 	}
 	for _, tt := range tests {
 		t.Run(`Given `+tt.name+`,
@@ -27,7 +30,7 @@ func TestNew(t *testing.T) {
 			id := uuid.New()
 			now := time.Date(2026, time.December, 1, 10, 0, 0, 0, time.UTC)
 
-			u, err := user.New(id, fixtures.MustEmail("pau@example.com"), fixtures.MustName("Pau"), fixtures.MustTimezone("Europe/Madrid"), tt.hash, now)
+			u, err := user.New(id, fixtures.MustEmail("pau@example.com"), fixtures.MustName("Pau"), fixtures.MustTimezone("Europe/Madrid"), tt.role, tt.hash, now)
 
 			require.ErrorIs(t, err, tt.expectedErr)
 			if err != nil {
@@ -38,6 +41,8 @@ func TestNew(t *testing.T) {
 			require.Equal(t, "Pau", u.Name().String())
 			require.Equal(t, "Europe/Madrid", u.Timezone().String())
 			require.Equal(t, tt.hash, u.PasswordHash())
+			require.Equal(t, tt.role, u.Role())
+			require.Equal(t, tt.role == user.RoleAdmin, u.IsAdmin())
 			require.Equal(t, now, u.CreatedAt())
 			require.Equal(t, now, u.UpdatedAt())
 		})
