@@ -22,6 +22,7 @@ const fold = value => value.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLo
 function applyFilters() {
     const search = document.querySelector("[data-filter-search]");
     const onlySelected = document.querySelector("[data-filter-selected]");
+    const kind = document.querySelector("[data-filter-select]")?.value ?? "";
     const scope = document.querySelector("[data-filter-scope]");
     if (!search || !scope) {
         return;
@@ -33,7 +34,9 @@ function applyFilters() {
         group.querySelectorAll("[data-filter-item]").forEach(item => {
             const text = item.dataset.foldedText ??= fold(item.dataset.filterText);
             const checkbox = item.querySelector("input[type=checkbox]");
-            const show = terms.every(term => text.includes(term)) && !(onlySelected?.checked && checkbox && !checkbox.checked);
+            const show = terms.every(term => text.includes(term))
+                && !(onlySelected?.checked && checkbox && !checkbox.checked)
+                && (kind === "" || item.dataset.filterKind === kind);
             item.hidden = !show;
             groupVisible += show ? 1 : 0;
         });
@@ -50,7 +53,8 @@ function updateSelectedCount() {
     const counter = document.querySelector("[data-selected-count]");
     const scope = document.querySelector("[data-filter-scope]");
     if (counter && scope) {
-        counter.textContent = String(scope.querySelectorAll("input[type=checkbox]:checked").length);
+        const owned = scope.querySelectorAll("[data-owned]").length;
+        counter.textContent = String(scope.querySelectorAll("input[type=checkbox]:checked").length + owned);
     }
 }
 
@@ -61,7 +65,7 @@ document.addEventListener("input", event => {
 });
 
 document.addEventListener("change", event => {
-    if (event.target.matches("[data-filter-selected]")) {
+    if (event.target.matches("[data-filter-selected], [data-filter-select]")) {
         applyFilters();
     }
     if (event.target.closest("[data-filter-scope]") && event.target.type === "checkbox") {

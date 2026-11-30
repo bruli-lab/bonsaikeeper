@@ -2,7 +2,6 @@ package app
 
 import (
 	"context"
-	"slices"
 	"time"
 
 	"github.com/bruli-lab/go-core/cqs"
@@ -37,9 +36,7 @@ func (s SelectSpecies) Handle(ctx context.Context, cmd cqs.Command) ([]event.Eve
 	if !ok {
 		return nil, recordError(span, cqs.NewInvalidCommandError(SelectSpeciesCmdName, cmd.Name()))
 	}
-	ids := slices.Clone(co.SpeciesIDs)
-	slices.SortFunc(ids, func(a, b uuid.UUID) int { return slices.Compare(a[:], b[:]) })
-	ids = slices.Compact(ids)
+	ids := uniqueIDs(co.SpeciesIDs)
 	span.SetAttributes(attribute.String("user.id", co.UserID.String()), attribute.Int("species.selected", len(ids)))
 	if err := s.species.ReplaceSelection(ctx, co.UserID, ids, co.At); err != nil {
 		return nil, recordError(span, err)

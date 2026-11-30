@@ -2,7 +2,7 @@
 
 bonsaiKeeper is a web application to manage a bonsai collection: the trees and their species, the products used on them, recurring care plans, and the history of everything done to each tree, with photos of its evolution.
 
-It is being built in phases. This version contains the foundations (the web skeleton in Catalan and English, PostgreSQL with migrations, health checks, observability and deployment) user accounts and the species catalog.
+It is being built in phases. This version contains the foundations (the web skeleton in Catalan and English, PostgreSQL with migrations, health checks, observability and deployment) user accounts, the species catalog and the products.
 
 ## Features
 
@@ -16,6 +16,8 @@ It is being built in phases. This version contains the foundations (the web skel
 - A species catalog shared by every user, with species and bonsai cultivars (for example *Punica granatum 'Nejikan'* or *Pinus thunbergii 'Kotobuki'*), names in Catalan and English, family, group (conifers, broadleaf, tropical) and foliage. It starts with 125 entries.
 - Every user ticks the species of their own collection, with search and an "only mine" filter.
 - Only the administrator can add, edit or delete species of the catalog (`/admin/species`). A species that some user has selected cannot be deleted.
+- Products (fungicides, insecticides, acaricides, fertilizers, biostimulants and others) with name, brand, type, composition, description, dose and application methods (spray, watering, granules, other). It is not an inventory: there is no stock, price or purchase date.
+- The administrator keeps a shared product catalog, and every user ticks the catalog products they use. Any user can also add own products, which only they can see, edit or delete. A catalog product that some user has ticked cannot be deleted.
 - Rate limits on login (per email) and on every authentication form.
 - PostgreSQL with embedded SQL migrations, applied on startup.
 - Static files embedded in the binary, with content-hashed URLs and long-lived cache.
@@ -32,11 +34,12 @@ Hexagonal architecture with DDD, CQS and an internal event bus, built on [go-cor
 | `internal/config` | Environment configuration, validated at startup. |
 | `internal/domain/user` | `User` aggregate and its value objects (email, name, password, timezone, role). |
 | `internal/domain/species` | `Species` of the shared catalog and its value objects (scientific name, names, family, group, foliage). |
+| `internal/domain/product` | `Product` (catalog or own) and its value objects (name, brand, type, composition, description, dose, methods). |
 | `internal/domain/session` | Session tokens and sessions. |
 | `internal/app` | Commands and queries (one file per handler) and the ports they use (`repositories.go`). |
 | `internal/infra/password` | Argon2id password hasher. |
-| `internal/infra/postgres` | Connection pool, embedded migrations (`migrations/`) and the user, session and species repositories. |
-| `internal/infra/web` | HTTP handler: pages, authentication, profile, species selection, catalog administration, static files, health checks, language switch, rate limits and security headers. Templates in `views/`, assets in `static/`. |
+| `internal/infra/postgres` | Connection pool, embedded migrations (`migrations/`) and the user, session, species and product repositories. |
+| `internal/infra/web` | HTTP handler: pages, authentication, profile, species selection, catalog administration, products, static files, health checks, language switch, rate limits and security headers. Templates in `views/`, assets in `static/`. |
 | `internal/infra/web/i18n` | Translation catalogs (`locales/*.json`) and language negotiation. |
 | `internal/infra/tracing` | OpenTelemetry setup. |
 | `cmd/bonsai-keeper` | Composition root. |

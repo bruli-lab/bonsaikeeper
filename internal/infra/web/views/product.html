@@ -1,0 +1,29 @@
+{{define "content"}}{{$d := .Data}}{{$p := $d.Product}}
+<a class="bk-back" href="/products"><i class="bi bi-arrow-left" aria-hidden="true"></i> {{.T "products.back"}}</a>
+<section class="bk-page-header bk-page-header-row">
+    <div>
+        <h1>{{$p.Name}}</h1>
+        {{with $p.Brand}}<p class="bk-product-brand">{{.}}</p>{{end}}
+    </div>
+    {{if $p.Editable}}<a class="btn btn-sm btn-outline-secondary" href="/products/{{$p.ID}}/edit"><i class="bi bi-pencil" aria-hidden="true"></i> {{.T "products.edit"}}</a>{{end}}
+</section>
+{{with $d.Saved}}<div class="alert alert-success" role="status"><i class="bi bi-check-circle" aria-hidden="true"></i> {{.}}</div>{{end}}
+{{template "alert" $d.Error}}
+<section class="bk-panel bk-form-panel">
+    <p class="bk-product-origin">{{if $p.Catalog}}<i class="bi bi-globe2" aria-hidden="true"></i> {{.T "products.origin.catalog"}}{{else}}<i class="bi bi-person-check" aria-hidden="true"></i> {{.T "products.origin.own"}}{{end}}</p>
+    <dl class="bk-facts">
+        <dt>{{.T "field.type"}}</dt>
+        <dd>{{.T (print "product.kind." $p.Type)}}</dd>
+        {{with $p.Dose}}<dt>{{$.T "field.dose"}}</dt><dd>{{.}}</dd>{{end}}
+        <dt>{{.T "field.methods"}}</dt>
+        <dd>{{range $i, $m := $p.Methods}}{{if $i}}, {{end}}{{$.T (print "product.method." $m)}}{{end}}</dd>
+        {{with $p.Composition}}<dt>{{$.T "field.composition"}}</dt><dd class="bk-multiline">{{.}}</dd>{{end}}
+        {{with $p.Description}}<dt>{{$.T "field.description"}}</dt><dd class="bk-multiline">{{.}}</dd>{{end}}
+    </dl>
+</section>
+{{if $p.Editable}}
+<form method="post" action="/products/{{$p.ID}}/delete" class="bk-danger-zone" data-confirm="{{.T "products.delete_confirm"}}">
+    <button type="submit" class="btn btn-outline-danger"><i class="bi bi-trash" aria-hidden="true"></i> {{.T "products.delete"}}</button>
+</form>
+{{end}}
+{{end}}

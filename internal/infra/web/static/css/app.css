@@ -577,3 +577,68 @@ body {
         min-width: 12rem;
     }
 }
+
+.bk-toolbar-select {
+    width: auto;
+}
+
+.bk-product {
+    cursor: default;
+}
+
+.bk-product-link {
+    color: inherit;
+    text-decoration: none;
+}
+
+.bk-product-link:hover .bk-species-name,
+.bk-product-link:focus-visible .bk-species-name {
+    text-decoration: underline;
+}
+
+.bk-product-own {
+    border-style: dashed;
+}
+
+.bk-product-own-icon {
+    flex: none;
+    width: 1.2rem;
+    text-align: center;
+    color: var(--bk-moss);
+}
+
+.bk-product-meta,
+.bk-product-brand,
+.bk-product-origin {
+    font-size: .85rem;
+    color: var(--bk-text-muted);
+}
+
+.bk-product-brand {
+    margin: 0;
+}
+
+.bk-facts {
+    display: grid;
+    grid-template-columns: minmax(8rem, max-content) 1fr;
+    gap: .5rem 1rem;
+    margin: 0;
+}
+
+.bk-facts dt {
+    font-weight: 500;
+    color: var(--bk-text-muted);
+}
+
+.bk-facts dd {
+    margin: 0;
+}
+
+.bk-multiline {
+    white-space: pre-line;
+}
+
+.bk-form legend.form-label {
+    font-size: 1rem;
+    margin-bottom: .5rem;
+}

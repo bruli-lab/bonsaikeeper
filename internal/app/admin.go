@@ -9,14 +9,23 @@ import (
 )
 
 func requireAdmin(ctx context.Context, users UserRepository, userID uuid.UUID) error {
-	u, err := users.FindByID(ctx, userID)
+	admin, err := isAdmin(ctx, users, userID)
 	switch {
-	case errors.Is(err, user.ErrNotFound):
-		return user.ErrForbidden
 	case err != nil:
 		return err
-	case !u.IsAdmin():
+	case !admin:
 		return user.ErrForbidden
 	}
 	return nil
+}
+
+func isAdmin(ctx context.Context, users UserRepository, userID uuid.UUID) (bool, error) {
+	u, err := users.FindByID(ctx, userID)
+	switch {
+	case errors.Is(err, user.ErrNotFound):
+		return false, nil
+	case err != nil:
+		return false, err
+	}
+	return u.IsAdmin(), nil
 }

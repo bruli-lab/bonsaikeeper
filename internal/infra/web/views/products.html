@@ -1,0 +1,54 @@
+{{define "content"}}{{$d := .Data}}
+<section class="bk-page-header bk-page-header-row">
+    <h1>{{.T "products.title"}}</h1>
+    <a class="btn btn-sm btn-success" href="/products/new"><i class="bi bi-plus-lg" aria-hidden="true"></i> {{.T "products.new"}}</a>
+</section>
+<p class="bk-page-intro">{{.T "products.intro"}}</p>
+{{with $d.Saved}}<div class="alert alert-success" role="status"><i class="bi bi-check-circle" aria-hidden="true"></i> {{.}}</div>{{end}}
+{{template "alert" $d.Error}}
+{{if $d.Empty}}
+<p class="bk-empty">{{.T "products.empty"}}</p>
+{{else}}
+<div class="bk-toolbar">
+    <label class="visually-hidden" for="products-search">{{.T "products.search"}}</label>
+    <div class="input-group">
+        <span class="input-group-text"><i class="bi bi-search" aria-hidden="true"></i></span>
+        <input type="search" class="form-control" id="products-search" placeholder="{{.T "products.search_placeholder"}}" autocomplete="off" data-filter-search>
+    </div>
+    <label class="visually-hidden" for="products-type">{{.T "field.type"}}</label>
+    <select class="form-select bk-toolbar-select" id="products-type" data-filter-select>
+        <option value="">{{.T "products.all_types"}}</option>
+        {{range $d.Types}}<option value="{{.}}">{{$.T (print "product.type." .)}}</option>{{end}}
+    </select>
+    <div class="form-check form-switch">
+        <input class="form-check-input" type="checkbox" role="switch" id="products-only-mine" data-filter-selected>
+        <label class="form-check-label" for="products-only-mine">{{.T "products.only_mine"}}</label>
+    </div>
+</div>
+<form method="post" action="/products" data-filter-scope>
+    {{range $d.Groups}}{{$type := .Key}}
+    <section class="bk-species-group" data-filter-group>
+        <h2>{{$.T (print "product.type." .Key)}}</h2>
+        <div class="bk-species-grid">
+            {{range .Items}}
+            <div class="bk-species bk-product{{if not .Catalog}} bk-product-own{{end}}" data-filter-item data-filter-kind="{{$type}}" data-filter-text="{{.Name}} {{.Brand}} {{.Composition}}"{{if not .Catalog}} data-owned{{end}}>
+                {{if .Catalog}}<input class="form-check-input" type="checkbox" name="products" value="{{.ID}}"{{if .Mine}} checked{{end}} aria-label="{{.Name}}">
+                {{else}}<i class="bi bi-person-check bk-product-own-icon" aria-hidden="true"></i>{{end}}
+                <a class="bk-species-text bk-product-link" href="/products/{{.ID}}">
+                    <span class="bk-species-name">{{.Name}}</span>
+                    <span class="bk-product-meta">{{with .Brand}}{{.}} · {{end}}{{.Dose}}</span>
+                </a>
+                {{if not .Catalog}}<span class="bk-foliage bk-foliage-evergreen">{{$.T "products.own"}}</span>{{end}}
+            </div>
+            {{end}}
+        </div>
+    </section>
+    {{end}}
+    <p class="bk-empty" data-filter-empty hidden>{{.T "products.none_found"}}</p>
+    <div class="bk-savebar">
+        <span>{{.T "products.mine"}} <strong data-selected-count>{{$d.Mine}}</strong></span>
+        <button type="submit" class="btn btn-success"><i class="bi bi-check2" aria-hidden="true"></i> {{.T "products.save"}}</button>
+    </div>
+</form>
+{{end}}
+{{end}}

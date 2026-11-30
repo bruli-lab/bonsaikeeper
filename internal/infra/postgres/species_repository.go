@@ -99,8 +99,7 @@ func (r *SpeciesRepository) Delete(ctx context.Context, id uuid.UUID) error {
 	defer span.End()
 	tag, err := r.pool.Exec(ctx, "DELETE FROM species WHERE id = $1", id)
 	if err != nil {
-		var pgErr *pgconn.PgError
-		if errors.As(err, &pgErr) && (pgErr.Code == foreignKeyViolation || pgErr.Code == restrictViolation) {
+		if isReferenced(err) {
 			return recordError(span, species.ErrInUse)
 		}
 		return recordError(span, fmt.Errorf("failed to delete species: %w", err))
@@ -143,8 +142,7 @@ func (r *SpeciesRepository) ReplaceSelection(ctx context.Context, userID uuid.UU
 			ON CONFLICT (user_id, species_id) DO NOTHING`,
 			userID, speciesIDs, at,
 		)
-		var pgErr *pgconn.PgError
-		if errors.As(err, &pgErr) && pgErr.Code == foreignKeyViolation {
+		if isReferenced(err) {
 			return species.ErrNotFound
 		}
 		if err != nil {

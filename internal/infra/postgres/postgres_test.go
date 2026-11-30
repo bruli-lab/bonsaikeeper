@@ -56,9 +56,9 @@ func TestRunMigrations(t *testing.T) {
 		var version int64
 		var dirty bool
 		require.NoError(t, pool.QueryRow(t.Context(), "SELECT version, dirty FROM schema_migrations").Scan(&version, &dirty))
-		require.Equal(t, int64(20261202091000), version)
+		require.Equal(t, int64(20261203090000), version)
 		require.False(t, dirty)
-		for _, table := range []string{"users", "user_sessions", "species", "user_species"} {
+		for _, table := range []string{"users", "user_sessions", "species", "user_species", "products", "user_products"} {
 			var exists bool
 			require.NoError(t, pool.QueryRow(t.Context(), "SELECT to_regclass($1) IS NOT NULL", "public."+table).Scan(&exists))
 			require.True(t, exists, table)

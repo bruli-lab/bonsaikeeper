@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/bruli-lab/bonsaiKeeper/internal/app"
+	"github.com/bruli-lab/bonsaiKeeper/internal/domain/product"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/session"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/species"
 	"github.com/bruli-lab/bonsaiKeeper/internal/infra/web"
@@ -30,6 +31,7 @@ type envOptions struct {
 	queryErr      error
 	admin         bool
 	species       []app.SpeciesView
+	products      []app.ProductView
 }
 
 type env struct {
@@ -79,6 +81,15 @@ func newEnv(t *testing.T, change func(o *envOptions)) *env {
 				}
 			}
 			return nil, species.ErrNotFound
+		case app.ListProductsQuery:
+			return opts.products, nil
+		case app.FindProductQuery:
+			for i := range opts.products {
+				if opts.products[i].ID == q.ID {
+					return opts.products[i], nil
+				}
+			}
+			return nil, product.ErrNotFound
 		}
 		return nil, cqs.NewInvalidQueryError("known", query.Name())
 	}}

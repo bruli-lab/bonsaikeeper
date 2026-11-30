@@ -4,6 +4,7 @@ import (
 	"errors"
 	"net/http"
 
+	"github.com/bruli-lab/bonsaiKeeper/internal/domain/product"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/species"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/user"
 	"github.com/bruli-lab/bonsaiKeeper/internal/infra/web/i18n"
@@ -37,6 +38,16 @@ var formErrors = []struct {
 	{err: species.ErrScientificNameInUse, key: "error.species.scientific_name_in_use"},
 	{err: species.ErrInUse, key: "error.species.in_use"},
 	{err: species.ErrNotFound, key: "error.species.unknown"},
+	{err: product.ErrInvalidName, key: "error.product.name"},
+	{err: product.ErrInvalidBrand, key: "error.product.brand"},
+	{err: product.ErrInvalidType, key: "error.product.type"},
+	{err: product.ErrInvalidComposition, key: "error.product.composition"},
+	{err: product.ErrInvalidDescription, key: "error.product.description"},
+	{err: product.ErrInvalidDose, key: "error.product.dose"},
+	{err: product.ErrInvalidMethods, key: "error.product.methods"},
+	{err: product.ErrNameInUse, key: "error.product.name_in_use"},
+	{err: product.ErrInUse, key: "error.product.in_use"},
+	{err: product.ErrNotFound, key: "error.product.unknown"},
 }
 
 func formErrorMessage(localizer i18n.Localizer, err error) (string, bool) {

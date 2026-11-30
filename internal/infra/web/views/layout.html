@@ -118,7 +118,9 @@
 <a class="bk-nav-item{{if eq .Page "species"}} active{{end}}" href="/species"{{if eq .Page "species"}} aria-current="page"{{end}}>
     <i class="bi bi-flower1" aria-hidden="true"></i><span>{{.T "nav.species"}}</span>
 </a>
-<span class="bk-nav-item disabled" aria-disabled="true" title="{{.T "home.soon"}}"><i class="bi bi-droplet-half" aria-hidden="true"></i><span>{{.T "nav.products"}}</span></span>
+<a class="bk-nav-item{{if eq .Page "products"}} active{{end}}" href="/products"{{if eq .Page "products"}} aria-current="page"{{end}}>
+    <i class="bi bi-droplet-half" aria-hidden="true"></i><span>{{.T "nav.products"}}</span>
+</a>
 <span class="bk-nav-item disabled" aria-disabled="true" title="{{.T "home.soon"}}"><i class="bi bi-calendar2-check" aria-hidden="true"></i><span>{{.T "nav.plans"}}</span></span>
 {{end}}
 

@@ -6,6 +6,7 @@ package app_test
 import (
 	"context"
 	"github.com/bruli-lab/bonsaiKeeper/internal/app"
+	"github.com/bruli-lab/bonsaiKeeper/internal/domain/product"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/session"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/species"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/user"
@@ -1107,6 +1108,390 @@ func (mock *SpeciesRepositoryMock) UpdateCalls() []struct {
 	var calls []struct {
 		Ctx context.Context
 		S   *species.Species
+	}
+	mock.lockUpdate.RLock()
+	calls = mock.calls.Update
+	mock.lockUpdate.RUnlock()
+	return calls
+}
+
+// Ensure, that ProductRepositoryMock does implement app.ProductRepository.
+// If this is not the case, regenerate this file with moq.
+var _ app.ProductRepository = &ProductRepositoryMock{}
+
+// ProductRepositoryMock is a mock implementation of app.ProductRepository.
+//
+//	func TestSomethingThatUsesProductRepository(t *testing.T) {
+//
+//		// make and configure a mocked app.ProductRepository
+//		mockedProductRepository := &ProductRepositoryMock{
+//			AddFunc: func(ctx context.Context, p *product.Product) error {
+//				panic("mock out the Add method")
+//			},
+//			DeleteFunc: func(ctx context.Context, id uuid.UUID) error {
+//				panic("mock out the Delete method")
+//			},
+//			FindByIDFunc: func(ctx context.Context, id uuid.UUID) (*product.Product, error) {
+//				panic("mock out the FindByID method")
+//			},
+//			FindSelectedFunc: func(ctx context.Context, userID uuid.UUID) ([]uuid.UUID, error) {
+//				panic("mock out the FindSelected method")
+//			},
+//			FindVisibleFunc: func(ctx context.Context, userID uuid.UUID) ([]*product.Product, error) {
+//				panic("mock out the FindVisible method")
+//			},
+//			ReplaceSelectionFunc: func(ctx context.Context, userID uuid.UUID, productIDs []uuid.UUID, at time.Time) error {
+//				panic("mock out the ReplaceSelection method")
+//			},
+//			UpdateFunc: func(ctx context.Context, p *product.Product) error {
+//				panic("mock out the Update method")
+//			},
+//		}
+//
+//		// use mockedProductRepository in code that requires app.ProductRepository
+//		// and then make assertions.
+//
+//	}
+type ProductRepositoryMock struct {
+	// AddFunc mocks the Add method.
+	AddFunc func(ctx context.Context, p *product.Product) error
+
+	// DeleteFunc mocks the Delete method.
+	DeleteFunc func(ctx context.Context, id uuid.UUID) error
+
+	// FindByIDFunc mocks the FindByID method.
+	FindByIDFunc func(ctx context.Context, id uuid.UUID) (*product.Product, error)
+
+	// FindSelectedFunc mocks the FindSelected method.
+	FindSelectedFunc func(ctx context.Context, userID uuid.UUID) ([]uuid.UUID, error)
+
+	// FindVisibleFunc mocks the FindVisible method.
+	FindVisibleFunc func(ctx context.Context, userID uuid.UUID) ([]*product.Product, error)
+
+	// ReplaceSelectionFunc mocks the ReplaceSelection method.
+	ReplaceSelectionFunc func(ctx context.Context, userID uuid.UUID, productIDs []uuid.UUID, at time.Time) error
+
+	// UpdateFunc mocks the Update method.
+	UpdateFunc func(ctx context.Context, p *product.Product) error
+
+	// calls tracks calls to the methods.
+	calls struct {
+		// Add holds details about calls to the Add method.
+		Add []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// P is the p argument value.
+			P *product.Product
+		}
+		// Delete holds details about calls to the Delete method.
+		Delete []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// ID is the id argument value.
+			ID uuid.UUID
+		}
+		// FindByID holds details about calls to the FindByID method.
+		FindByID []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// ID is the id argument value.
+			ID uuid.UUID
+		}
+		// FindSelected holds details about calls to the FindSelected method.
+		FindSelected []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// UserID is the userID argument value.
+			UserID uuid.UUID
+		}
+		// FindVisible holds details about calls to the FindVisible method.
+		FindVisible []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// UserID is the userID argument value.
+			UserID uuid.UUID
+		}
+		// ReplaceSelection holds details about calls to the ReplaceSelection method.
+		ReplaceSelection []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// UserID is the userID argument value.
+			UserID uuid.UUID
+			// ProductIDs is the productIDs argument value.
+			ProductIDs []uuid.UUID
+			// At is the at argument value.
+			At time.Time
+		}
+		// Update holds details about calls to the Update method.
+		Update []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// P is the p argument value.
+			P *product.Product
+		}
+	}
+	lockAdd              sync.RWMutex
+	lockDelete           sync.RWMutex
+	lockFindByID         sync.RWMutex
+	lockFindSelected     sync.RWMutex
+	lockFindVisible      sync.RWMutex
+	lockReplaceSelection sync.RWMutex
+	lockUpdate           sync.RWMutex
+}
+
+// Add calls AddFunc.
+func (mock *ProductRepositoryMock) Add(ctx context.Context, p *product.Product) error {
+	if mock.AddFunc == nil {
+		panic("ProductRepositoryMock.AddFunc: method is nil but ProductRepository.Add was just called")
+	}
+	callInfo := struct {
+		Ctx context.Context
+		P   *product.Product
+	}{
+		Ctx: ctx,
+		P:   p,
+	}
+	mock.lockAdd.Lock()
+	mock.calls.Add = append(mock.calls.Add, callInfo)
+	mock.lockAdd.Unlock()
+	return mock.AddFunc(ctx, p)
+}
+
+// AddCalls gets all the calls that were made to Add.
+// Check the length with:
+//
+//	len(mockedProductRepository.AddCalls())
+func (mock *ProductRepositoryMock) AddCalls() []struct {
+	Ctx context.Context
+	P   *product.Product
+} {
+	var calls []struct {
+		Ctx context.Context
+		P   *product.Product
+	}
+	mock.lockAdd.RLock()
+	calls = mock.calls.Add
+	mock.lockAdd.RUnlock()
+	return calls
+}
+
+// Delete calls DeleteFunc.
+func (mock *ProductRepositoryMock) Delete(ctx context.Context, id uuid.UUID) error {
+	if mock.DeleteFunc == nil {
+		panic("ProductRepositoryMock.DeleteFunc: method is nil but ProductRepository.Delete was just called")
+	}
+	callInfo := struct {
+		Ctx context.Context
+		ID  uuid.UUID
+	}{
+		Ctx: ctx,
+		ID:  id,
+	}
+	mock.lockDelete.Lock()
+	mock.calls.Delete = append(mock.calls.Delete, callInfo)
+	mock.lockDelete.Unlock()
+	return mock.DeleteFunc(ctx, id)
+}
+
+// DeleteCalls gets all the calls that were made to Delete.
+// Check the length with:
+//
+//	len(mockedProductRepository.DeleteCalls())
+func (mock *ProductRepositoryMock) DeleteCalls() []struct {
+	Ctx context.Context
+	ID  uuid.UUID
+} {
+	var calls []struct {
+		Ctx context.Context
+		ID  uuid.UUID
+	}
+	mock.lockDelete.RLock()
+	calls = mock.calls.Delete
+	mock.lockDelete.RUnlock()
+	return calls
+}
+
+// FindByID calls FindByIDFunc.
+func (mock *ProductRepositoryMock) FindByID(ctx context.Context, id uuid.UUID) (*product.Product, error) {
+	if mock.FindByIDFunc == nil {
+		panic("ProductRepositoryMock.FindByIDFunc: method is nil but ProductRepository.FindByID was just called")
+	}
+	callInfo := struct {
+		Ctx context.Context
+		ID  uuid.UUID
+	}{
+		Ctx: ctx,
+		ID:  id,
+	}
+	mock.lockFindByID.Lock()
+	mock.calls.FindByID = append(mock.calls.FindByID, callInfo)
+	mock.lockFindByID.Unlock()
+	return mock.FindByIDFunc(ctx, id)
+}
+
+// FindByIDCalls gets all the calls that were made to FindByID.
+// Check the length with:
+//
+//	len(mockedProductRepository.FindByIDCalls())
+func (mock *ProductRepositoryMock) FindByIDCalls() []struct {
+	Ctx context.Context
+	ID  uuid.UUID
+} {
+	var calls []struct {
+		Ctx context.Context
+		ID  uuid.UUID
+	}
+	mock.lockFindByID.RLock()
+	calls = mock.calls.FindByID
+	mock.lockFindByID.RUnlock()
+	return calls
+}
+
+// FindSelected calls FindSelectedFunc.
+func (mock *ProductRepositoryMock) FindSelected(ctx context.Context, userID uuid.UUID) ([]uuid.UUID, error) {
+	if mock.FindSelectedFunc == nil {
+		panic("ProductRepositoryMock.FindSelectedFunc: method is nil but ProductRepository.FindSelected was just called")
+	}
+	callInfo := struct {
+		Ctx    context.Context
+		UserID uuid.UUID
+	}{
+		Ctx:    ctx,
+		UserID: userID,
+	}
+	mock.lockFindSelected.Lock()
+	mock.calls.FindSelected = append(mock.calls.FindSelected, callInfo)
+	mock.lockFindSelected.Unlock()
+	return mock.FindSelectedFunc(ctx, userID)
+}
+
+// FindSelectedCalls gets all the calls that were made to FindSelected.
+// Check the length with:
+//
+//	len(mockedProductRepository.FindSelectedCalls())
+func (mock *ProductRepositoryMock) FindSelectedCalls() []struct {
+	Ctx    context.Context
+	UserID uuid.UUID
+} {
+	var calls []struct {
+		Ctx    context.Context
+		UserID uuid.UUID
+	}
+	mock.lockFindSelected.RLock()
+	calls = mock.calls.FindSelected
+	mock.lockFindSelected.RUnlock()
+	return calls
+}
+
+// FindVisible calls FindVisibleFunc.
+func (mock *ProductRepositoryMock) FindVisible(ctx context.Context, userID uuid.UUID) ([]*product.Product, error) {
+	if mock.FindVisibleFunc == nil {
+		panic("ProductRepositoryMock.FindVisibleFunc: method is nil but ProductRepository.FindVisible was just called")
+	}
+	callInfo := struct {
+		Ctx    context.Context
+		UserID uuid.UUID
+	}{
+		Ctx:    ctx,
+		UserID: userID,
+	}
+	mock.lockFindVisible.Lock()
+	mock.calls.FindVisible = append(mock.calls.FindVisible, callInfo)
+	mock.lockFindVisible.Unlock()
+	return mock.FindVisibleFunc(ctx, userID)
+}
+
+// FindVisibleCalls gets all the calls that were made to FindVisible.
+// Check the length with:
+//
+//	len(mockedProductRepository.FindVisibleCalls())
+func (mock *ProductRepositoryMock) FindVisibleCalls() []struct {
+	Ctx    context.Context
+	UserID uuid.UUID
+} {
+	var calls []struct {
+		Ctx    context.Context
+		UserID uuid.UUID
+	}
+	mock.lockFindVisible.RLock()
+	calls = mock.calls.FindVisible
+	mock.lockFindVisible.RUnlock()
+	return calls
+}
+
+// ReplaceSelection calls ReplaceSelectionFunc.
+func (mock *ProductRepositoryMock) ReplaceSelection(ctx context.Context, userID uuid.UUID, productIDs []uuid.UUID, at time.Time) error {
+	if mock.ReplaceSelectionFunc == nil {
+		panic("ProductRepositoryMock.ReplaceSelectionFunc: method is nil but ProductRepository.ReplaceSelection was just called")
+	}
+	callInfo := struct {
+		Ctx        context.Context
+		UserID     uuid.UUID
+		ProductIDs []uuid.UUID
+		At         time.Time
+	}{
+		Ctx:        ctx,
+		UserID:     userID,
+		ProductIDs: productIDs,
+		At:         at,
+	}
+	mock.lockReplaceSelection.Lock()
+	mock.calls.ReplaceSelection = append(mock.calls.ReplaceSelection, callInfo)
+	mock.lockReplaceSelection.Unlock()
+	return mock.ReplaceSelectionFunc(ctx, userID, productIDs, at)
+}
+
+// ReplaceSelectionCalls gets all the calls that were made to ReplaceSelection.
+// Check the length with:
+//
+//	len(mockedProductRepository.ReplaceSelectionCalls())
+func (mock *ProductRepositoryMock) ReplaceSelectionCalls() []struct {
+	Ctx        context.Context
+	UserID     uuid.UUID
+	ProductIDs []uuid.UUID
+	At         time.Time
+} {
+	var calls []struct {
+		Ctx        context.Context
+		UserID     uuid.UUID
+		ProductIDs []uuid.UUID
+		At         time.Time
+	}
+	mock.lockReplaceSelection.RLock()
+	calls = mock.calls.ReplaceSelection
+	mock.lockReplaceSelection.RUnlock()
+	return calls
+}
+
+// Update calls UpdateFunc.
+func (mock *ProductRepositoryMock) Update(ctx context.Context, p *product.Product) error {
+	if mock.UpdateFunc == nil {
+		panic("ProductRepositoryMock.UpdateFunc: method is nil but ProductRepository.Update was just called")
+	}
+	callInfo := struct {
+		Ctx context.Context
+		P   *product.Product
+	}{
+		Ctx: ctx,
+		P:   p,
+	}
+	mock.lockUpdate.Lock()
+	mock.calls.Update = append(mock.calls.Update, callInfo)
+	mock.lockUpdate.Unlock()
+	return mock.UpdateFunc(ctx, p)
+}
+
+// UpdateCalls gets all the calls that were made to Update.
+// Check the length with:
+//
+//	len(mockedProductRepository.UpdateCalls())
+func (mock *ProductRepositoryMock) UpdateCalls() []struct {
+	Ctx context.Context
+	P   *product.Product
+} {
+	var calls []struct {
+		Ctx context.Context
+		P   *product.Product
 	}
 	mock.lockUpdate.RLock()
 	calls = mock.calls.Update
