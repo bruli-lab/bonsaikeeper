@@ -29,8 +29,9 @@ var commonTimezones = []string{
 }
 
 var savedMessages = map[string]string{
-	"profile":  "profile.saved",
-	"password": "profile.password_changed",
+	"profile":   "profile.saved",
+	"password":  "profile.password_changed",
+	"reminders": "profile.reminders_saved",
 }
 
 type profileData struct {
@@ -41,15 +42,27 @@ type profileData struct {
 	ProfileError  string
 	PasswordError string
 	PasswordHint  string
+	Topic         string
+	RemindersAt   string
+	Reminders     bool
+	ReminderError string
 }
 
 type profileErrorTarget struct{ data *profileData }
 
 func (t profileErrorTarget) setError(message string) { t.data.ProfileError = message }
 
+type remindersErrorTarget struct{ data *profileData }
+
+func (t remindersErrorTarget) setError(message string) { t.data.ReminderError = message }
+
+func profileOf(u *app.UserView) *profileData {
+	return &profileData{Name: u.Name, Timezone: u.Timezone, Topic: u.NtfyTopic, RemindersAt: u.RemindersAt}
+}
+
 func (a *server) profile(w http.ResponseWriter, r *http.Request) {
 	u, _ := currentUser(r.Context())
-	data := &profileData{Name: u.Name, Timezone: u.Timezone}
+	data := profileOf(&u)
 	if key, ok := savedMessages[r.URL.Query().Get("saved")]; ok {
 		data.Saved = localizerFrom(r.Context()).T(key)
 	}
@@ -58,7 +71,8 @@ func (a *server) profile(w http.ResponseWriter, r *http.Request) {
 
 func (a *server) updateProfile(w http.ResponseWriter, r *http.Request) {
 	u, _ := currentUser(r.Context())
-	data := &profileData{Name: r.PostFormValue("name"), Timezone: r.PostFormValue("timezone")}
+	data := profileOf(&u)
+	data.Name, data.Timezone = r.PostFormValue("name"), r.PostFormValue("timezone")
 	cmd := app.UpdateProfileCmd{UserID: u.ID, UserName: data.Name, Timezone: data.Timezone, At: time.Now()}
 	if _, err := a.opts.Commands.Handle(r.Context(), cmd); err != nil {
 		a.formError(w, r, err, profileErrorTarget{data: data}, func(status int) { a.renderProfile(w, r, status, data) })
@@ -81,7 +95,7 @@ func (a *server) changePassword(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/profile?saved=password", http.StatusSeeOther)
 		return
 	}
-	data := &profileData{Name: u.Name, Timezone: u.Timezone}
+	data := profileOf(&u)
 	localizer := localizerFrom(r.Context())
 	switch {
 	case errors.Is(err, user.ErrInvalidCredentials):
@@ -101,5 +115,20 @@ func (a *server) renderProfile(w http.ResponseWriter, r *http.Request, status in
 		data.Timezones = append([]string{data.Timezone}, data.Timezones...)
 	}
 	data.PasswordHint = passwordHint(localizerFrom(r.Context()))
+	data.Reminders = a.opts.RemindersEnabled
 	a.render(w, r, status, &view{Template: "profile.html", Page: pageProfile, TitleKey: "profile.title", Data: data})
+}
+
+func (a *server) updateReminders(w http.ResponseWriter, r *http.Request) {
+	u, _ := currentUser(r.Context())
+	data := profileOf(&u)
+	data.Topic, data.RemindersAt = r.PostFormValue("ntfy_topic"), r.PostFormValue("reminders_at")
+	cmd := app.UpdateRemindersCmd{
+		UserID: u.ID, Topic: data.Topic, ReminderAt: data.RemindersAt, Locale: localizerFrom(r.Context()).Locale(), At: time.Now(),
+	}
+	if _, err := a.opts.Commands.Handle(r.Context(), cmd); err != nil {
+		a.formError(w, r, err, remindersErrorTarget{data: data}, func(status int) { a.renderProfile(w, r, status, data) })
+		return
+	}
+	http.Redirect(w, r, "/profile?saved=reminders", http.StatusSeeOther)
 }

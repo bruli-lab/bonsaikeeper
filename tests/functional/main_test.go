@@ -11,7 +11,10 @@ import (
 	"github.com/bruli-lab/bonsaiKeeper/tests/harness"
 )
 
-var adminURL string
+var (
+	adminURL string
+	ntfyURL  string
+)
 
 func TestMain(m *testing.M) {
 	os.Exit(run(m))
@@ -37,6 +40,13 @@ func run(m *testing.M) int {
 		return 1
 	}
 	defer stopStorage()
+	endpoint, stopNtfy, err := harness.StartNtfy(ctx)
+	if err != nil {
+		_, _ = fmt.Fprintln(os.Stderr, err)
+		return 1
+	}
+	defer stopNtfy()
+	ntfyURL = endpoint
 	adminURL = dsn
 	return m.Run()
 }

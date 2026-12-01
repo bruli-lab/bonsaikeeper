@@ -44,6 +44,13 @@ func TestUserRepository(t *testing.T) {
 		require.Equal(t, "Atlantic/Canary", byID.Timezone().String())
 		require.Equal(t, "other-hash", byID.PasswordHash())
 		require.True(t, u.UpdatedAt().Equal(byID.UpdatedAt()))
+		require.Equal(t, user.DefaultReminders(), byID.Reminders())
+
+		u.SetReminders(fixtures.MustReminders("bonsai-pau", "07:45:30", "en"), u.CreatedAt().Add(2*time.Hour))
+		require.NoError(t, repo.Update(t.Context(), u))
+		byID, err = repo.FindByID(t.Context(), u.ID())
+		require.NoError(t, err)
+		require.Equal(t, u.Reminders(), byID.Reminders())
 	})
 
 	t.Run(`Given an existing user,

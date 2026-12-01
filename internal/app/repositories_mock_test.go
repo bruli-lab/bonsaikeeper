@@ -2706,6 +2706,12 @@ var _ app.ScheduleRepository = &ScheduleRepositoryMock{}
 //			FindByOwnerFunc: func(ctx context.Context, ownerID uuid.UUID) ([]*care.Schedule, error) {
 //				panic("mock out the FindByOwner method")
 //			},
+//			FindReminderCandidatesFunc: func(ctx context.Context, now time.Time) ([]*care.Schedule, error) {
+//				panic("mock out the FindReminderCandidates method")
+//			},
+//			MarkRemindedFunc: func(ctx context.Context, id uuid.UUID, at time.Time) error {
+//				panic("mock out the MarkReminded method")
+//			},
 //			UpdateFunc: func(ctx context.Context, s *care.Schedule) error {
 //				panic("mock out the Update method")
 //			},
@@ -2730,6 +2736,12 @@ type ScheduleRepositoryMock struct {
 
 	// FindByOwnerFunc mocks the FindByOwner method.
 	FindByOwnerFunc func(ctx context.Context, ownerID uuid.UUID) ([]*care.Schedule, error)
+
+	// FindReminderCandidatesFunc mocks the FindReminderCandidates method.
+	FindReminderCandidatesFunc func(ctx context.Context, now time.Time) ([]*care.Schedule, error)
+
+	// MarkRemindedFunc mocks the MarkReminded method.
+	MarkRemindedFunc func(ctx context.Context, id uuid.UUID, at time.Time) error
 
 	// UpdateFunc mocks the Update method.
 	UpdateFunc func(ctx context.Context, s *care.Schedule) error
@@ -2775,6 +2787,22 @@ type ScheduleRepositoryMock struct {
 			// OwnerID is the ownerID argument value.
 			OwnerID uuid.UUID
 		}
+		// FindReminderCandidates holds details about calls to the FindReminderCandidates method.
+		FindReminderCandidates []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// Now is the now argument value.
+			Now time.Time
+		}
+		// MarkReminded holds details about calls to the MarkReminded method.
+		MarkReminded []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// ID is the id argument value.
+			ID uuid.UUID
+			// At is the at argument value.
+			At time.Time
+		}
 		// Update holds details about calls to the Update method.
 		Update []struct {
 			// Ctx is the ctx argument value.
@@ -2783,12 +2811,14 @@ type ScheduleRepositoryMock struct {
 			S *care.Schedule
 		}
 	}
-	lockAdd         sync.RWMutex
-	lockComplete    sync.RWMutex
-	lockDelete      sync.RWMutex
-	lockFindByID    sync.RWMutex
-	lockFindByOwner sync.RWMutex
-	lockUpdate      sync.RWMutex
+	lockAdd                    sync.RWMutex
+	lockComplete               sync.RWMutex
+	lockDelete                 sync.RWMutex
+	lockFindByID               sync.RWMutex
+	lockFindByOwner            sync.RWMutex
+	lockFindReminderCandidates sync.RWMutex
+	lockMarkReminded           sync.RWMutex
+	lockUpdate                 sync.RWMutex
 }
 
 // Add calls AddFunc.
@@ -2976,6 +3006,82 @@ func (mock *ScheduleRepositoryMock) FindByOwnerCalls() []struct {
 	mock.lockFindByOwner.RLock()
 	calls = mock.calls.FindByOwner
 	mock.lockFindByOwner.RUnlock()
+	return calls
+}
+
+// FindReminderCandidates calls FindReminderCandidatesFunc.
+func (mock *ScheduleRepositoryMock) FindReminderCandidates(ctx context.Context, now time.Time) ([]*care.Schedule, error) {
+	if mock.FindReminderCandidatesFunc == nil {
+		panic("ScheduleRepositoryMock.FindReminderCandidatesFunc: method is nil but ScheduleRepository.FindReminderCandidates was just called")
+	}
+	callInfo := struct {
+		Ctx context.Context
+		Now time.Time
+	}{
+		Ctx: ctx,
+		Now: now,
+	}
+	mock.lockFindReminderCandidates.Lock()
+	mock.calls.FindReminderCandidates = append(mock.calls.FindReminderCandidates, callInfo)
+	mock.lockFindReminderCandidates.Unlock()
+	return mock.FindReminderCandidatesFunc(ctx, now)
+}
+
+// FindReminderCandidatesCalls gets all the calls that were made to FindReminderCandidates.
+// Check the length with:
+//
+//	len(mockedScheduleRepository.FindReminderCandidatesCalls())
+func (mock *ScheduleRepositoryMock) FindReminderCandidatesCalls() []struct {
+	Ctx context.Context
+	Now time.Time
+} {
+	var calls []struct {
+		Ctx context.Context
+		Now time.Time
+	}
+	mock.lockFindReminderCandidates.RLock()
+	calls = mock.calls.FindReminderCandidates
+	mock.lockFindReminderCandidates.RUnlock()
+	return calls
+}
+
+// MarkReminded calls MarkRemindedFunc.
+func (mock *ScheduleRepositoryMock) MarkReminded(ctx context.Context, id uuid.UUID, at time.Time) error {
+	if mock.MarkRemindedFunc == nil {
+		panic("ScheduleRepositoryMock.MarkRemindedFunc: method is nil but ScheduleRepository.MarkReminded was just called")
+	}
+	callInfo := struct {
+		Ctx context.Context
+		ID  uuid.UUID
+		At  time.Time
+	}{
+		Ctx: ctx,
+		ID:  id,
+		At:  at,
+	}
+	mock.lockMarkReminded.Lock()
+	mock.calls.MarkReminded = append(mock.calls.MarkReminded, callInfo)
+	mock.lockMarkReminded.Unlock()
+	return mock.MarkRemindedFunc(ctx, id, at)
+}
+
+// MarkRemindedCalls gets all the calls that were made to MarkReminded.
+// Check the length with:
+//
+//	len(mockedScheduleRepository.MarkRemindedCalls())
+func (mock *ScheduleRepositoryMock) MarkRemindedCalls() []struct {
+	Ctx context.Context
+	ID  uuid.UUID
+	At  time.Time
+} {
+	var calls []struct {
+		Ctx context.Context
+		ID  uuid.UUID
+		At  time.Time
+	}
+	mock.lockMarkReminded.RLock()
+	calls = mock.calls.MarkReminded
+	mock.lockMarkReminded.RUnlock()
 	return calls
 }
 

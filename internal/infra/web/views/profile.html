@@ -27,6 +27,26 @@
             <button type="submit" class="btn btn-success">{{.T "profile.save"}}</button>
         </form>
     </section>
+    <section class="bk-panel" id="reminders">
+        <h2>{{.T "profile.reminders"}}</h2>
+        {{template "alert" $d.ReminderError}}
+        {{if not $d.Reminders}}<div class="alert alert-secondary" role="note">{{.T "profile.reminders_disabled"}}</div>{{end}}
+        <p class="form-text">{{.T "profile.reminders_intro"}}</p>
+        <form method="post" action="/profile/reminders" class="bk-form" novalidate>
+            <div>
+                <label class="form-label" for="ntfy_topic">{{.T "field.ntfy_topic"}}</label>
+                <input type="text" class="form-control" id="ntfy_topic" name="ntfy_topic" value="{{$d.Topic}}" maxlength="64" pattern="[A-Za-z0-9_\-]*"
+                    autocomplete="off" spellcheck="false" aria-describedby="ntfy_topic-note">
+                <div class="form-text" id="ntfy_topic-note">{{.T "profile.ntfy_topic_note"}}</div>
+            </div>
+            <div>
+                <label class="form-label" for="reminders_at">{{.T "field.reminders_at"}}</label>
+                <input type="time" class="form-control" id="reminders_at" name="reminders_at" value="{{$d.RemindersAt}}" required aria-describedby="reminders_at-note">
+                <div class="form-text" id="reminders_at-note">{{.T "profile.reminders_at_note"}}</div>
+            </div>
+            <button type="submit" class="btn btn-success">{{.T "profile.save_reminders"}}</button>
+        </form>
+    </section>
     <section class="bk-panel">
         <h2>{{.T "profile.password"}}</h2>
         {{template "alert" $d.PasswordError}}

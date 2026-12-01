@@ -13,6 +13,7 @@ type User struct {
 	timezone     Timezone
 	role         Role
 	passwordHash string
+	reminders    Reminders
 	createdAt    time.Time
 	updatedAt    time.Time
 }
@@ -24,11 +25,20 @@ func New(id uuid.UUID, email Email, name Name, timezone Timezone, role Role, pas
 	if _, err := ParseRole(role.String()); err != nil {
 		return nil, err
 	}
-	return &User{id: id, email: email, name: name, timezone: timezone, role: role, passwordHash: passwordHash, createdAt: now, updatedAt: now}, nil
+	return &User{
+		id: id, email: email, name: name, timezone: timezone, role: role, passwordHash: passwordHash, reminders: DefaultReminders(), createdAt: now, updatedAt: now,
+	}, nil
 }
 
 func Restore(id uuid.UUID, email Email, name Name, timezone Timezone, role Role, passwordHash string, createdAt, updatedAt time.Time) *User {
-	return &User{id: id, email: email, name: name, timezone: timezone, role: role, passwordHash: passwordHash, createdAt: createdAt, updatedAt: updatedAt}
+	return &User{
+		id: id, email: email, name: name, timezone: timezone, role: role, passwordHash: passwordHash, reminders: DefaultReminders(),
+		createdAt: createdAt, updatedAt: updatedAt,
+	}
+}
+
+func (u *User) RestoreReminders(r Reminders) {
+	u.reminders = r
 }
 
 func (u *User) ID() uuid.UUID {
@@ -80,4 +90,13 @@ func (u *User) ChangePassword(passwordHash string, now time.Time) error {
 	u.passwordHash = passwordHash
 	u.updatedAt = now
 	return nil
+}
+
+func (u *User) Reminders() Reminders {
+	return u.reminders
+}
+
+func (u *User) SetReminders(r Reminders, now time.Time) {
+	u.reminders = r
+	u.updatedAt = now
 }

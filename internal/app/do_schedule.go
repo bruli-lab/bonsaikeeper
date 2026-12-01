@@ -20,6 +20,7 @@ type DoScheduleCmd struct {
 	OwnerID       uuid.UUID
 	ApplicationID uuid.UUID
 	DoneOn        string
+	ExpectedDueOn string
 	At            time.Time
 }
 
@@ -46,13 +47,18 @@ func (d *DoSchedule) Handle(ctx context.Context, cmd cqs.Command) ([]event.Event
 	if err != nil {
 		return nil, recordError(span, err)
 	}
-	doneOn, err := care.ParseDate(co.DoneOn)
-	if err != nil {
+	if err = checkExpectedDueOn(s, co.ExpectedDueOn); err != nil {
 		return nil, recordError(span, err)
 	}
 	now, err := ownerNow(ctx, d.users, co.OwnerID, co.At)
 	if err != nil {
 		return nil, recordError(span, err)
+	}
+	doneOn := care.DateOf(now)
+	if co.DoneOn != "" {
+		if doneOn, err = care.ParseDate(co.DoneOn); err != nil {
+			return nil, recordError(span, err)
+		}
 	}
 	trees, err := d.trees.FindByOwner(ctx, co.OwnerID)
 	if err != nil {
@@ -81,4 +87,11 @@ func (d *DoSchedule) Handle(ctx context.Context, cmd cqs.Command) ([]event.Event
 
 func NewDoSchedule(users UserRepository, trees TreeRepository, schedules ScheduleRepository, tracer trace.Tracer) *DoSchedule {
 	return &DoSchedule{users: users, trees: trees, schedules: schedules, tracer: tracer}
+}
+
+func checkExpectedDueOn(s *care.Schedule, expected string) error {
+	if expected != "" && s.DueOn().String() != expected {
+		return care.ErrReminderOutdated
+	}
+	return nil
 }

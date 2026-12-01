@@ -14,6 +14,7 @@ var (
 	ErrNotFound         = errors.New("application not found")
 	ErrInvalidRepeat    = errors.New("invalid schedule repetition")
 	ErrInvalidRepeatEnd = errors.New("invalid end of the schedule repetition")
+	ErrReminderOutdated = errors.New("the reminder is for an occurrence that is no longer due")
 	ErrInvalidNextOn    = errors.New("invalid schedule date")
 	ErrScheduleNotFound = errors.New("schedule not found")
 )

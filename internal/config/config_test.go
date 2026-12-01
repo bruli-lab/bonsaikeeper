@@ -48,6 +48,24 @@ func TestNew(t *testing.T) {
 		require.Equal(t, "us-east-1", conf.Storage.Region)
 		require.Equal(t, "http://localhost:8333", conf.Storage.Endpoint)
 		require.Equal(t, 1, conf.PhotoWorkers)
+		require.False(t, conf.Ntfy.Enabled())
+		require.Equal(t, time.Minute, conf.ReminderTick)
+		require.Equal(t, 30*time.Second, conf.ReminderTimeout)
+	})
+
+	t.Run(`Given the ntfy settings,
+	when New function is called,
+	then reminders are enabled`, func(t *testing.T) {
+		setRequiredEnv(t)
+		setNtfyEnv(t)
+		t.Setenv("PUBLIC_URL", "https://bonsai.example.com")
+
+		conf, err := config.New()
+
+		require.NoError(t, err)
+		require.True(t, conf.Ntfy.Enabled())
+		require.Equal(t, "bonsai-actions", conf.Ntfy.ActionsTopic)
+		require.Equal(t, "https://bonsai.example.com", conf.PublicURL)
 	})
 
 	t.Run(`Given a database password with reserved characters,
@@ -82,6 +100,7 @@ func TestNew(t *testing.T) {
 
 	invalid := []struct {
 		name, key, value string
+		ntfy             bool
 		expectedErr      error
 	}{
 		{name: "a port out of range", key: "DB_PORT", value: "70000", expectedErr: config.ErrInvalidDBPort},
@@ -92,12 +111,21 @@ func TestNew(t *testing.T) {
 		{name: "a storage endpoint with a path", key: "STORAGE_ENDPOINT", value: "https://s3.example.com/bucket", expectedErr: config.ErrInvalidStorageURL},
 		{name: "a storage endpoint with credentials", key: "STORAGE_ENDPOINT", value: "https://key:secret@s3.example.com", expectedErr: config.ErrInvalidStorageURL},
 		{name: "no photo workers", key: "PHOTO_CONCURRENCY", value: "0", expectedErr: config.ErrInvalidConcurrency},
+		{name: "a zero reminder tick", key: "REMINDER_TICK", value: "0s", expectedErr: config.ErrInvalidReminderTimers},
+		{name: "a public URL without scheme", key: "PUBLIC_URL", value: "bonsai.example.com", expectedErr: config.ErrInvalidPublicURL},
+		{name: "an ntfy URL without scheme", key: "NTFY_URL", value: "ntfy.example.com", ntfy: true, expectedErr: config.ErrInvalidNtfyURL},
+		{name: "an ntfy public URL without scheme", key: "NTFY_PUBLIC_URL", value: "localhost:8097", ntfy: true, expectedErr: config.ErrInvalidNtfyURL},
+		{name: "an ntfy URL without user", key: "NTFY_USER", value: "", ntfy: true, expectedErr: config.ErrMissingNtfySettings},
+		{name: "an actions topic with a slash", key: "NTFY_ACTIONS_TOPIC", value: "bonsai/actions", ntfy: true, expectedErr: config.ErrInvalidActionsTopic},
 	}
 	for _, tt := range invalid {
 		t.Run(`Given `+tt.name+`,
 		when New function is called,
 		then it returns a validation error`, func(t *testing.T) {
 			setRequiredEnv(t)
+			if tt.ntfy {
+				setNtfyEnv(t)
+			}
 			t.Setenv(tt.key, tt.value)
 
 			_, err := config.New()
@@ -129,4 +157,12 @@ func TestNew(t *testing.T) {
 
 		require.Error(t, err)
 	})
+}
+
+func setNtfyEnv(t *testing.T) {
+	t.Helper()
+	t.Setenv("NTFY_URL", "https://ntfy.example.com")
+	t.Setenv("NTFY_USER", "bonsai")
+	t.Setenv("NTFY_PASSWORD", "secret")
+	t.Setenv("NTFY_ACTIONS_TOPIC", "bonsai-actions")
 }

@@ -458,5 +458,22 @@
   "date.month.9": "de setembre",
   "date.month.10": "d'octubre",
   "date.month.11": "de novembre",
-  "date.month.12": "de desembre"
+  "date.month.12": "de desembre",
+  "profile.reminders": "Recordatoris",
+  "profile.reminders_intro": "El dia que toca una aplicació programada t'arriba un avís a ntfy, i es repeteix cada dia a la mateixa hora fins que la marques com a feta o l'ajornes. Els botons «Fet» i «Demà» de l'avís funcionen igual que a l'agenda.",
+  "profile.reminders_disabled": "Aquest servidor no té ntfy configurat: pots desar les preferències, però encara no s'enviaran avisos.",
+  "profile.ntfy_topic_note": "El topic on et subscrius a l'app de ntfy. Deixa'l buit per no rebre avisos. Lletres, xifres, guions i guions baixos (fins a 64).",
+  "profile.reminders_at_note": "A la teva zona horària.",
+  "profile.save_reminders": "Desa els recordatoris",
+  "profile.reminders_saved": "S'han desat els recordatoris.",
+  "field.ntfy_topic": "Topic de ntfy",
+  "field.reminders_at": "Hora de l'avís",
+  "error.invalid_topic": "El topic només pot tenir lletres, xifres, guions i guions baixos (fins a 64).",
+  "error.invalid_reminder_time": "Posa una hora vàlida.",
+  "reminder.done": "Fet",
+  "reminder.postpone": "Demà",
+  "reminder.open": "Obre",
+  "reminder.species": "Espècies: %s",
+  "reminder.trees": "Arbres: %s",
+  "reminder.due": "Programada per al %s"
 }

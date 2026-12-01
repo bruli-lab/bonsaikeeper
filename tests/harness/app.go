@@ -58,6 +58,7 @@ func moduleRoot(ctx context.Context) (string, error) {
 type Options struct {
 	DatabaseURL  string
 	Registration bool
+	Env          []string
 }
 
 type App struct {
@@ -87,6 +88,7 @@ func Start(t *testing.T, opts *Options) *App {
 		"REGISTRATION_ENABLED="+strconv.FormatBool(opts.Registration),
 	)
 	cmd.Env = append(cmd.Env, storageEnv()...)
+	cmd.Env = append(cmd.Env, opts.Env...)
 	logs := &syncBuffer{}
 	cmd.Stdout = logs
 	cmd.Stderr = logs

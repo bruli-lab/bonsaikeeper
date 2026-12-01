@@ -458,5 +458,22 @@
   "date.month.9": "September",
   "date.month.10": "October",
   "date.month.11": "November",
-  "date.month.12": "December"
+  "date.month.12": "December",
+  "profile.reminders": "Reminders",
+  "profile.reminders_intro": "On the day a scheduled application is due you get an ntfy notification, repeated every day at the same time until you mark it as done or postpone it. The Done and Tomorrow buttons work like in the agenda.",
+  "profile.reminders_disabled": "This server has no ntfy configured: you can save your preferences, but no notifications will be sent yet.",
+  "profile.ntfy_topic_note": "The topic you subscribe to in the ntfy app. Leave it empty to get no notifications. Letters, digits, dashes and underscores (up to 64).",
+  "profile.reminders_at_note": "In your time zone.",
+  "profile.save_reminders": "Save reminders",
+  "profile.reminders_saved": "Your reminders have been saved.",
+  "field.ntfy_topic": "ntfy topic",
+  "field.reminders_at": "Notification time",
+  "error.invalid_topic": "The topic can only have letters, digits, dashes and underscores (up to 64).",
+  "error.invalid_reminder_time": "Enter a valid time.",
+  "reminder.done": "Done",
+  "reminder.postpone": "Tomorrow",
+  "reminder.open": "Open",
+  "reminder.species": "Species: %s",
+  "reminder.trees": "Trees: %s",
+  "reminder.due": "Due %s"
 }

@@ -17,7 +17,7 @@ import (
 )
 
 const scheduleSelect = `SELECT s.id, s.owner_id, s.product_id, s.method, s.dose, s.notes, s.repeat_unit, s.repeat_every,
-	s.repeat_weekdays, s.repeat_month_by, s.repeat_ends_on, s.repeat_count, s.start_on, s.next_on, s.postponed_to, s.paused, s.created_at, s.updated_at,
+	s.repeat_weekdays, s.repeat_month_by, s.repeat_ends_on, s.repeat_count, s.start_on, s.next_on, s.postponed_to, s.paused, s.reminded_at, s.created_at, s.updated_at,
 	ARRAY(SELECT sp.species_id FROM care_schedule_species sp WHERE sp.schedule_id = s.id ORDER BY sp.species_id)
 	FROM care_schedules s`
 
@@ -131,6 +131,38 @@ func (r *ScheduleRepository) Complete(ctx context.Context, s *care.Schedule, a *
 	return nil
 }
 
+func (r *ScheduleRepository) FindReminderCandidates(ctx context.Context, now time.Time) ([]*care.Schedule, error) {
+	ctx, span := r.tracer.Start(ctx, "ScheduleRepository.FindReminderCandidates")
+	defer span.End()
+	rows, err := r.pool.Query(ctx, scheduleSelect+` JOIN users u ON u.id = s.owner_id
+		WHERE u.ntfy_topic <> '' AND NOT s.paused AND COALESCE(s.postponed_to, s.next_on) <= ($1::timestamptz AT TIME ZONE u.timezone)::date
+		ORDER BY COALESCE(s.postponed_to, s.next_on), s.id`, now)
+	if err != nil {
+		return nil, recordError(span, fmt.Errorf("failed to list reminder candidates: %w", err))
+	}
+	found, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (*care.Schedule, error) { return scanSchedule(row) })
+	if err != nil {
+		return nil, recordError(span, err)
+	}
+	span.SetAttributes(attribute.Int("schedules.count", len(found)))
+	span.SetStatus(codes.Ok, "reminder candidates listed")
+	return found, nil
+}
+
+func (r *ScheduleRepository) MarkReminded(ctx context.Context, id uuid.UUID, at time.Time) error {
+	ctx, span := r.tracer.Start(ctx, "ScheduleRepository.MarkReminded", trace.WithAttributes(attribute.String("schedule.id", id.String())))
+	defer span.End()
+	tag, err := r.pool.Exec(ctx, "UPDATE care_schedules SET reminded_at = $2 WHERE id = $1", id, at)
+	if err != nil {
+		return recordError(span, fmt.Errorf("failed to mark the reminder: %w", err))
+	}
+	if tag.RowsAffected() == 0 {
+		return recordError(span, care.ErrScheduleNotFound)
+	}
+	span.SetStatus(codes.Ok, "reminder marked")
+	return nil
+}
+
 func updateSchedule(ctx context.Context, tx pgx.Tx, s *care.Schedule) error {
 	p, rep := s.Plan(), s.Repeat()
 	tag, err := tx.Exec(ctx,
@@ -185,10 +217,11 @@ func scanSchedule(row pgx.Row) (*care.Schedule, error) {
 		count                     *int
 		startOn, nextOn           time.Time
 		postponedTo, endsOn       *time.Time
+		remindedAt                *time.Time
 		createdAt, updatedAt      time.Time
 	)
 	err := row.Scan(&data.ID, &data.OwnerID, &data.Plan.ProductID, &method, &dose, &notes, &unit, &every,
-		&weekdays, &monthBy, &endsOn, &count, &startOn, &nextOn, &postponedTo, &data.Paused, &createdAt, &updatedAt, &data.SpeciesIDs)
+		&weekdays, &monthBy, &endsOn, &count, &startOn, &nextOn, &postponedTo, &data.Paused, &remindedAt, &createdAt, &updatedAt, &data.SpeciesIDs)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, care.ErrScheduleNotFound
 	}
@@ -223,6 +256,9 @@ func scanSchedule(row pgx.Row) (*care.Schedule, error) {
 	data.StartOn, data.NextOn = care.DateOf(startOn), care.DateOf(nextOn)
 	if postponedTo != nil {
 		data.PostponedTo = care.DateOf(*postponedTo)
+	}
+	if remindedAt != nil {
+		data.RemindedAt = *remindedAt
 	}
 	data.CreatedAt, data.UpdatedAt = createdAt, updatedAt
 	return care.RestoreSchedule(&data), nil

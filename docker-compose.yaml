@@ -8,6 +8,8 @@ services:
         condition: service_healthy
       storage:
         condition: service_healthy
+      ntfy:
+        condition: service_healthy
     init: true
     ports:
       - "127.0.0.1:8095:8080"
@@ -27,6 +29,12 @@ services:
       STORAGE_SECRET_KEY: bonsai_dev_secret
       OTEL_EXPORTER_OTLP_ENDPOINT: http://lgtm:4318
       OTEL_SERVICE_NAME: bonsai-keeper
+      PUBLIC_URL: http://localhost:8095
+      NTFY_URL: http://ntfy
+      NTFY_PUBLIC_URL: http://localhost:8097
+      NTFY_USER: bonsai
+      NTFY_PASSWORD: bonsai_dev
+      NTFY_ACTIONS_TOPIC: bonsai-actions
     volumes:
       - .:/app
       - go-mod-cache:/home/dev/go/pkg/mod
@@ -65,6 +73,24 @@ services:
       retries: 12
       start_period: 10s
 
+  ntfy:
+    image: binwiederhier/ntfy:v2.38.3
+    command: ["serve"]
+    environment:
+      NTFY_BASE_URL: http://localhost:8097
+      NTFY_AUTH_DEFAULT_ACCESS: read-write
+      NTFY_CACHE_FILE: /var/cache/ntfy/cache.db
+    ports:
+      - "127.0.0.1:8097:80"
+    volumes:
+      - ntfy-cache:/var/cache/ntfy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1/v1/health"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 5s
+
   lgtm:
     image: grafana/otel-lgtm:0.41.2
     ports:
@@ -78,4 +104,5 @@ volumes:
   postgres-data:
   storage-data:
   lgtm-data:
+  ntfy-cache:
   go-mod-cache:

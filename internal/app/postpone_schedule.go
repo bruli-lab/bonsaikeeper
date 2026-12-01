@@ -16,10 +16,11 @@ import (
 const PostponeScheduleCmdName = "postpone_schedule"
 
 type PostponeScheduleCmd struct {
-	ID      uuid.UUID
-	OwnerID uuid.UUID
-	To      string
-	At      time.Time
+	ID            uuid.UUID
+	OwnerID       uuid.UUID
+	To            string
+	ExpectedDueOn string
+	At            time.Time
 }
 
 func (PostponeScheduleCmd) Name() string {
@@ -44,13 +45,18 @@ func (p *PostponeSchedule) Handle(ctx context.Context, cmd cqs.Command) ([]event
 	if err != nil {
 		return nil, recordError(span, err)
 	}
-	to, err := care.ParseDate(co.To)
-	if err != nil {
-		return nil, recordError(span, care.ErrInvalidNextOn)
+	if err = checkExpectedDueOn(s, co.ExpectedDueOn); err != nil {
+		return nil, recordError(span, err)
 	}
 	now, err := ownerNow(ctx, p.users, co.OwnerID, co.At)
 	if err != nil {
 		return nil, recordError(span, err)
+	}
+	to := care.DateOf(now).AddDays(1)
+	if co.To != "" {
+		if to, err = care.ParseDate(co.To); err != nil {
+			return nil, recordError(span, care.ErrInvalidNextOn)
+		}
 	}
 	if err = s.Postpone(to, now); err != nil {
 		return nil, recordError(span, err)

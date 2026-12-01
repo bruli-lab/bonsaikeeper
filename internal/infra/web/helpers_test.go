@@ -30,6 +30,7 @@ type envOptions struct {
 	readiness     web.ReadinessChecker
 	setupRequired bool
 	registration  bool
+	reminders     bool
 	commandErrs   map[string]error
 	queryErr      error
 	admin         bool
@@ -63,7 +64,9 @@ func newEnv(t *testing.T, change func(o *envOptions)) *env {
 	require.NoError(t, err)
 	e := &env{
 		token: token,
-		user:  app.UserView{ID: uuid.New(), Email: "pau@example.com", Name: "Pau", Timezone: "Europe/Madrid", IsAdmin: opts.admin},
+		user: app.UserView{
+			ID: uuid.New(), Email: "pau@example.com", Name: "Pau", Timezone: "Europe/Madrid", IsAdmin: opts.admin, NtfyTopic: "bonsai-pau", RemindersAt: "09:00",
+		},
 	}
 	e.commands = &cqs.CommandHandlerMock{HandleFunc: func(_ context.Context, cmd cqs.Command) ([]event.Event, error) {
 		return nil, opts.commandErrs[cmd.Name()]
@@ -94,6 +97,7 @@ func newEnv(t *testing.T, change func(o *envOptions)) *env {
 		SessionTTL:          24 * time.Hour,
 		DefaultTimezone:     "Europe/Madrid",
 		RegistrationEnabled: opts.registration,
+		RemindersEnabled:    opts.reminders,
 		Log:                 slog.New(slog.DiscardHandler),
 	})
 	require.NoError(t, err)

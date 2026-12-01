@@ -101,3 +101,71 @@ func TestHandler_ChangePassword(t *testing.T) {
 		})
 	}
 }
+
+func TestHandler_Reminders(t *testing.T) {
+	t.Parallel()
+	t.Run(`Given a server without ntfy,
+	when the profile page is requested,
+	then it shows the reminders with a notice`, func(t *testing.T) {
+		t.Parallel()
+
+		resp := newEnv(t, nil).get(t, "/profile?saved=reminders", true)
+
+		require.Equal(t, http.StatusOK, resp.StatusCode)
+		require.Contains(t, resp.Body, "S&#39;han desat els recordatoris.")
+		require.Contains(t, resp.Body, `name="ntfy_topic" value="bonsai-pau"`)
+		require.Contains(t, resp.Body, `name="reminders_at" value="09:00"`)
+		require.Contains(t, resp.Body, "Aquest servidor no té ntfy configurat")
+	})
+
+	t.Run(`Given a server with ntfy,
+	when the profile page is requested,
+	then it shows no notice`, func(t *testing.T) {
+		t.Parallel()
+
+		resp := newEnv(t, func(o *envOptions) { o.reminders = true }).get(t, "/profile", true)
+
+		require.Equal(t, http.StatusOK, resp.StatusCode)
+		require.NotContains(t, resp.Body, "Aquest servidor no té ntfy configurat")
+	})
+
+	t.Run(`Given a topic and a time,
+	when the reminders form is submitted,
+	then it saves them with the current language`, func(t *testing.T) {
+		t.Parallel()
+		e := newEnv(t, nil)
+
+		resp := e.post(t, "/profile/reminders", url.Values{"ntfy_topic": {"bonsai-pau"}, "reminders_at": {"08:15"}}, true)
+
+		require.Equal(t, http.StatusSeeOther, resp.StatusCode)
+		require.Equal(t, "/profile?saved=reminders", resp.Header.Get("Location"))
+		cmd, ok := e.commandsOf(app.UpdateRemindersCmdName)[0].(app.UpdateRemindersCmd)
+		require.True(t, ok)
+		require.Equal(t, e.user.ID, cmd.UserID)
+		require.Equal(t, "bonsai-pau", cmd.Topic)
+		require.Equal(t, "08:15", cmd.ReminderAt)
+		require.Equal(t, "ca", cmd.Locale)
+	})
+
+	tests := []struct {
+		name, expectedText string
+		err                error
+	}{
+		{name: "an invalid topic", err: user.ErrInvalidTopic, expectedText: "El topic només pot tenir lletres"},
+		{name: "an invalid time", err: user.ErrInvalidReminderTime, expectedText: "Posa una hora vàlida."},
+	}
+	for _, tt := range tests {
+		t.Run(`Given `+tt.name+`,
+		when the reminders form is submitted,
+		then it shows the error with the submitted values`, func(t *testing.T) {
+			t.Parallel()
+			e := newEnv(t, func(o *envOptions) { o.commandErrs[app.UpdateRemindersCmdName] = tt.err })
+
+			resp := e.post(t, "/profile/reminders", url.Values{"ntfy_topic": {"bonsai pau"}, "reminders_at": {"9"}}, true)
+
+			require.Equal(t, http.StatusUnprocessableEntity, resp.StatusCode)
+			require.Contains(t, resp.Body, tt.expectedText)
+			require.Contains(t, resp.Body, `name="ntfy_topic" value="bonsai pau"`)
+		})
+	}
+}

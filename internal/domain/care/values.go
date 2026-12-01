@@ -92,3 +92,5 @@ func uniqueIDs(ids []uuid.UUID) []uuid.UUID {
 	slices.SortFunc(out, func(a, b uuid.UUID) int { return strings.Compare(a.String(), b.String()) })
 	return out
 }
+
+func (d Date) AddDays(days int) Date { return Date{value: d.value.AddDate(0, 0, days)} }

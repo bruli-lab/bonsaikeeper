@@ -101,6 +101,44 @@ func TestScheduleRepository(t *testing.T) {
 			care.ErrScheduleNotFound)
 	})
 
+	t.Run(`Given schedules of an owner with reminders and of an owner without them,
+	when the reminder candidates are listed and one is marked,
+	then only the due and active schedules of the owner with reminders are listed and the mark is kept`, func(t *testing.T) {
+		t.Parallel()
+		w := newCareWorld(t)
+		repo := postgres.NewScheduleRepository(w.pool, tracer())
+		users := postgres.NewUserRepository(w.pool, tracer())
+		owner, err := users.FindByID(t.Context(), w.owner)
+		require.NoError(t, err)
+		owner.SetReminders(fixtures.MustReminders("bonsai-pau", "09:00", "ca"), fixtures.CreatedAt)
+		require.NoError(t, users.Update(t.Context(), owner))
+		build := func(ownerID uuid.UUID, nextOn string, paused bool) *care.Schedule {
+			s := fixtures.ScheduleBuilder{
+				ID: new(uuid.New()), OwnerID: &ownerID, ProductID: new(w.calcium.ID()), SpeciesIDs: new([]uuid.UUID{w.olive}),
+				NextOn: &nextOn, Paused: &paused,
+			}.Build()
+			require.NoError(t, repo.Add(t.Context(), s))
+			return s
+		}
+		late := build(w.owner, "2026-12-01", false)
+		today := build(w.owner, "2026-12-05", false)
+		build(w.owner, "2026-12-06", false)
+		build(w.owner, "2026-12-01", true)
+		build(w.other, "2026-12-01", false)
+		now := time.Date(2026, time.December, 4, 23, 30, 0, 0, time.UTC)
+
+		found, err := repo.FindReminderCandidates(t.Context(), now)
+
+		require.NoError(t, err)
+		require.Equal(t, []uuid.UUID{late.ID(), today.ID()}, scheduleIDs(found))
+		require.NoError(t, repo.MarkReminded(t.Context(), late.ID(), now))
+		require.NoError(t, repo.Update(t.Context(), late))
+		stored, err := repo.FindByID(t.Context(), late.ID())
+		require.NoError(t, err)
+		require.True(t, now.Equal(stored.RemindedAt()))
+		require.ErrorIs(t, repo.MarkReminded(t.Context(), uuid.New(), now), care.ErrScheduleNotFound)
+	})
+
 	t.Run(`Given custom repetitions,
 	when they are stored and read back,
 	then the weekdays, the month mode and the end are kept`, func(t *testing.T) {

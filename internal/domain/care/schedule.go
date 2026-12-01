@@ -25,6 +25,7 @@ type ScheduleData struct {
 	NextOn      Date
 	PostponedTo Date
 	Paused      bool
+	RemindedAt  time.Time
 	CreatedAt   time.Time
 	UpdatedAt   time.Time
 }
@@ -69,6 +70,8 @@ func (s *Schedule) NextOn() Date { return s.data.NextOn }
 func (s *Schedule) PostponedTo() Date { return s.data.PostponedTo }
 
 func (s *Schedule) Paused() bool { return s.data.Paused }
+
+func (s *Schedule) RemindedAt() time.Time { return s.data.RemindedAt }
 
 func (s *Schedule) CreatedAt() time.Time { return s.data.CreatedAt }
 
@@ -157,4 +160,25 @@ func (s *Schedule) set(plan *Plan, speciesIDs []uuid.UUID, repeat Repeat, nextOn
 	s.data.StartOn, s.data.NextOn, s.data.PostponedTo = nextOn, nextOn, Date{}
 	s.data.UpdatedAt = now
 	return nil
+}
+
+func (s *Schedule) ReminderSlot(now time.Time, at time.Duration) (slot time.Time, repeated, due bool) {
+	slot = atTime(DateOf(now), at, now.Location())
+	if slot.After(now) {
+		slot = atTime(DateOf(now).AddDays(-1), at, now.Location())
+	}
+	first := atTime(s.DueOn(), at, now.Location())
+	if s.data.Paused || slot.Before(first) || !s.data.RemindedAt.Before(slot) {
+		return time.Time{}, false, false
+	}
+	return slot, !s.data.RemindedAt.Before(first), true
+}
+
+func (s *Schedule) MarkReminded(at time.Time) {
+	s.data.RemindedAt = at
+}
+
+func atTime(d Date, offset time.Duration, loc *time.Location) time.Time {
+	t := d.Time()
+	return time.Date(t.Year(), t.Month(), t.Day(), int(offset/time.Hour), int(offset%time.Hour/time.Minute), int(offset%time.Minute/time.Second), 0, loc)
 }

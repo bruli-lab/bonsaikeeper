@@ -30,6 +30,8 @@ var formErrors = []struct {
 	{err: user.ErrInvalidEmail, key: "error.invalid_email"},
 	{err: user.ErrInvalidName, key: "error.invalid_name"},
 	{err: user.ErrInvalidTimezone, key: "error.invalid_timezone"},
+	{err: user.ErrInvalidTopic, key: "error.invalid_topic"},
+	{err: user.ErrInvalidReminderTime, key: "error.invalid_reminder_time"},
 	{err: user.ErrInvalidCredentials, key: "error.invalid_credentials"},
 	{err: user.ErrEmailInUse, key: "error.email_in_use"},
 	{err: user.ErrRegistrationClosed, key: "error.registration_closed"},

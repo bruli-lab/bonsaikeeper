@@ -2,7 +2,7 @@
 
 bonsaiKeeper is a web application to manage a bonsai collection: the trees and their species, the products used on them, recurring care plans, and the history of everything done to each tree, with photos of its evolution.
 
-It is being built in phases. This version contains the foundations (the web skeleton in Catalan and English, PostgreSQL with migrations, health checks, observability and deployment) user accounts, the species catalog, the products, the tree inventory, the photos, the care applications and their schedule.
+It is being built in phases. This version contains the foundations (the web skeleton in Catalan and English, PostgreSQL with migrations, health checks, observability and deployment) user accounts, the species catalog, the products, the tree inventory, the photos, the care applications, their schedule and the ntfy reminders.
 
 ## Features
 
@@ -27,6 +27,7 @@ It is being built in phases. This version contains the foundations (the web skel
 - Care applications: one product (a fertilizer or a treatment such as a fungicide or an insecticide) applied on one day to the active trees of one or more species, with method, dose and notes. The application keeps the trees that were active that day: a sold, given away or dead tree does not get it in its history, and a tree added later only gets the applications logged after it arrived. Each product is logged on its own.
 - The applications page groups them by month and filters them by date, type, product and tree. The tree page shows its latest five applications, and the product page links to log one and to its applications. A product or a species used in an application cannot be deleted; deleting a tree removes it from its applications.
 - Scheduled applications: a product, its species, method and dose, the date of the next application and a repetition chosen like in a calendar app: does not repeat, weekly, every 2 weeks, monthly on the same day, on the same weekday (for example the first Saturday) or on the last weekday, yearly, or custom (every N days, weeks, months or years; several weekdays; ending never, on a date or after N times). The agenda shows the overdue, today's, upcoming and paused ones. **Done** logs the application in the history with the trees active that day and moves the next date by the repetition, counted from the scheduled date so the rhythm is kept (a monthly application due on the 31st falls on the last day of shorter months; a series that reaches its end date or its number of times is removed when the last one is done); **Tomorrow** postpones only that occurrence. A schedule can be edited, paused or deleted without touching the history. The application form can also schedule the next one ("repeats"), the home page shows how many are due today, the tree page shows the upcoming ones of its species and the product page links to schedule it.
+- Reminders on [ntfy](https://ntfy.sh): each user sets an ntfy topic and a time in the profile. On the day an application is due the user gets a notification at that time (in their timezone), repeated every day until it is done or postponed (🌱 the first time, 🔁 the next ones). It has **Fet**/**Done** and **Demà**/**Tomorrow** buttons that publish the action to an actions topic the app listens to, and an **Obre**/**Open** button to the schedule when `PUBLIC_URL` is set. Each button carries the date it was sent for, so a replayed or late action for an occurrence that has already moved is ignored. Without `NTFY_URL` the app runs without reminders.
 - Rate limits on login (per email) and on every authentication form.
 - PostgreSQL with embedded SQL migrations, applied on startup.
 - Static files embedded in the binary, with content-hashed URLs and long-lived cache.
@@ -55,6 +56,9 @@ Hexagonal architecture with DDD, CQS and an internal event bus, built on [go-cor
 | `internal/infra/objectstorage` | S3 client for the photo files (`photos/<id>/<size>`). |
 | `internal/infra/web` | HTTP handler: pages, authentication, profile, species, catalog administration, products, trees, photos, applications, agenda, static files, health checks, language switch, rate limits and security headers. Templates in `views/`, assets in `static/`. |
 | `internal/infra/web/i18n` | Translation catalogs (`locales/*.json`) and language negotiation. |
+| `internal/infra/ntfy` | ntfy publisher of the reminders (markdown, `http` buttons) and subscriber of the actions topic, with reconnection. |
+| `internal/infra/listener` | Event listeners: `PublishReminder` formats a due reminder in the user's language and publishes it. |
+| `internal/infra/scheduler` | Ticker that finds the due reminders, sends them and marks them as sent only when ntfy accepted them. |
 | `internal/infra/tracing` | OpenTelemetry setup. |
 | `cmd/bonsai-keeper` | Composition root. |
 
@@ -90,6 +94,15 @@ All configuration comes from environment variables.
 | `STORAGE_ACCESS_KEY` | yes | | S3 access key |
 | `STORAGE_SECRET_KEY` | yes | | S3 secret key |
 | `PHOTO_CONCURRENCY` | no | `1` | How many photos are decoded at the same time. Each one can take a few hundred MB of memory |
+| `PUBLIC_URL` | no | | Public address of the app, e.g. `https://bonsai.example.com`. Used for the link in the notifications |
+| `NTFY_URL` | no | | ntfy server. Empty disables the reminders |
+| `NTFY_PUBLIC_URL` | no | `NTFY_URL` | ntfy address used by the notification buttons. It must be reachable from the phone |
+| `NTFY_USER` | with `NTFY_URL` | | ntfy user of the app: it publishes to the users' topics and reads and writes the actions topic |
+| `NTFY_PASSWORD` | with `NTFY_URL` | | Password of that user |
+| `NTFY_ACTION_TOKEN` | no | | Token stored in the buttons instead of the user and password. Better a token of a user that can only write to the actions topic |
+| `NTFY_ACTIONS_TOPIC` | with `NTFY_URL` | | Topic of the button actions |
+| `REMINDER_TICK` | no | `1m` | How often due reminders are checked |
+| `REMINDER_TIMEOUT` | no | `30s` | Time limit of each check |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | no | | OpenTelemetry collector endpoint (standard `OTEL_*` variables apply) |
 
 ## Running locally
@@ -100,7 +113,7 @@ The whole stack in containers, with [air](https://github.com/air-verse/air) rebu
 task docker-up
 ```
 
-Or only PostgreSQL, SeaweedFS and Grafana LGTM in containers, and the app with `go run`:
+Or only PostgreSQL, SeaweedFS, ntfy and Grafana LGTM in containers, and the app with `go run`:
 
 ```bash
 cp .env.example .env
@@ -110,15 +123,15 @@ cp .env.example .env
 task run
 ```
 
-The app is at http://localhost:8095, PostgreSQL at `localhost:5442`, the SeaweedFS S3 API at http://localhost:8345 and Grafana at http://localhost:3004.
+The app is at http://localhost:8095, PostgreSQL at `localhost:5442`, the SeaweedFS S3 API at http://localhost:8345, ntfy at http://localhost:8097 and Grafana at http://localhost:3004. To try the reminders, set a topic in the profile and subscribe to it at http://localhost:8097; the buttons work from that page.
 
 ## Development
 
 | Task | Description |
 |---|---|
 | `task test` | Unit tests with race detector and coverage |
-| `task test-infra` | Infrastructure tests against PostgreSQL and SeaweedFS in testcontainers (Docker) |
-| `task test-functional` | Builds the app and runs it end to end against PostgreSQL and SeaweedFS (Docker) |
+| `task test-infra` | Infrastructure tests against PostgreSQL, SeaweedFS and ntfy in testcontainers (Docker) |
+| `task test-functional` | Builds the app and runs it end to end against PostgreSQL, SeaweedFS and ntfy (Docker) |
 | `task coverage` | Opens the coverage report |
 | `task generate` | Regenerates the moq mocks |
 | `task fmt` / `task fmt-check` | Formats with gofumpt / fails if something is not formatted |

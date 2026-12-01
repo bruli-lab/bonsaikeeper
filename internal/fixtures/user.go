@@ -33,11 +33,12 @@ type UserBuilder struct {
 	Role         *user.Role
 	PasswordHash *string
 	CreatedAt    *time.Time
+	Reminders    *user.Reminders
 }
 
 func (b UserBuilder) Build() *user.User {
 	createdAt := setData(CreatedAt, b.CreatedAt)
-	return user.Restore(
+	u := user.Restore(
 		setData(uuid.MustParse("6f1c2d3e-4b5a-4c7d-8e9f-0a1b2c3d4e5f"), b.ID),
 		MustEmail(setData("pau@example.com", b.Email)),
 		MustName(setData("Pau", b.Name)),
@@ -47,6 +48,12 @@ func (b UserBuilder) Build() *user.User {
 		createdAt,
 		createdAt,
 	)
+	u.RestoreReminders(setData(user.DefaultReminders(), b.Reminders))
+	return u
+}
+
+func MustReminders(topic, at, locale string) user.Reminders {
+	return must(user.NewReminders(topic, must(user.ParseReminderTime(at)), locale))
 }
 
 func setData[T any](def T, value *T) T {

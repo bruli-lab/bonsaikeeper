@@ -297,6 +297,11 @@ func TestDoSchedule_Handle(t *testing.T) {
 		{name: "a failing write", cmd: app.DoScheduleCmd{ID: scheduleID, DoneOn: "2026-12-01"}, errs: scheduleErrs{write: errTest}, expectedErr: errTest},
 		{name: "a repeating schedule done late", cmd: app.DoScheduleCmd{ID: scheduleID, DoneOn: "2026-12-01"}, expectedNextOn: "2026-12-12"},
 		{
+			name: "a reminder for an occurrence already done", cmd: app.DoScheduleCmd{ID: scheduleID, ExpectedDueOn: "2026-11-14"},
+			expectedErr: care.ErrReminderOutdated,
+		},
+		{name: "a reminder of the due occurrence", cmd: app.DoScheduleCmd{ID: scheduleID, ExpectedDueOn: "2026-11-28"}, expectedNextOn: "2026-12-12"},
+		{
 			name: "a one-off schedule", cmd: app.DoScheduleCmd{ID: scheduleID, DoneOn: "2026-11-30"}, expectedFinished: true, expectedNextOn: "2026-11-28",
 			errs: scheduleErrs{stored: fixtures.ScheduleBuilder{
 				ID: &scheduleID, OwnerID: &careOwnerID, ProductID: &calciumID, SpeciesIDs: new([]uuid.UUID{juniperID, oliveID}), NextOn: new("2026-11-28"),
@@ -335,7 +340,11 @@ func TestDoSchedule_Handle(t *testing.T) {
 			require.Equal(t, applicationID, call.A.ID())
 			require.Equal(t, calciumID, d.ProductID)
 			require.Equal(t, product.Spray, d.Method)
-			require.Equal(t, cmd.(app.DoScheduleCmd).DoneOn, d.AppliedOn.String())
+			expectedOn := cmd.(app.DoScheduleCmd).DoneOn
+			if expectedOn == "" {
+				expectedOn = "2026-12-01"
+			}
+			require.Equal(t, expectedOn, d.AppliedOn.String())
 			require.Equal(t, []uuid.UUID{juniperID, oliveID}, call.A.SpeciesIDs())
 			require.Equal(t, []uuid.UUID{bigJuniper, smallJuniper, balconyOlive}, call.A.TreeIDs())
 		})
@@ -345,10 +354,11 @@ func TestDoSchedule_Handle(t *testing.T) {
 func TestPostponeSchedule_Handle(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
-		name        string
-		cmd         cqs.Command
-		errs        scheduleErrs
-		expectedErr error
+		name          string
+		cmd           cqs.Command
+		errs          scheduleErrs
+		expectedErr   error
+		expectedDueOn string
 	}{
 		{name: "an invalid command", cmd: app.LogApplicationCmd{}, expectedErr: cqs.InvalidCommandError{}},
 		{name: "an unknown schedule", cmd: app.PostponeScheduleCmd{ID: uuid.New(), To: "2026-12-03"}, expectedErr: care.ErrScheduleNotFound},
@@ -359,7 +369,12 @@ func TestPostponeSchedule_Handle(t *testing.T) {
 			errs: scheduleErrs{careErrs: careErrs{user: user.ErrNotFound}}, expectedErr: user.ErrNotFound,
 		},
 		{name: "a failing write", cmd: app.PostponeScheduleCmd{ID: scheduleID, To: "2026-12-03"}, errs: scheduleErrs{write: errTest}, expectedErr: errTest},
-		{name: "a later date", cmd: app.PostponeScheduleCmd{ID: scheduleID, To: "2026-12-03"}},
+		{name: "a later date", cmd: app.PostponeScheduleCmd{ID: scheduleID, To: "2026-12-03"}, expectedDueOn: "2026-12-03"},
+		{
+			name: "a reminder for an occurrence already moved", cmd: app.PostponeScheduleCmd{ID: scheduleID, ExpectedDueOn: "2026-12-02"},
+			expectedErr: care.ErrReminderOutdated,
+		},
+		{name: "a reminder without date", cmd: app.PostponeScheduleCmd{ID: scheduleID, ExpectedDueOn: "2026-11-28"}, expectedDueOn: "2026-12-02"},
 	}
 	for _, tt := range tests {
 		t.Run(`Given `+tt.name+`,
@@ -382,7 +397,7 @@ func TestPostponeSchedule_Handle(t *testing.T) {
 			}
 			require.NoError(t, err)
 			saved := schedules.UpdateCalls()[0].S
-			require.Equal(t, "2026-12-03", saved.DueOn().String())
+			require.Equal(t, tt.expectedDueOn, saved.DueOn().String())
 			require.Equal(t, "2026-11-28", saved.NextOn().String())
 		})
 	}

@@ -115,4 +115,6 @@ type ScheduleRepository interface {
 	Update(ctx context.Context, s *care.Schedule) error
 	Delete(ctx context.Context, id uuid.UUID) error
 	Complete(ctx context.Context, s *care.Schedule, a *care.Application, finished bool) error
+	FindReminderCandidates(ctx context.Context, now time.Time) ([]*care.Schedule, error)
+	MarkReminded(ctx context.Context, id uuid.UUID, at time.Time) error
 }

@@ -122,6 +122,7 @@ func run() error {
 	commandBus.Subscribe(app.DoScheduleCmdName, app.NewDoSchedule(users, treeRepo, scheduleRepo, tracer))
 	commandBus.Subscribe(app.PostponeScheduleCmdName, app.NewPostponeSchedule(users, scheduleRepo, tracer))
 	commandBus.Subscribe(app.PauseScheduleCmdName, app.NewPauseSchedule(scheduleRepo, tracer))
+	commandBus.Subscribe(app.UpdateRemindersCmdName, app.NewUpdateReminders(users, tracer))
 
 	queryBus := cqs.NewQueryBus()
 	queryBus.Subscribe(app.SetupRequiredQueryName, app.NewSetupRequired(users, tracer))
@@ -139,6 +140,19 @@ func run() error {
 	queryBus.Subscribe(app.ListSchedulesQueryName, app.NewListSchedules(speciesRepo, productRepo, treeRepo, scheduleRepo, tracer))
 	queryBus.Subscribe(app.FindScheduleQueryName, app.NewFindSchedule(speciesRepo, productRepo, treeRepo, scheduleRepo, tracer))
 
+	workers := &reminderWorkers{commands: commandBus, queries: queryBus}
+	if conf.Ntfy.Enabled() {
+		if err = workers.build(&reminderDeps{
+			conf: conf, bundle: bundle, log: log, tracer: tracer, users: users, species: speciesRepo, products: productRepo, trees: treeRepo,
+			schedules: scheduleRepo,
+		}); err != nil {
+			log.ErrorContext(ctx, "Error initializing reminders", "err", err)
+			return err
+		}
+	}
+	stopWorkers := workers.start(ctx, log)
+	defer stopWorkers()
+
 	handler, err := web.NewHandler(&web.Options{
 		Bundle:              bundle,
 		Readiness:           pool,
@@ -148,6 +162,7 @@ func run() error {
 		SessionTTL:          conf.SessionTTL,
 		DefaultTimezone:     conf.DefaultTimezone,
 		RegistrationEnabled: conf.Registration,
+		RemindersEnabled:    conf.Ntfy.Enabled(),
 		Log:                 log,
 	})
 	if err != nil {
