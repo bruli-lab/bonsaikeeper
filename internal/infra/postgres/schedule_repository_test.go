@@ -63,12 +63,12 @@ func TestScheduleRepository(t *testing.T) {
 		require.True(t, listed[0].PostponedTo().IsZero())
 
 		plan := monthly.Plan()
-		plan.ProductID = w.soap.ID()
+		plan.Products = []care.ProductDose{fixtures.ProductDose(w.soap.ID(), "1 g/L"), fixtures.ProductDose(w.calcium.ID(), "3 ml/L")}
 		require.NoError(t, monthly.Update(&plan, []uuid.UUID{w.olive}, monthly.Repeat(), monthly.DueOn(), later))
 		require.NoError(t, repo.Update(t.Context(), monthly))
 		found, err = repo.FindByID(t.Context(), monthly.ID())
 		require.NoError(t, err)
-		require.Equal(t, w.soap.ID(), found.Plan().ProductID)
+		require.Equal(t, plan.Products, found.Plan().Products)
 		require.Equal(t, []uuid.UUID{w.olive}, found.SpeciesIDs())
 		require.Equal(t, "2026-03-02", found.DueOn().String())
 
@@ -172,7 +172,9 @@ func TestScheduleRepository(t *testing.T) {
 		t.Parallel()
 		w := newCareWorld(t)
 		repo := postgres.NewScheduleRepository(w.pool, tracer())
-		require.ErrorIs(t, repo.Add(t.Context(), fixtures.ScheduleBuilder{ID: new(uuid.New()), OwnerID: &w.owner, ProductID: new(uuid.New())}.Build()), care.ErrInvalidProduct)
+		require.ErrorIs(t, repo.Add(t.Context(), fixtures.ScheduleBuilder{
+			ID: new(uuid.New()), OwnerID: &w.owner, ProductID: new(uuid.New()), SpeciesIDs: new([]uuid.UUID{w.juniper}),
+		}.Build()), care.ErrInvalidProduct)
 		require.ErrorIs(t, repo.Add(t.Context(), fixtures.ScheduleBuilder{ID: new(uuid.New()), OwnerID: &w.owner, ProductID: new(w.soap.ID())}.Build()), care.ErrInvalidSpecies)
 		s := fixtures.ScheduleBuilder{ID: new(uuid.New()), OwnerID: &w.owner, ProductID: new(w.soap.ID()), SpeciesIDs: new([]uuid.UUID{w.juniper})}.Build()
 		require.NoError(t, repo.Add(t.Context(), s))

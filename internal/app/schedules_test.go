@@ -3,6 +3,7 @@ package app_test
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
 	"time"
 
@@ -19,11 +20,15 @@ import (
 var (
 	scheduleID    = uuid.MustParse("a0a0a0a0-0000-4000-8000-000000000001")
 	otherSchedule = uuid.MustParse("a0a0a0a0-0000-4000-8000-000000000002")
-	validSchedule = app.ScheduleInput{ProductID: soapID, Method: "spray", Dose: " 5 ml/L ", Notes: "", NextOn: "2026-12-12", Repeat: app.RepeatInput{Unit: "week", Every: 2}}
+	validSchedule = app.ScheduleInput{
+		Products: []app.ProductDoseInput{{ProductID: soapID, Dose: " 5 ml/L "}, {ProductID: calciumID}}, Method: "spray", Notes: "", NextOn: "2026-12-12",
+		Repeat: app.RepeatInput{Unit: "week", Every: 2},
+	}
 )
 
 func withScheduleInput(change func(in *app.ScheduleInput)) app.ScheduleInput {
 	in := validSchedule
+	in.Products = slices.Clone(in.Products)
 	change(&in)
 	return in
 }
@@ -87,7 +92,7 @@ func TestCreateSchedule_Handle(t *testing.T) {
 	}{
 		{name: "an invalid command", cmd: app.LogApplicationCmd{}, expectedErr: cqs.InvalidCommandError{}},
 		{
-			name: "no product", cmd: app.CreateScheduleCmd{Input: withScheduleInput(func(in *app.ScheduleInput) { in.ProductID = uuid.Nil }), SpeciesIDs: species},
+			name: "no product", cmd: app.CreateScheduleCmd{Input: withScheduleInput(func(in *app.ScheduleInput) { in.Products = nil }), SpeciesIDs: species},
 			expectedErr: care.ErrInvalidProduct,
 		},
 		{
@@ -95,7 +100,8 @@ func TestCreateSchedule_Handle(t *testing.T) {
 			expectedErr: care.ErrInvalidMethod,
 		},
 		{
-			name: "a too long dose", cmd: app.CreateScheduleCmd{Input: withScheduleInput(func(in *app.ScheduleInput) { in.Dose = string(make([]rune, 81)) }), SpeciesIDs: species},
+			name:        "a too long dose",
+			cmd:         app.CreateScheduleCmd{Input: withScheduleInput(func(in *app.ScheduleInput) { in.Products[1].Dose = string(make([]rune, 81)) }), SpeciesIDs: species},
 			expectedErr: care.ErrInvalidDose,
 		},
 		{
@@ -117,7 +123,7 @@ func TestCreateSchedule_Handle(t *testing.T) {
 		},
 		{
 			name:        "a private product of another user",
-			cmd:         app.CreateScheduleCmd{Input: withScheduleInput(func(in *app.ScheduleInput) { in.ProductID = strangerProd }), SpeciesIDs: species},
+			cmd:         app.CreateScheduleCmd{Input: withScheduleInput(func(in *app.ScheduleInput) { in.Products[1].ProductID = strangerProd }), SpeciesIDs: species},
 			expectedErr: care.ErrInvalidProduct,
 		},
 		{name: "an invalid done date", cmd: app.CreateScheduleCmd{Input: validSchedule, SpeciesIDs: species, DoneOn: "yesterday"}, expectedErr: care.ErrInvalidAppliedOn},
@@ -192,7 +198,7 @@ func TestCreateSchedule_Handle(t *testing.T) {
 			saved := schedules.AddCalls()[0].S
 			require.Equal(t, scheduleID, saved.ID())
 			require.Equal(t, careOwnerID, saved.OwnerID())
-			require.Equal(t, "5 ml/L", saved.Plan().Dose.String())
+			require.Equal(t, []care.ProductDose{fixtures.ProductDose(soapID, "5 ml/L"), fixtures.ProductDose(calciumID, "")}, saved.Plan().Products)
 			require.Equal(t, species, saved.SpeciesIDs())
 			require.Equal(t, tt.expectedNextOn, saved.NextOn().String())
 			require.Equal(t, "Europe/Madrid", saved.CreatedAt().Location().String())
@@ -259,7 +265,7 @@ func TestUpdateSchedule_Handle(t *testing.T) {
 			require.NoError(t, err)
 			require.Len(t, schedules.UpdateCalls(), 1)
 			saved := schedules.UpdateCalls()[0].S
-			require.Equal(t, soapID, saved.Plan().ProductID)
+			require.Equal(t, []uuid.UUID{soapID, calciumID}, care.ProductIDs(saved.Plan().Products))
 			require.Equal(t, species, saved.SpeciesIDs())
 			require.Equal(t, "2026-12-12", saved.DueOn().String())
 		})
@@ -338,7 +344,7 @@ func TestDoSchedule_Handle(t *testing.T) {
 			require.Equal(t, tt.expectedNextOn, call.S.NextOn().String())
 			d := call.A.Details()
 			require.Equal(t, applicationID, call.A.ID())
-			require.Equal(t, calciumID, d.ProductID)
+			require.Equal(t, []uuid.UUID{calciumID}, care.ProductIDs(d.Products))
 			require.Equal(t, product.Spray, d.Method)
 			expectedOn := cmd.(app.DoScheduleCmd).DoneOn
 			if expectedOn == "" {
@@ -498,7 +504,7 @@ func TestListSchedules_Handle(t *testing.T) {
 			require.True(t, ok)
 			var products, dueOn []string
 			for _, v := range views {
-				products, dueOn = append(products, v.Product), append(dueOn, v.DueOn)
+				products, dueOn = append(products, v.Products.Names()), append(dueOn, v.DueOn)
 			}
 			require.Equal(t, tt.expectedProducts, products)
 			require.Equal(t, tt.expectedDueOn, dueOn)
@@ -521,7 +527,8 @@ func TestFindSchedule_Handle(t *testing.T) {
 		{
 			name: "a schedule", query: app.FindScheduleQuery{ID: scheduleID},
 			expectedView: app.ScheduleView{
-				ID: scheduleID, ProductID: calciumID, Product: "Calci", Type: "fertilizer", Method: "spray", Dose: "3 ml/L", Notes: "In the evening, without wind.",
+				ID: scheduleID, Products: app.ProductDoses{{ID: calciumID, Name: "Calci", Type: "fertilizer", Dose: "3 ml/L"}},
+				Method: "spray", Notes: "In the evening, without wind.",
 				Species: []app.NamedRef{{ID: juniperID, Name: "Savina"}, {ID: oliveID, Name: "Ullastre"}},
 				Trees:   []app.NamedRef{{ID: bigJuniper, Name: "Savina gran"}, {ID: smallJuniper, Name: "Savina petita"}, {ID: balconyOlive, Name: "Ullastre del balcó"}},
 				Unit:    "week", Every: 2, Weekdays: []int{6}, StartOn: "2026-11-28", NextOn: "2026-11-28", DueOn: "2026-11-28",

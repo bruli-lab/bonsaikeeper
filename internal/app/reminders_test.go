@@ -189,7 +189,7 @@ func TestSendReminder_Handle(t *testing.T) {
 			require.Equal(t, "bonsai-pau", due.Topic)
 			require.Equal(t, "ca", due.Locale)
 			require.Equal(t, tt.expectedRepeated, due.Repeated)
-			require.Equal(t, "Calci", due.Schedule.Product)
+			require.Equal(t, "Calci", due.Schedule.Products.Names())
 			require.Equal(t, "2026-11-28", due.Schedule.DueOn)
 			require.Equal(t, "09:00", due.Slot.Format("15:04"))
 		})

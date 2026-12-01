@@ -3,6 +3,7 @@ package app_test
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
 
 	"github.com/bruli-lab/bonsaiKeeper/internal/app"
@@ -32,11 +33,14 @@ var (
 	blackPine     = uuid.MustParse("e0e0e0e0-0000-4000-8000-000000000005")
 	firstApplied  = uuid.MustParse("f0f0f0f0-0000-4000-8000-000000000001")
 	secondApplied = uuid.MustParse("f0f0f0f0-0000-4000-8000-000000000002")
-	validCare     = app.ApplicationInput{ProductID: calciumID, AppliedOn: "2026-12-01", Method: "watering", Dose: " 1  ml/L ", Notes: " Evening. "}
+	validCare     = app.ApplicationInput{
+		Products: []app.ProductDoseInput{{ProductID: calciumID, Dose: " 1  ml/L "}}, AppliedOn: "2026-12-01", Method: "watering", Notes: " Evening. ",
+	}
 )
 
 func withCareInput(change func(in *app.ApplicationInput)) app.ApplicationInput {
 	in := validCare
+	in.Products = slices.Clone(in.Products)
 	change(&in)
 	return in
 }
@@ -142,7 +146,8 @@ func newCareDeps(errs *careErrs) careDeps {
 				}
 				return []*care.Application{
 					fixtures.ApplicationBuilder{
-						ID: &secondApplied, OwnerID: &careOwnerID, ProductID: &soapID, AppliedOn: new("2026-11-30"),
+						ID: &secondApplied, OwnerID: &careOwnerID, AppliedOn: new("2026-11-30"),
+						Products:   new([]care.ProductDose{fixtures.ProductDose(soapID, "3 ml/L"), fixtures.ProductDose(calciumID, "")}),
 						SpeciesIDs: new([]uuid.UUID{oliveID, juniperID}), TreeIDs: new([]uuid.UUID{smallJuniper, balconyOlive, bigJuniper, uuid.New()}),
 					}.Build(),
 					fixtures.ApplicationBuilder{
@@ -172,7 +177,18 @@ func TestLogApplication_Handle(t *testing.T) {
 	}{
 		{name: "an invalid command", cmd: otherCmd{}, expectedErr: cqs.InvalidCommandError{}},
 		{name: "no species", cmd: logCmd(validCare, nil), expectedErr: care.ErrInvalidSpecies},
-		{name: "no product", cmd: logCmd(withCareInput(func(in *app.ApplicationInput) { in.ProductID = uuid.Nil }), allSpecies), expectedErr: care.ErrInvalidProduct},
+		{name: "no product", cmd: logCmd(withCareInput(func(in *app.ApplicationInput) { in.Products = nil }), allSpecies), expectedErr: care.ErrInvalidProduct},
+		{
+			name: "an empty product", cmd: logCmd(withCareInput(func(in *app.ApplicationInput) { in.Products = []app.ProductDoseInput{{Dose: "1 g"}} }), allSpecies),
+			expectedErr: care.ErrInvalidProduct,
+		},
+		{
+			name: "the same product twice",
+			cmd: logCmd(withCareInput(func(in *app.ApplicationInput) {
+				in.Products = []app.ProductDoseInput{{ProductID: calciumID}, {ProductID: soapID}, {ProductID: calciumID}}
+			}), allSpecies),
+			expectedErr: care.ErrDuplicateProduct,
+		},
 		{name: "no date", cmd: logCmd(withCareInput(func(in *app.ApplicationInput) { in.AppliedOn = "" }), allSpecies), expectedErr: care.ErrInvalidAppliedOn},
 		{
 			name: "a date after today in the owner timezone", cmd: logCmd(withCareInput(func(in *app.ApplicationInput) { in.AppliedOn = "2026-12-02" }), allSpecies),
@@ -180,17 +196,19 @@ func TestLogApplication_Handle(t *testing.T) {
 		},
 		{name: "an unknown method", cmd: logCmd(withCareInput(func(in *app.ApplicationInput) { in.Method = "injection" }), allSpecies), expectedErr: care.ErrInvalidMethod},
 		{
-			name: "a too long dose", cmd: logCmd(withCareInput(func(in *app.ApplicationInput) { in.Dose = string(make([]rune, 81)) }), allSpecies),
+			name: "a too long dose", cmd: logCmd(withCareInput(func(in *app.ApplicationInput) { in.Products[0].Dose = string(make([]rune, 81)) }), allSpecies),
 			expectedErr: care.ErrInvalidDose,
 		},
 		{name: "invalid notes", cmd: logCmd(withCareInput(func(in *app.ApplicationInput) { in.Notes = "a\x00b" }), allSpecies), expectedErr: care.ErrInvalidNotes},
 		{name: "an unknown owner", cmd: logCmd(validCare, allSpecies), errs: careErrs{user: user.ErrNotFound}, expectedErr: user.ErrNotFound},
 		{
-			name: "an unknown product", cmd: logCmd(withCareInput(func(in *app.ApplicationInput) { in.ProductID = uuid.New() }), allSpecies),
+			name: "an unknown product", cmd: logCmd(withCareInput(func(in *app.ApplicationInput) {
+				in.Products = append(in.Products, app.ProductDoseInput{ProductID: uuid.New()})
+			}), allSpecies),
 			expectedErr: care.ErrInvalidProduct,
 		},
 		{
-			name: "a private product of another user", cmd: logCmd(withCareInput(func(in *app.ApplicationInput) { in.ProductID = strangerProd }), allSpecies),
+			name: "a private product of another user", cmd: logCmd(withCareInput(func(in *app.ApplicationInput) { in.Products[0].ProductID = strangerProd }), allSpecies),
 			expectedErr: care.ErrInvalidProduct,
 		},
 		{name: "a failing product lookup", cmd: logCmd(validCare, allSpecies), errs: careErrs{product: errTest}, expectedErr: errTest},
@@ -227,10 +245,9 @@ func TestLogApplication_Handle(t *testing.T) {
 			d := saved.Details()
 			require.Equal(t, id, saved.ID())
 			require.Equal(t, careOwnerID, saved.OwnerID())
-			require.Equal(t, calciumID, d.ProductID)
+			require.Equal(t, []care.ProductDose{fixtures.ProductDose(calciumID, "1 ml/L")}, d.Products)
 			require.Equal(t, "2026-12-01", d.AppliedOn.String())
 			require.Equal(t, product.Watering, d.Method)
-			require.Equal(t, "1 ml/L", d.Dose.String())
 			require.Equal(t, "Evening.", d.Notes.String())
 			require.Equal(t, []uuid.UUID{juniperID, oliveID}, saved.SpeciesIDs())
 			require.Equal(t, []uuid.UUID{bigJuniper, smallJuniper, balconyOlive}, saved.TreeIDs())
@@ -259,7 +276,8 @@ func TestUpdateApplication_Handle(t *testing.T) {
 			expectedErr: care.ErrInvalidAppliedOn,
 		},
 		{
-			name: "a private product of another user", cmd: app.UpdateApplicationCmd{Input: withCareInput(func(in *app.ApplicationInput) { in.ProductID = strangerProd })},
+			name:        "a private product of another user",
+			cmd:         app.UpdateApplicationCmd{Input: withCareInput(func(in *app.ApplicationInput) { in.Products[0].ProductID = strangerProd })},
 			expectedErr: care.ErrInvalidProduct,
 		},
 		{name: "a failing write", cmd: app.UpdateApplicationCmd{Input: validCare}, errs: careErrs{write: errTest}, expectedErr: errTest},
@@ -286,7 +304,7 @@ func TestUpdateApplication_Handle(t *testing.T) {
 			require.NoError(t, err)
 			require.Len(t, deps.applications.UpdateCalls(), 1)
 			saved := deps.applications.UpdateCalls()[0].A
-			require.Equal(t, calciumID, saved.Details().ProductID)
+			require.Equal(t, []uuid.UUID{calciumID}, care.ProductIDs(saved.Details().Products))
 			require.Equal(t, "2026-12-01", saved.Details().AppliedOn.String())
 			require.Equal(t, product.Watering, saved.Details().Method)
 			require.Equal(t, []uuid.UUID{uuid.MustParse("5d1e3f5a-7b9c-4d1e-8f2a-4b6c8d0e2f4a")}, saved.TreeIDs())
@@ -343,8 +361,11 @@ func soapView(locale string) app.ApplicationView {
 		named = []app.NamedRef{{ID: juniperID, Name: "Juniper"}, {ID: oliveID, Name: "Wild olive"}}
 	}
 	return app.ApplicationView{
-		ID: secondApplied, AppliedOn: "2026-11-30", ProductID: soapID, Product: "Sabó potàssic", Brand: "Massó", Type: "insecticide", Method: "spray",
-		Dose: "3 ml/L", Notes: "In the evening, without wind.", Species: named,
+		ID: secondApplied, AppliedOn: "2026-11-30", Method: "spray", Notes: "In the evening, without wind.", Species: named,
+		Products: app.ProductDoses{
+			{ID: soapID, Name: "Sabó potàssic", Brand: "Massó", Type: "insecticide", Dose: "3 ml/L"},
+			{ID: calciumID, Name: "Calci", Type: "fertilizer"},
+		},
 		Trees: []app.NamedRef{{ID: bigJuniper, Name: "Savina gran"}, {ID: smallJuniper, Name: "Savina petita"}, {ID: balconyOlive, Name: "Ullastre del balcó"}},
 	}
 }
@@ -373,8 +394,10 @@ func TestListApplications_Handle(t *testing.T) {
 			},
 		},
 		{name: "invalid dates", query: app.ListApplicationsQuery{From: "yesterday", To: "2026-02-30"}, expectedIDs: []uuid.UUID{secondApplied, firstApplied}},
-		{name: "a product", query: app.ListApplicationsQuery{ProductID: calciumID}, expectedIDs: []uuid.UUID{firstApplied}},
+		{name: "a product", query: app.ListApplicationsQuery{ProductID: soapID}, expectedIDs: []uuid.UUID{secondApplied}},
+		{name: "a product of a mix", query: app.ListApplicationsQuery{ProductID: calciumID}, expectedIDs: []uuid.UUID{secondApplied, firstApplied}},
 		{name: "a product type", query: app.ListApplicationsQuery{Type: "insecticide"}, expectedIDs: []uuid.UUID{secondApplied}},
+		{name: "a product type of a mix", query: app.ListApplicationsQuery{Type: "fertilizer"}, expectedIDs: []uuid.UUID{secondApplied, firstApplied}},
 		{name: "a type without applications", query: app.ListApplicationsQuery{Type: "acaricide"}, expectedIDs: []uuid.UUID{}},
 	}
 	for _, tt := range tests {
@@ -416,7 +439,8 @@ func TestListApplications_Handle(t *testing.T) {
 func TestFindApplication_Handle(t *testing.T) {
 	t.Parallel()
 	stored := fixtures.ApplicationBuilder{
-		ID: &secondApplied, OwnerID: &careOwnerID, ProductID: &soapID, AppliedOn: new("2026-11-30"),
+		ID: &secondApplied, OwnerID: &careOwnerID, AppliedOn: new("2026-11-30"),
+		Products:   new([]care.ProductDose{fixtures.ProductDose(soapID, "3 ml/L"), fixtures.ProductDose(calciumID, "")}),
 		SpeciesIDs: new([]uuid.UUID{oliveID, juniperID}), TreeIDs: new([]uuid.UUID{smallJuniper, balconyOlive, bigJuniper}),
 	}.Build()
 	tests := []struct {

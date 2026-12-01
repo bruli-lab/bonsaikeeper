@@ -19,13 +19,17 @@ var (
 		ID: uuid.New(), Name: "Magraner petit", SpeciesID: nejikan.ID, Species: nejikan.Name, ScientificName: nejikan.ScientificName, Status: "active",
 	}
 	sprayed = app.ApplicationView{
-		ID: uuid.New(), AppliedOn: "2026-11-28", ProductID: duaxo.ID, Product: "Duaxo", Brand: "Compo", Type: "fungicide", Method: "spray",
-		Dose: "5 ml/L", Notes: "Evening,\nno wind.",
-		Species: []app.NamedRef{{ID: nejikan.ID, Name: nejikan.Name}, {ID: kotobuki.ID, Name: kotobuki.Name}},
-		Trees:   []app.NamedRef{{ID: balconyPomegranate.ID, Name: balconyPomegranate.Name}, {ID: smallPomegranate.ID, Name: smallPomegranate.Name}},
+		ID: uuid.New(), AppliedOn: "2026-11-28", Method: "spray", Notes: "Evening,\nno wind.",
+		Products: app.ProductDoses{{ID: duaxo.ID, Name: "Duaxo", Brand: "Compo", Type: "fungicide", Dose: "5 ml/L"}},
+		Species:  []app.NamedRef{{ID: nejikan.ID, Name: nejikan.Name}, {ID: kotobuki.ID, Name: kotobuki.Name}},
+		Trees:    []app.NamedRef{{ID: balconyPomegranate.ID, Name: balconyPomegranate.Name}, {ID: smallPomegranate.ID, Name: smallPomegranate.Name}},
 	}
 	watered = app.ApplicationView{
-		ID: uuid.New(), AppliedOn: "2026-10-03", ProductID: bioRend.ID, Product: "Bio-Rend", Brand: "Massó", Type: "fertilizer", Method: "watering",
+		ID: uuid.New(), AppliedOn: "2026-10-03", Method: "watering",
+		Products: app.ProductDoses{
+			{ID: bioRend.ID, Name: "Bio-Rend", Brand: "Massó", Type: "fertilizer", Dose: "2 ml/L"},
+			{ID: duaxo.ID, Name: "Duaxo", Brand: "Compo", Type: "fungicide"},
+		},
 		Species: []app.NamedRef{{ID: nejikan.ID, Name: nejikan.Name}}, Trees: []app.NamedRef{{ID: balconyPomegranate.ID, Name: balconyPomegranate.Name}},
 	}
 )
@@ -68,6 +72,10 @@ func TestHandler_ApplicationsPage(t *testing.T) {
 		require.Contains(t, resp.Body, "Fungicida")
 		require.Contains(t, resp.Body, "Polvorització")
 		require.Contains(t, resp.Body, "· 5 ml/L")
+		require.Contains(t, resp.Body, `href="`+applicationPath(watered.ID, "")+`">Bio-Rend <span class="bk-product-meta">Massó</span> + `+
+			`Duaxo <span class="bk-product-meta">Compo</span></a>`)
+		require.Contains(t, resp.Body, `<ul class="bk-application-products"><li>Bio-Rend · 2 ml/L</li><li>Duaxo</li></ul>`)
+		require.Contains(t, resp.Body, "Adob")
 		require.Contains(t, resp.Body, html.EscapeString(nejikan.Name+", "+kotobuki.Name))
 		require.Contains(t, resp.Body, "Arbres (2)")
 		require.Contains(t, resp.Body, `<a href="/trees/`+smallPomegranate.ID.String()+`">Magraner petit</a>`)
@@ -223,9 +231,12 @@ func TestHandler_NewApplicationForm(t *testing.T) {
 	})
 }
 
+var formProducts = []app.ProductDoseInput{{ProductID: duaxo.ID, Dose: "5 ml/L"}, {ProductID: bioRend.ID}}
+
 func validApplicationForm() url.Values {
 	return url.Values{
-		"applied_on": {"2026-11-29"}, "product": {duaxo.ID.String()}, "method": {"spray"}, "dose": {"5 ml/L"}, "notes": {"Evening."},
+		"applied_on": {"2026-11-29"}, "product": {duaxo.ID.String(), "", bioRend.ID.String()}, "method": {"spray"}, "dose": {"5 ml/L", " ", ""},
+		"notes":   {"Evening."},
 		"species": {nejikan.ID.String(), kotobuki.ID.String(), "nope"},
 	}
 }
@@ -246,7 +257,7 @@ func TestHandler_LogApplication(t *testing.T) {
 		require.True(t, ok)
 		require.NotEqual(t, uuid.Nil, cmd.ID)
 		require.Equal(t, e.user.ID, cmd.OwnerID)
-		require.Equal(t, app.ApplicationInput{ProductID: duaxo.ID, AppliedOn: "2026-11-29", Method: "spray", Dose: "5 ml/L", Notes: "Evening."}, cmd.Input)
+		require.Equal(t, app.ApplicationInput{Products: formProducts, AppliedOn: "2026-11-29", Method: "spray", Notes: "Evening."}, cmd.Input)
 		require.Equal(t, []uuid.UUID{nejikan.ID, kotobuki.ID}, cmd.SpeciesIDs)
 		require.WithinDuration(t, time.Now(), cmd.At, time.Minute)
 	})
@@ -279,6 +290,10 @@ func TestHandler_LogApplication(t *testing.T) {
 			require.Contains(t, resp.Body, tt.message)
 			require.Contains(t, resp.Body, `name="applied_on" value="2026-11-29"`)
 			require.Contains(t, resp.Body, `value="`+duaxo.ID.String()+`" data-dose="5 ml/L" data-methods="spray" selected>`)
+			require.Contains(t, resp.Body, `id="product-1" name="product" aria-describedby="product-dose-1">`)
+			require.Contains(t, resp.Body, `value="`+bioRend.ID.String()+`" data-dose="4 ml/L" data-methods="spray watering" selected>`)
+			require.Contains(t, resp.Body, `id="dose-0" name="dose" value="5 ml/L"`)
+			require.NotContains(t, resp.Body, `id="product-2"`)
 			require.Contains(t, resp.Body, `<option value="spray" selected>`)
 			require.Contains(t, resp.Body, `value="`+nejikan.ID.String()+`" checked>`)
 			require.Contains(t, resp.Body, ">Evening.</textarea>")
@@ -375,7 +390,7 @@ func TestHandler_UpdateApplication(t *testing.T) {
 		require.True(t, ok)
 		require.Equal(t, sprayed.ID, cmd.ID)
 		require.Equal(t, e.user.ID, cmd.OwnerID)
-		require.Equal(t, app.ApplicationInput{ProductID: duaxo.ID, AppliedOn: "2026-11-29", Method: "spray", Dose: "5 ml/L", Notes: "Evening."}, cmd.Input)
+		require.Equal(t, app.ApplicationInput{Products: formProducts, AppliedOn: "2026-11-29", Method: "spray", Notes: "Evening."}, cmd.Input)
 	})
 
 	t.Run(`Given an invalid date,

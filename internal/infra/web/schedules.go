@@ -128,47 +128,44 @@ func (a *server) schedulesPage(w http.ResponseWriter, r *http.Request) {
 }
 
 type scheduleFormInput struct {
-	ProductID string
-	Method    string
-	Dose      string
-	Notes     string
-	NextOn    string
-	Species   []string
-	Repeat    repeatFormInput
+	Products []productDoseInput
+	Method   string
+	Notes    string
+	NextOn   string
+	Species  []string
+	Repeat   repeatFormInput
 }
 
 type scheduleForm struct {
-	ID            string
-	Input         scheduleFormInput
-	View          *app.ScheduleView
-	Card          *scheduleCard
-	MyProducts    []productChoice
-	OtherProducts []productChoice
-	Species       []speciesTrees
-	Methods       []product.Method
-	Repeat        repeatFields
-	Today         string
-	Saved         string
-	Error         string
+	ID       string
+	Input    scheduleFormInput
+	View     *app.ScheduleView
+	Card     *scheduleCard
+	Products productRows
+	Species  []speciesTrees
+	Methods  []product.Method
+	Repeat   repeatFields
+	Today    string
+	Saved    string
+	Error    string
 }
 
 func (f *scheduleForm) setError(message string) { f.Error = message }
 
 func scheduleFormInputFrom(r *http.Request) scheduleFormInput {
 	return scheduleFormInput{
-		ProductID: r.PostFormValue("product"),
-		Method:    r.PostFormValue("method"),
-		Dose:      r.PostFormValue("dose"),
-		Notes:     r.PostFormValue("notes"),
-		NextOn:    r.PostFormValue("next_on"),
-		Species:   r.PostForm["species"],
-		Repeat:    repeatFormInputFrom(r),
+		Products: productDoseInputsFrom(r),
+		Method:   r.PostFormValue("method"),
+		Notes:    r.PostFormValue("notes"),
+		NextOn:   r.PostFormValue("next_on"),
+		Species:  r.PostForm["species"],
+		Repeat:   repeatFormInputFrom(r),
 	}
 }
 
 func (in *scheduleFormInput) appInput() app.ScheduleInput {
 	return app.ScheduleInput{
-		ProductID: optionalID(in.ProductID), Method: in.Method, Dose: in.Dose, Notes: in.Notes, NextOn: in.NextOn,
+		Products: appProductInputs(in.Products), Method: in.Method, Notes: in.Notes, NextOn: in.NextOn,
 		Repeat: in.Repeat.appInput(in.NextOn),
 	}
 }
@@ -185,7 +182,7 @@ func (in *scheduleFormInput) speciesIDs() []uuid.UUID {
 
 func (a *server) renderScheduleForm(w http.ResponseWriter, r *http.Request, status int, form *scheduleForm) {
 	var err error
-	form.MyProducts, form.OtherProducts, err = a.productChoices(r, form.Input.ProductID)
+	form.Products, err = a.productRows(r, form.Input.Products)
 	if err != nil {
 		a.fail(w, r, "Error listing products", err)
 		return
@@ -235,7 +232,7 @@ func containsString(values []string, value string) bool {
 
 func (a *server) newScheduleForm(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
-	input := scheduleFormInput{NextOn: userToday(r), Repeat: defaultRepeatInput(presetMonthlyDay), ProductID: idOrEmpty(optionalID(q.Get("product"))), Species: q["species"]}
+	input := scheduleFormInput{NextOn: userToday(r), Repeat: defaultRepeatInput(presetMonthlyDay), Products: initialProducts(r), Species: q["species"]}
 	a.renderScheduleForm(w, r, http.StatusOK, &scheduleForm{Input: input})
 }
 
@@ -280,7 +277,7 @@ func scheduleFormOf(v *app.ScheduleView) *scheduleForm {
 		species = append(species, s.ID.String())
 	}
 	return &scheduleForm{ID: v.ID.String(), View: v, Input: scheduleFormInput{
-		ProductID: v.ProductID.String(), Method: v.Method, Dose: v.Dose, Notes: v.Notes, NextOn: v.DueOn, Species: species, Repeat: repeatFormOf(v),
+		Products: productDoseInputsOf(v.Products), Method: v.Method, Notes: v.Notes, NextOn: v.DueOn, Species: species, Repeat: repeatFormOf(v),
 	}}
 }
 

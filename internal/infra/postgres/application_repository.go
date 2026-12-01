@@ -17,7 +17,9 @@ import (
 	"go.opentelemetry.io/otel/trace"
 )
 
-const applicationSelect = `SELECT a.id, a.owner_id, a.product_id, a.applied_on, a.method, a.dose, a.notes, a.created_at, a.updated_at,
+const applicationSelect = `SELECT a.id, a.owner_id, a.applied_on, a.method, a.notes, a.created_at, a.updated_at,
+	ARRAY(SELECT p.product_id FROM care_application_products p WHERE p.application_id = a.id ORDER BY p.position),
+	ARRAY(SELECT p.dose FROM care_application_products p WHERE p.application_id = a.id ORDER BY p.position),
 	ARRAY(SELECT s.species_id FROM care_application_species s WHERE s.application_id = a.id ORDER BY s.species_id),
 	ARRAY(SELECT t.tree_id FROM care_application_trees t WHERE t.application_id = a.id ORDER BY t.tree_id)
 	FROM care_applications a`
@@ -80,15 +82,27 @@ func (r *ApplicationRepository) Update(ctx context.Context, a *care.Application)
 	ctx, span := r.tracer.Start(ctx, "ApplicationRepository.Update", trace.WithAttributes(attribute.String("application.id", a.ID().String())))
 	defer span.End()
 	d := a.Details()
-	tag, err := r.pool.Exec(ctx,
-		"UPDATE care_applications SET product_id = $2, applied_on = $3, method = $4, dose = $5, notes = $6, updated_at = $7 WHERE id = $1",
-		a.ID(), d.ProductID, d.AppliedOn.Time(), d.Method.String(), d.Dose.String(), d.Notes.String(), a.UpdatedAt(),
-	)
+	err := pgx.BeginFunc(ctx, r.pool, func(tx pgx.Tx) error {
+		tag, err := tx.Exec(ctx,
+			"UPDATE care_applications SET applied_on = $2, method = $3, notes = $4, updated_at = $5 WHERE id = $1",
+			a.ID(), d.AppliedOn.Time(), d.Method.String(), d.Notes.String(), a.UpdatedAt(),
+		)
+		if err != nil {
+			return err
+		}
+		if tag.RowsAffected() == 0 {
+			return care.ErrNotFound
+		}
+		if _, err = tx.Exec(ctx, "DELETE FROM care_application_products WHERE application_id = $1", a.ID()); err != nil {
+			return err
+		}
+		return insertProducts(ctx, tx, "care_application_products", "application_id", a.ID(), d.Products)
+	})
+	if errors.Is(err, care.ErrNotFound) {
+		return recordError(span, err)
+	}
 	if err != nil {
 		return recordError(span, applicationWriteError(err))
-	}
-	if tag.RowsAffected() == 0 {
-		return recordError(span, care.ErrNotFound)
 	}
 	span.SetStatus(codes.Ok, "application updated")
 	return nil
@@ -111,11 +125,14 @@ func (r *ApplicationRepository) Delete(ctx context.Context, id uuid.UUID) error 
 func insertApplication(ctx context.Context, tx pgx.Tx, a *care.Application) error {
 	d := a.Details()
 	_, err := tx.Exec(ctx,
-		`INSERT INTO care_applications (id, owner_id, product_id, applied_on, method, dose, notes, created_at, updated_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
-		a.ID(), a.OwnerID(), d.ProductID, d.AppliedOn.Time(), d.Method.String(), d.Dose.String(), d.Notes.String(), a.CreatedAt(), a.UpdatedAt(),
+		`INSERT INTO care_applications (id, owner_id, applied_on, method, notes, created_at, updated_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+		a.ID(), a.OwnerID(), d.AppliedOn.Time(), d.Method.String(), d.Notes.String(), a.CreatedAt(), a.UpdatedAt(),
 	)
 	if err != nil {
+		return err
+	}
+	if err := insertProducts(ctx, tx, "care_application_products", "application_id", a.ID(), d.Products); err != nil {
 		return err
 	}
 	if _, err = tx.Exec(ctx,
@@ -127,6 +144,36 @@ func insertApplication(ctx context.Context, tx pgx.Tx, a *care.Application) erro
 	return err
 }
 
+func insertProducts(ctx context.Context, tx pgx.Tx, table, column string, id uuid.UUID, products []care.ProductDose) error {
+	ids := make([]uuid.UUID, 0, len(products))
+	doses := make([]string, 0, len(products))
+	for _, p := range products {
+		ids = append(ids, p.ProductID)
+		doses = append(doses, p.Dose.String())
+	}
+	_, err := tx.Exec(ctx,
+		"INSERT INTO "+table+" ("+column+", position, product_id, dose) SELECT $1, p.ord - 1, p.product_id, p.dose "+
+			"FROM unnest($2::uuid[], $3::text[]) WITH ORDINALITY AS p(product_id, dose, ord)",
+		id, ids, doses,
+	)
+	return err
+}
+
+func scanProducts(ids []uuid.UUID, doses []string) ([]care.ProductDose, error) {
+	if len(ids) != len(doses) {
+		return nil, care.ErrInvalidProduct
+	}
+	products := make([]care.ProductDose, 0, len(ids))
+	for i, id := range ids {
+		dose, err := care.ParseDose(doses[i])
+		if err != nil {
+			return nil, err
+		}
+		products = append(products, care.ProductDose{ProductID: id, Dose: dose})
+	}
+	return products, nil
+}
+
 func careDateArg(d care.Date) any {
 	if d.IsZero() {
 		return nil
@@ -136,9 +183,12 @@ func careDateArg(d care.Date) any {
 
 func applicationWriteError(err error) error {
 	var pgErr *pgconn.PgError
+	if errors.As(err, &pgErr) && pgErr.Code == uniqueViolation && pgErr.ConstraintName == "care_application_products_unique" {
+		return care.ErrDuplicateProduct
+	}
 	if errors.As(err, &pgErr) && pgErr.Code == foreignKeyViolation {
 		switch pgErr.ConstraintName {
-		case "care_applications_product_id_fkey":
+		case "care_application_products_product_id_fkey":
 			return care.ErrInvalidProduct
 		case "care_application_species_species_id_fkey":
 			return care.ErrInvalidSpecies
@@ -153,11 +203,13 @@ func scanApplication(row pgx.Row) (*care.Application, error) {
 	var (
 		data                 care.Data
 		appliedOn            time.Time
-		method, dose, notes  string
+		method, notes        string
+		productIDs           []uuid.UUID
+		doses                []string
 		speciesIDs, treeIDs  []uuid.UUID
 		createdAt, updatedAt time.Time
 	)
-	err := row.Scan(&data.ID, &data.OwnerID, &data.Details.ProductID, &appliedOn, &method, &dose, &notes, &createdAt, &updatedAt, &speciesIDs, &treeIDs)
+	err := row.Scan(&data.ID, &data.OwnerID, &appliedOn, &method, &notes, &createdAt, &updatedAt, &productIDs, &doses, &speciesIDs, &treeIDs)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, care.ErrNotFound
 	}
@@ -168,7 +220,7 @@ func scanApplication(row pgx.Row) (*care.Application, error) {
 	if data.Details.Method, err = care.ParseMethod(method); err != nil {
 		return nil, fmt.Errorf("invalid stored application %s: %w", data.ID, err)
 	}
-	if data.Details.Dose, err = care.ParseDose(dose); err != nil {
+	if data.Details.Products, err = scanProducts(productIDs, doses); err != nil {
 		return nil, fmt.Errorf("invalid stored application %s: %w", data.ID, err)
 	}
 	if data.Details.Notes, err = care.ParseNotes(notes); err != nil {

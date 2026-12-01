@@ -23,7 +23,7 @@ var (
 
 func scheduleView(id uuid.UUID, product, dueOn string) app.ScheduleView {
 	return app.ScheduleView{
-		ID: id, ProductID: duaxo.ID, Product: product, Brand: "Compo", Type: "fungicide", Method: "spray", Dose: "5 ml/L",
+		ID: id, Products: app.ProductDoses{{ID: duaxo.ID, Name: product, Brand: "Compo", Type: "fungicide", Dose: "5 ml/L"}}, Method: "spray",
 		Species: []app.NamedRef{{ID: nejikan.ID, Name: nejikan.Name}},
 		Trees:   []app.NamedRef{{ID: balconyPomegranate.ID, Name: balconyPomegranate.Name}},
 		Unit:    "week", Every: 2, Weekdays: []int{int(weekdayOn(dueOn))}, StartOn: dueOn, NextOn: dueOn, DueOn: dueOn,
@@ -185,7 +185,7 @@ func TestHandler_CreateSchedule(t *testing.T) {
 		require.NotEqual(t, uuid.Nil, cmd.ID)
 		require.Equal(t, e.user.ID, cmd.OwnerID)
 		require.Equal(t, app.ScheduleInput{
-			ProductID: duaxo.ID, Method: "spray", Dose: "5 ml/L", Notes: "Evening.", NextOn: "2026-12-12",
+			Products: []app.ProductDoseInput{{ProductID: duaxo.ID, Dose: "5 ml/L"}}, Method: "spray", Notes: "Evening.", NextOn: "2026-12-12",
 			Repeat: app.RepeatInput{Unit: "week", Every: 2, Weekdays: []int{4, 1}, Count: 6},
 		}, cmd.Input)
 		require.Equal(t, []uuid.UUID{nejikan.ID}, cmd.SpeciesIDs)
@@ -429,7 +429,7 @@ func TestHandler_LogRepeatingApplication(t *testing.T) {
 		cmd, ok := e.commandsOf(app.CreateScheduleCmdName)[0].(app.CreateScheduleCmd)
 		require.True(t, ok)
 		require.Equal(t, app.ScheduleInput{
-			ProductID: duaxo.ID, Method: "spray", Dose: "5 ml/L", Notes: "Evening.", NextOn: "2026-11-29",
+			Products: formProducts, Method: "spray", Notes: "Evening.", NextOn: "2026-11-29",
 			Repeat: app.RepeatInput{Unit: "month", Every: 1, MonthBy: "day"},
 		}, cmd.Input)
 		require.Equal(t, "2026-11-29", cmd.DoneOn)

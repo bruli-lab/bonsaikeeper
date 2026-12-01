@@ -190,38 +190,98 @@ type speciesTrees struct {
 	Selected bool
 }
 
-type applicationFormInput struct {
+type productDoseInput struct {
 	ProductID string
+	Dose      string
+}
+
+type productRow struct {
+	Index  int
+	Dose   string
+	Mine   []productChoice
+	Others []productChoice
+	Empty  bool
+}
+
+type productRows struct {
+	Rows []productRow
+	Max  int
+}
+
+func productDoseInputsFrom(r *http.Request) []productDoseInput {
+	if err := r.ParseForm(); err != nil {
+		return nil
+	}
+	ids, doses := r.PostForm["product"], r.PostForm["dose"]
+	inputs := make([]productDoseInput, 0, len(ids))
+	for i := range max(len(ids), len(doses)) {
+		var in productDoseInput
+		if i < len(ids) {
+			in.ProductID = strings.TrimSpace(ids[i])
+		}
+		if i < len(doses) {
+			in.Dose = doses[i]
+		}
+		if in.ProductID == "" && strings.TrimSpace(in.Dose) == "" {
+			continue
+		}
+		inputs = append(inputs, in)
+	}
+	return inputs
+}
+
+func appProductInputs(inputs []productDoseInput) []app.ProductDoseInput {
+	out := make([]app.ProductDoseInput, 0, len(inputs))
+	for _, in := range inputs {
+		out = append(out, app.ProductDoseInput{ProductID: optionalID(in.ProductID), Dose: in.Dose})
+	}
+	return out
+}
+
+func productDoseInputsOf(views []app.ProductDoseView) []productDoseInput {
+	out := make([]productDoseInput, 0, len(views))
+	for _, v := range views {
+		out = append(out, productDoseInput{ProductID: v.ID.String(), Dose: v.Dose})
+	}
+	return out
+}
+
+func initialProducts(r *http.Request) []productDoseInput {
+	if id := optionalID(r.URL.Query().Get("product")); id != uuid.Nil {
+		return []productDoseInput{{ProductID: id.String()}}
+	}
+	return nil
+}
+
+type applicationFormInput struct {
+	Products  []productDoseInput
 	AppliedOn string
 	Method    string
-	Dose      string
 	Notes     string
 	Species   []string
 	Repeat    repeatFormInput
 }
 
 type applicationForm struct {
-	ID            string
-	Input         applicationFormInput
-	View          *app.ApplicationView
-	MyProducts    []productChoice
-	OtherProducts []productChoice
-	Species       []speciesTrees
-	Methods       []product.Method
-	Repeat        repeatFields
-	Today         string
-	Saved         string
-	Error         string
+	ID       string
+	Input    applicationFormInput
+	View     *app.ApplicationView
+	Products productRows
+	Species  []speciesTrees
+	Methods  []product.Method
+	Repeat   repeatFields
+	Today    string
+	Saved    string
+	Error    string
 }
 
 func (f *applicationForm) setError(message string) { f.Error = message }
 
 func applicationFormInputFrom(r *http.Request) applicationFormInput {
 	return applicationFormInput{
-		ProductID: r.PostFormValue("product"),
+		Products:  productDoseInputsFrom(r),
 		AppliedOn: r.PostFormValue("applied_on"),
 		Method:    r.PostFormValue("method"),
-		Dose:      r.PostFormValue("dose"),
 		Notes:     r.PostFormValue("notes"),
 		Species:   r.PostForm["species"],
 		Repeat:    repeatFormInputFrom(r),
@@ -229,7 +289,7 @@ func applicationFormInputFrom(r *http.Request) applicationFormInput {
 }
 
 func (in *applicationFormInput) appInput() app.ApplicationInput {
-	return app.ApplicationInput{ProductID: optionalID(in.ProductID), AppliedOn: in.AppliedOn, Method: in.Method, Dose: in.Dose, Notes: in.Notes}
+	return app.ApplicationInput{Products: appProductInputs(in.Products), AppliedOn: in.AppliedOn, Method: in.Method, Notes: in.Notes}
 }
 
 func (in *applicationFormInput) speciesIDs() []uuid.UUID {
@@ -244,7 +304,7 @@ func (in *applicationFormInput) speciesIDs() []uuid.UUID {
 
 func (a *server) renderApplicationForm(w http.ResponseWriter, r *http.Request, status int, form *applicationForm) {
 	var err error
-	form.MyProducts, form.OtherProducts, err = a.productChoices(r, form.Input.ProductID)
+	form.Products, err = a.productRows(r, form.Input.Products)
 	if err != nil {
 		a.fail(w, r, "Error listing products", err)
 		return
@@ -266,23 +326,31 @@ func (a *server) renderApplicationForm(w http.ResponseWriter, r *http.Request, s
 	a.render(w, r, status, &view{Template: "application_form.html", Page: pageApplications, TitleKey: titleKey, Data: form})
 }
 
-func (a *server) productChoices(r *http.Request, selected string) (mine, others []productChoice, err error) {
+func (a *server) productRows(r *http.Request, inputs []productDoseInput) (productRows, error) {
 	products, err := a.listProductViews(r)
 	if err != nil {
-		return nil, nil, err
+		return productRows{}, err
 	}
-	for i := range products {
-		choice := productChoice{
-			ID: products[i].ID.String(), Name: productLabel(&products[i]), Dose: products[i].Dose, Methods: strings.Join(products[i].Methods, " "),
-			Selected: products[i].ID.String() == selected,
-		}
-		if products[i].Mine || choice.Selected {
-			mine = append(mine, choice)
-			continue
-		}
-		others = append(others, choice)
+	if len(inputs) == 0 {
+		inputs = []productDoseInput{{}}
 	}
-	return mine, others, nil
+	rows := productRows{Rows: make([]productRow, 0, len(inputs)), Max: care.MaxProducts}
+	for i, in := range inputs {
+		row := productRow{Index: i, Dose: in.Dose, Empty: in.ProductID == ""}
+		for j := range products {
+			choice := productChoice{
+				ID: products[j].ID.String(), Name: productLabel(&products[j]), Dose: products[j].Dose, Methods: strings.Join(products[j].Methods, " "),
+				Selected: products[j].ID.String() == in.ProductID,
+			}
+			if products[j].Mine || choice.Selected {
+				row.Mine = append(row.Mine, choice)
+				continue
+			}
+			row.Others = append(row.Others, choice)
+		}
+		rows.Rows = append(rows.Rows, row)
+	}
+	return rows, nil
 }
 
 func productLabel(p *app.ProductView) string {
@@ -321,7 +389,7 @@ func activeSpecies(locale string, trees []app.TreeView, selected []string) []spe
 
 func (a *server) newApplicationForm(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
-	input := applicationFormInput{AppliedOn: userToday(r), Repeat: defaultRepeatInput(presetOnce), ProductID: idOrEmpty(optionalID(q.Get("product"))), Species: q["species"]}
+	input := applicationFormInput{AppliedOn: userToday(r), Repeat: defaultRepeatInput(presetOnce), Products: initialProducts(r), Species: q["species"]}
 	a.renderApplicationForm(w, r, http.StatusOK, &applicationForm{Input: input})
 }
 
@@ -346,7 +414,7 @@ func (a *server) logApplication(w http.ResponseWriter, r *http.Request) {
 	schedule := app.CreateScheduleCmd{
 		ID: uuid.New(), OwnerID: u.ID, SpeciesIDs: in.speciesIDs(), DoneOn: in.AppliedOn, At: at,
 		Input: app.ScheduleInput{
-			ProductID: optionalID(in.ProductID), Method: in.Method, Dose: in.Dose, Notes: in.Notes, NextOn: in.AppliedOn,
+			Products: appProductInputs(in.Products), Method: in.Method, Notes: in.Notes, NextOn: in.AppliedOn,
 			Repeat: in.Repeat.appInput(in.AppliedOn),
 		},
 	}
@@ -387,7 +455,7 @@ func (a *server) applicationPage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	form := &applicationForm{ID: v.ID.String(), View: v, Input: applicationFormInput{
-		ProductID: v.ProductID.String(), AppliedOn: v.AppliedOn, Method: v.Method, Dose: v.Dose, Notes: v.Notes,
+		Products: productDoseInputsOf(v.Products), AppliedOn: v.AppliedOn, Method: v.Method, Notes: v.Notes,
 	}}
 	if key, found := applicationSavedMessages[r.URL.Query().Get("saved")]; found {
 		form.Saved = localizerFrom(r.Context()).T(key)

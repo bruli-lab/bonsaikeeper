@@ -36,19 +36,7 @@
 <section class="bk-panel bk-form-panel">
     {{if not $f.Card}}{{template "alert" $f.Error}}{{end}}
     <form method="post" action="/schedules/{{with $f.ID}}{{.}}{{else}}new{{end}}" class="bk-form" novalidate data-application-form>
-        <div>
-            <label class="form-label" for="product">{{.T "field.product"}}</label>
-            <select class="form-select" id="product" name="product" required aria-describedby="product-dose">
-                <option value=""{{if not $in.ProductID}} selected{{end}} disabled>{{.T "applications.choose_product"}}</option>
-                {{with $f.MyProducts}}<optgroup label="{{$.T "applications.my_products"}}">
-                    {{range .}}<option value="{{.ID}}" data-dose="{{.Dose}}" data-methods="{{.Methods}}"{{if .Selected}} selected{{end}}>{{.Name}}</option>{{end}}
-                </optgroup>{{end}}
-                {{with $f.OtherProducts}}<optgroup label="{{$.T "applications.other_products"}}">
-                    {{range .}}<option value="{{.ID}}" data-dose="{{.Dose}}" data-methods="{{.Methods}}"{{if .Selected}} selected{{end}}>{{.Name}}</option>{{end}}
-                </optgroup>{{end}}
-            </select>
-            <div class="form-text" id="product-dose" data-dose-hint="{{.T "applications.product_dose"}}"></div>
-        </div>
+        {{template "product_rows" (list . $f.Products)}}
         <div class="bk-form-row">
             <div>
                 <label class="form-label" for="method">{{.T "field.method"}}</label>
@@ -56,10 +44,6 @@
                     <option value=""{{if not $in.Method}} selected{{end}} disabled>{{.T "applications.choose_method"}}</option>
                     {{range $f.Methods}}<option value="{{.}}"{{if eq .String $in.Method}} selected{{end}}>{{$.T (print "product.method." .)}}</option>{{end}}
                 </select>
-            </div>
-            <div>
-                <label class="form-label" for="dose">{{.T "field.dose"}}</label>
-                <input type="text" class="form-control" id="dose" name="dose" value="{{$in.Dose}}" maxlength="80">
             </div>
         </div>
         <fieldset>

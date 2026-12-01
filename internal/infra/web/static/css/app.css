@@ -560,6 +560,47 @@ body {
     gap: 1rem;
 }
 
+.bk-products {
+    display: grid;
+    gap: .75rem;
+}
+
+.bk-product-row {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(7rem, 1fr) auto;
+    align-items: start;
+    gap: .5rem;
+}
+
+.bk-product-row .form-text:empty {
+    display: none;
+}
+
+.bk-product-add {
+    justify-self: start;
+}
+
+@media (max-width: 575.98px) {
+    .bk-product-row {
+        grid-template-columns: minmax(0, 1fr) auto;
+    }
+
+    .bk-product-dose {
+        grid-column: 1;
+    }
+
+    .bk-product-remove {
+        grid-column: 2;
+        grid-row: 1;
+    }
+}
+
+.bk-application-products {
+    margin: .35rem 0 0;
+    padding-left: 1.1rem;
+    font-size: .9rem;
+}
+
 .bk-scientific-input {
     font-style: italic;
 }

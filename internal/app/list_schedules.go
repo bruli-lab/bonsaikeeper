@@ -4,6 +4,7 @@ import (
 	"context"
 	"slices"
 
+	"github.com/bruli-lab/bonsaiKeeper/internal/domain/care"
 	"github.com/bruli-lab/go-core/cqs"
 	"github.com/google/uuid"
 	"go.opentelemetry.io/otel/attribute"
@@ -47,7 +48,8 @@ func (l *ListSchedules) Handle(ctx context.Context, query cqs.Query) (any, error
 	}
 	views := make([]ScheduleView, 0, len(schedules))
 	for _, s := range schedules {
-		if (q.ProductID != uuid.Nil && s.Plan().ProductID != q.ProductID) || (q.SpeciesID != uuid.Nil && !slices.Contains(s.SpeciesIDs(), q.SpeciesID)) {
+		if (q.ProductID != uuid.Nil && !slices.Contains(care.ProductIDs(s.Plan().Products), q.ProductID)) ||
+			(q.SpeciesID != uuid.Nil && !slices.Contains(s.SpeciesIDs(), q.SpeciesID)) {
 			continue
 		}
 		views = append(views, names.scheduleView(s))

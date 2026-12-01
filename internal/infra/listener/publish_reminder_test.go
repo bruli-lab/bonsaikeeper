@@ -17,14 +17,17 @@ import (
 
 type otherEvent struct{ event.BasicEvent }
 
-func dueReminder(locale string, repeated bool) app.ReminderDue {
+func dueReminder(locale string, repeated bool, products ...app.ProductDoseView) app.ReminderDue {
+	if len(products) == 0 {
+		products = app.ProductDoses{{Name: "Calci", Dose: "5 ml/L"}}
+	}
 	id := uuid.MustParse("7e9a1c3b-5d2f-4e6a-9b8c-0d1e2f3a4b5c")
 	return app.ReminderDue{
 		BasicEvent: event.NewBasicEvent(app.ReminderDueEventName, uuid.New(), id.String()),
 		OwnerID:    uuid.MustParse("6f1c2d3e-4b5a-4c7d-8e9f-0a1b2c3d4e5f"), Topic: "bonsai-pau", Locale: locale, Repeated: repeated,
 		Slot: time.Date(2026, time.December, 5, 9, 0, 0, 0, time.UTC),
 		Schedule: app.ScheduleView{
-			ID: id, Product: "Calci", Method: "watering", Dose: "5 ml/L", Notes: "Evening *only*\nNo wind.", DueOn: "2026-12-05",
+			ID: id, Products: products, Method: "watering", Notes: "Evening *only*\nNo wind.", DueOn: "2026-12-05",
 			Species: []app.NamedRef{{Name: "Savina"}, {Name: "Ullastre"}},
 			Trees:   []app.NamedRef{{Name: "Savina gran"}},
 		},
@@ -52,6 +55,16 @@ func TestPublishReminder_Listen(t *testing.T) {
 				Body:  "Reg · 5 ml/L  \nEspècies: Savina, Ullastre  \nArbres: Savina gran\n\nEvening \\*only\\*  \nNo wind.\n\n_Programada per al 05/12/2026_",
 				Click: "https://bonsai.example.com/schedules/7e9a1c3b-5d2f-4e6a-9b8c-0d1e2f3a4b5c", DueOn: "2026-12-05",
 				DoneLabel: "Fet", PostponeLabel: "Demà", OpenLabel: "Obre",
+			},
+		},
+		{
+			name: "a reminder with a mix of products",
+			ev:   dueReminder("ca", false, app.ProductDoseView{Name: "Sulfatodyo", Dose: "2 ml/L"}, app.ProductDoseView{Name: "Biorend"}),
+			expected: &listener.Reminder{
+				Topic: "bonsai-pau", Title: "🌱 Sulfatodyo + Biorend",
+				Body: "Reg  \nSulfatodyo · 2 ml/L  \nBiorend  \nEspècies: Savina, Ullastre  \nArbres: Savina gran\n\nEvening \\*only\\*  \nNo wind.\n\n" +
+					"_Programada per al 05/12/2026_",
+				DueOn: "2026-12-05", DoneLabel: "Fet", PostponeLabel: "Demà",
 			},
 		},
 		{

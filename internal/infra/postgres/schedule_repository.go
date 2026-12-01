@@ -16,9 +16,11 @@ import (
 	"go.opentelemetry.io/otel/trace"
 )
 
-const scheduleSelect = `SELECT s.id, s.owner_id, s.product_id, s.method, s.dose, s.notes, s.repeat_unit, s.repeat_every,
+const scheduleSelect = `SELECT s.id, s.owner_id, s.method, s.notes, s.repeat_unit, s.repeat_every,
 	s.repeat_weekdays, s.repeat_month_by, s.repeat_ends_on, s.repeat_count, s.start_on, s.next_on, s.postponed_to, s.paused, s.reminded_at, s.created_at, s.updated_at,
-	ARRAY(SELECT sp.species_id FROM care_schedule_species sp WHERE sp.schedule_id = s.id ORDER BY sp.species_id)
+	ARRAY(SELECT sp.species_id FROM care_schedule_species sp WHERE sp.schedule_id = s.id ORDER BY sp.species_id),
+	ARRAY(SELECT p.product_id FROM care_schedule_products p WHERE p.schedule_id = s.id ORDER BY p.position),
+	ARRAY(SELECT p.dose FROM care_schedule_products p WHERE p.schedule_id = s.id ORDER BY p.position)
 	FROM care_schedules s`
 
 type ScheduleRepository struct {
@@ -63,14 +65,17 @@ func (r *ScheduleRepository) Add(ctx context.Context, s *care.Schedule) error {
 	p, rep := s.Plan(), s.Repeat()
 	err := pgx.BeginFunc(ctx, r.pool, func(tx pgx.Tx) error {
 		_, err := tx.Exec(ctx,
-			`INSERT INTO care_schedules (id, owner_id, product_id, method, dose, notes, repeat_unit, repeat_every, repeat_weekdays,
+			`INSERT INTO care_schedules (id, owner_id, method, notes, repeat_unit, repeat_every, repeat_weekdays,
 			repeat_month_by, repeat_ends_on, repeat_count, start_on, next_on, postponed_to, paused, created_at, updated_at)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)`,
-			s.ID(), s.OwnerID(), p.ProductID, p.Method.String(), p.Dose.String(), p.Notes.String(), rep.Unit().String(), rep.Every(),
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)`,
+			s.ID(), s.OwnerID(), p.Method.String(), p.Notes.String(), rep.Unit().String(), rep.Every(),
 			repeatWeekdaysArg(&rep, s.StartOn()), rep.MonthBy().String(), careDateArg(rep.EndsOn()), repeatCountArg(&rep),
 			s.StartOn().Time(), s.NextOn().Time(), careDateArg(s.PostponedTo()), s.Paused(), s.CreatedAt(), s.UpdatedAt(),
 		)
 		if err != nil {
+			return err
+		}
+		if err := insertProducts(ctx, tx, "care_schedule_products", "schedule_id", s.ID(), p.Products); err != nil {
 			return err
 		}
 		return insertScheduleSpecies(ctx, tx, s)
@@ -166,10 +171,10 @@ func (r *ScheduleRepository) MarkReminded(ctx context.Context, id uuid.UUID, at 
 func updateSchedule(ctx context.Context, tx pgx.Tx, s *care.Schedule) error {
 	p, rep := s.Plan(), s.Repeat()
 	tag, err := tx.Exec(ctx,
-		`UPDATE care_schedules SET product_id = $2, method = $3, dose = $4, notes = $5, repeat_unit = $6, repeat_every = $7, repeat_weekdays = $8,
-		repeat_month_by = $9, repeat_ends_on = $10, repeat_count = $11, start_on = $12, next_on = $13, postponed_to = $14, paused = $15,
-		updated_at = $16 WHERE id = $1`,
-		s.ID(), p.ProductID, p.Method.String(), p.Dose.String(), p.Notes.String(), rep.Unit().String(), rep.Every(),
+		`UPDATE care_schedules SET method = $2, notes = $3, repeat_unit = $4, repeat_every = $5, repeat_weekdays = $6,
+		repeat_month_by = $7, repeat_ends_on = $8, repeat_count = $9, start_on = $10, next_on = $11, postponed_to = $12, paused = $13,
+		updated_at = $14 WHERE id = $1`,
+		s.ID(), p.Method.String(), p.Notes.String(), rep.Unit().String(), rep.Every(),
 		repeatWeekdaysArg(&rep, s.StartOn()), rep.MonthBy().String(), careDateArg(rep.EndsOn()), repeatCountArg(&rep),
 		s.StartOn().Time(), s.NextOn().Time(), careDateArg(s.PostponedTo()), s.Paused(), s.UpdatedAt(),
 	)
@@ -178,6 +183,12 @@ func updateSchedule(ctx context.Context, tx pgx.Tx, s *care.Schedule) error {
 	}
 	if tag.RowsAffected() == 0 {
 		return care.ErrScheduleNotFound
+	}
+	if _, err = tx.Exec(ctx, "DELETE FROM care_schedule_products WHERE schedule_id = $1", s.ID()); err != nil {
+		return err
+	}
+	if err := insertProducts(ctx, tx, "care_schedule_products", "schedule_id", s.ID(), p.Products); err != nil {
+		return err
 	}
 	if _, err = tx.Exec(ctx, "DELETE FROM care_schedule_species WHERE schedule_id = $1", s.ID()); err != nil {
 		return err
@@ -192,9 +203,12 @@ func insertScheduleSpecies(ctx context.Context, tx pgx.Tx, s *care.Schedule) err
 
 func scheduleWriteError(err error) error {
 	var pgErr *pgconn.PgError
+	if errors.As(err, &pgErr) && pgErr.Code == uniqueViolation && pgErr.ConstraintName == "care_schedule_products_unique" {
+		return care.ErrDuplicateProduct
+	}
 	if errors.As(err, &pgErr) && pgErr.Code == foreignKeyViolation {
 		switch pgErr.ConstraintName {
-		case "care_schedules_product_id_fkey":
+		case "care_schedule_products_product_id_fkey", "care_application_products_product_id_fkey":
 			return care.ErrInvalidProduct
 		case "care_schedule_species_species_id_fkey":
 			return care.ErrInvalidSpecies
@@ -209,19 +223,21 @@ func scheduleWriteError(err error) error {
 
 func scanSchedule(row pgx.Row) (*care.Schedule, error) {
 	var (
-		data                      care.ScheduleData
-		method, dose, notes, unit string
-		monthBy                   string
-		every                     int
-		weekdays                  int16
-		count                     *int
-		startOn, nextOn           time.Time
-		postponedTo, endsOn       *time.Time
-		remindedAt                *time.Time
-		createdAt, updatedAt      time.Time
+		data                 care.ScheduleData
+		method, notes, unit  string
+		productIDs           []uuid.UUID
+		doses                []string
+		monthBy              string
+		every                int
+		weekdays             int16
+		count                *int
+		startOn, nextOn      time.Time
+		postponedTo, endsOn  *time.Time
+		remindedAt           *time.Time
+		createdAt, updatedAt time.Time
 	)
-	err := row.Scan(&data.ID, &data.OwnerID, &data.Plan.ProductID, &method, &dose, &notes, &unit, &every,
-		&weekdays, &monthBy, &endsOn, &count, &startOn, &nextOn, &postponedTo, &data.Paused, &remindedAt, &createdAt, &updatedAt, &data.SpeciesIDs)
+	err := row.Scan(&data.ID, &data.OwnerID, &method, &notes, &unit, &every, &weekdays, &monthBy, &endsOn, &count, &startOn, &nextOn,
+		&postponedTo, &data.Paused, &remindedAt, &createdAt, &updatedAt, &data.SpeciesIDs, &productIDs, &doses)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, care.ErrScheduleNotFound
 	}
@@ -232,7 +248,7 @@ func scanSchedule(row pgx.Row) (*care.Schedule, error) {
 	if data.Plan.Method, err = care.ParseMethod(method); err != nil {
 		return nil, invalid(err)
 	}
-	if data.Plan.Dose, err = care.ParseDose(dose); err != nil {
+	if data.Plan.Products, err = scanProducts(productIDs, doses); err != nil {
 		return nil, invalid(err)
 	}
 	if data.Plan.Notes, err = care.ParseNotes(notes); err != nil {

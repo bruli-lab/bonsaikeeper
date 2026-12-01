@@ -33,7 +33,21 @@ func invalidDetails() map[string]struct {
 		details     care.Details
 		expectedErr error
 	}{
-		"no product":           {with(func(d *care.Details) { d.ProductID = uuid.Nil }), care.ErrInvalidProduct},
+		"no product":       {with(func(d *care.Details) { d.Products = nil }), care.ErrInvalidProduct},
+		"an empty product": {with(func(d *care.Details) { d.Products = []care.ProductDose{{}} }), care.ErrInvalidProduct},
+		"a repeated product": {
+			with(func(d *care.Details) {
+				d.Products = []care.ProductDose{d.Products[0], {ProductID: olive}, d.Products[0]}
+			}), care.ErrDuplicateProduct,
+		},
+		"too many products": {
+			with(func(d *care.Details) {
+				d.Products = nil
+				for range care.MaxProducts + 1 {
+					d.Products = append(d.Products, care.ProductDose{ProductID: uuid.New()})
+				}
+			}), care.ErrTooManyProducts,
+		},
 		"no date":              {with(func(d *care.Details) { d.AppliedOn = care.Date{} }), care.ErrInvalidAppliedOn},
 		"a date in the future": {with(func(d *care.Details) { d.AppliedOn = care.DateOf(now.AddDate(0, 0, 1)) }), care.ErrInvalidAppliedOn},
 		"no method":            {with(func(d *care.Details) { d.Method = "" }), care.ErrInvalidMethod},
@@ -48,7 +62,10 @@ func TestNew(t *testing.T) {
 	when New function is called,
 	then it returns the application of the owner with unique and sorted species and trees`, func(t *testing.T) {
 		t.Parallel()
-		details := fixtures.ApplicationBuilder{AppliedOn: new("2026-12-03"), Method: new(product.Watering)}.Details()
+		details := fixtures.ApplicationBuilder{
+			AppliedOn: new("2026-12-03"), Method: new(product.Watering),
+			Products: new([]care.ProductDose{fixtures.ProductDose(olive, "2 ml/L"), fixtures.ProductDose(juniper, "")}),
+		}.Details()
 		id := uuid.New()
 
 		a, err := care.New(id, ownerID, &details, []uuid.UUID{olive, juniper, olive}, []uuid.UUID{secondID, uuid.Nil, firstID, secondID}, now)
@@ -59,6 +76,9 @@ func TestNew(t *testing.T) {
 		require.True(t, a.OwnedBy(ownerID))
 		require.False(t, a.OwnedBy(uuid.New()))
 		require.Equal(t, details, a.Details())
+		details.Products[0] = fixtures.ProductDose(firstID, "")
+		a.Details().Products[1] = fixtures.ProductDose(firstID, "")
+		require.Equal(t, []uuid.UUID{olive, juniper}, care.ProductIDs(a.Details().Products))
 		require.Equal(t, []uuid.UUID{juniper, olive}, a.SpeciesIDs())
 		require.Equal(t, []uuid.UUID{firstID, secondID}, a.TreeIDs())
 		require.True(t, a.Includes(firstID))
@@ -117,6 +137,7 @@ func TestRestore(t *testing.T) {
 
 		a := care.Restore(data)
 		data.TreeIDs[0] = secondID
+		data.Details.Products[0] = fixtures.ProductDose(secondID, "")
 		trees := a.TreeIDs()
 		trees[0] = secondID
 
@@ -124,6 +145,7 @@ func TestRestore(t *testing.T) {
 		require.Equal(t, data.OwnerID, a.OwnerID())
 		require.Equal(t, []uuid.UUID{juniper}, a.SpeciesIDs())
 		require.Equal(t, []uuid.UUID{firstID}, a.TreeIDs())
+		require.Equal(t, fixtures.ApplicationBuilder{}.Details(), a.Details())
 		require.Equal(t, fixtures.CreatedAt, a.CreatedAt())
 		require.Equal(t, now, a.UpdatedAt())
 	})
@@ -136,7 +158,9 @@ func TestApplication_Update(t *testing.T) {
 	then it changes the details and keeps the trees`, func(t *testing.T) {
 		t.Parallel()
 		a := fixtures.ApplicationBuilder{}.Build()
-		details := fixtures.ApplicationBuilder{ProductID: new(uuid.New()), AppliedOn: new("2026-11-30"), Dose: new(""), Notes: new("")}.Details()
+		details := fixtures.ApplicationBuilder{
+			Products: new([]care.ProductDose{fixtures.ProductDose(uuid.New(), "")}), AppliedOn: new("2026-11-30"), Notes: new(""),
+		}.Details()
 
 		err := a.Update(&details, now)
 

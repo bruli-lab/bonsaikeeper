@@ -10,9 +10,9 @@ type ApplicationBuilder struct {
 	ID         *uuid.UUID
 	OwnerID    *uuid.UUID
 	ProductID  *uuid.UUID
+	Products   *[]care.ProductDose
 	AppliedOn  *string
 	Method     *product.Method
-	Dose       *string
 	Notes      *string
 	SpeciesIDs *[]uuid.UUID
 	TreeIDs    *[]uuid.UUID
@@ -20,10 +20,9 @@ type ApplicationBuilder struct {
 
 func (b ApplicationBuilder) Details() care.Details {
 	return care.Details{
-		ProductID: setData(uuid.MustParse("8c2d4e6f-1a3b-4c5d-9e7f-2b4c6d8e0f1a"), b.ProductID),
+		Products:  setData([]care.ProductDose{ProductDose(setData(DefaultProductID, b.ProductID), "3 ml/L")}, b.Products),
 		AppliedOn: must(care.ParseDate(setData("2026-11-28", b.AppliedOn))),
 		Method:    setData(product.Spray, b.Method),
-		Dose:      must(care.ParseDose(setData("3 ml/L", b.Dose))),
 		Notes:     must(care.ParseNotes(setData("In the evening, without wind.", b.Notes))),
 	}
 }
@@ -38,4 +37,10 @@ func (b ApplicationBuilder) Build() *care.Application {
 		CreatedAt:  CreatedAt,
 		UpdatedAt:  CreatedAt,
 	})
+}
+
+var DefaultProductID = uuid.MustParse("8c2d4e6f-1a3b-4c5d-9e7f-2b4c6d8e0f1a")
+
+func ProductDose(id uuid.UUID, dose string) care.ProductDose {
+	return care.ProductDose{ProductID: id, Dose: must(care.ParseDose(dose))}
 }

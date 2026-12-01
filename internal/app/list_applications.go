@@ -54,7 +54,8 @@ func (l *ListApplications) Handle(ctx context.Context, query cqs.Query) (any, er
 	views := make([]ApplicationView, 0, len(applications))
 	for _, a := range applications {
 		v := names.view(a)
-		if (q.ProductID != uuid.Nil && v.ProductID != q.ProductID) || (q.Type != "" && v.Type != q.Type) {
+		if (q.ProductID != uuid.Nil && !v.Products.Has(func(p *ProductDoseView) bool { return p.ID == q.ProductID })) ||
+			(q.Type != "" && !v.Products.Has(func(p *ProductDoseView) bool { return p.Type == q.Type })) {
 			continue
 		}
 		views = append(views, v)

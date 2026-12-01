@@ -190,8 +190,12 @@ func TestNewSchedule(t *testing.T) {
 	}{
 		{name: "no owner", plan: validPlan(), species: []uuid.UUID{juniper}, nextOn: "2026-12-05", expectedErr: care.ErrInvalidOwner},
 		{
-			name: "no product", owner: owner, plan: with(func(p *care.Plan) { p.ProductID = uuid.Nil }),
+			name: "no product", owner: owner, plan: with(func(p *care.Plan) { p.Products = nil }),
 			species: []uuid.UUID{juniper}, nextOn: "2026-12-05", expectedErr: care.ErrInvalidProduct,
+		},
+		{
+			name: "a repeated product", owner: owner, plan: with(func(p *care.Plan) { p.Products = append(p.Products, p.Products[0]) }),
+			species: []uuid.UUID{juniper}, nextOn: "2026-12-05", expectedErr: care.ErrDuplicateProduct,
 		},
 		{
 			name: "an unknown method", owner: owner, plan: with(func(p *care.Plan) { p.Method = "injection" }),
@@ -200,7 +204,11 @@ func TestNewSchedule(t *testing.T) {
 		{name: "no repetition", owner: owner, plan: validPlan(), species: []uuid.UUID{juniper}, noRepeat: true, nextOn: "2026-12-05", expectedErr: care.ErrInvalidRepeat},
 		{name: "no date", owner: owner, plan: validPlan(), species: []uuid.UUID{juniper}, expectedErr: care.ErrInvalidNextOn},
 		{name: "no species", owner: owner, plan: validPlan(), species: []uuid.UUID{uuid.Nil}, nextOn: "2026-12-05", expectedErr: care.ErrInvalidSpecies},
-		{name: "a past date", owner: owner, plan: validPlan(), species: []uuid.UUID{olive, juniper, olive}, nextOn: "2026-11-01"},
+		{
+			name: "a past date and two products", owner: owner,
+			plan:    with(func(p *care.Plan) { p.Products = append(p.Products, fixtures.ProductDose(olive, "1 g/L")) }),
+			species: []uuid.UUID{olive, juniper, olive}, nextOn: "2026-11-01",
+		},
 	}
 	for _, tt := range tests {
 		t.Run(`Given `+tt.name+`,
@@ -452,7 +460,7 @@ func TestSchedule_SetPaused(t *testing.T) {
 		require.Equal(t, later, s.UpdatedAt())
 		details := s.Details(date(t, "2026-12-06"))
 		require.Equal(t, "2026-12-06", details.AppliedOn.String())
-		require.Equal(t, s.Plan().ProductID, details.ProductID)
+		require.Equal(t, s.Plan().Products, details.Products)
 	})
 }
 

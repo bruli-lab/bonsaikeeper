@@ -139,17 +139,52 @@
 </form>
 {{end}}
 
+{{define "product_names"}}{{range $i, $pr := .}}{{if $i}} + {{end}}{{$pr.Name}}{{with $pr.Brand}} <span class="bk-product-meta">{{.}}</span>{{end}}{{end}}{{end}}
+
+{{define "product_meta"}}{{$p := index . 0}}{{$products := index . 1}}{{$method := index . 2}}
+<p class="bk-application-meta">
+    {{range $products.Types}}<span class="badge bk-badge-{{.}}">{{$p.T (print "product.kind." .)}}</span>{{end}}
+    <span>{{$p.T (print "product.method." $method)}}</span>
+    {{if eq (len $products) 1}}{{with (index $products 0).Dose}}<span>· {{.}}</span>{{end}}{{end}}
+</p>
+{{if gt (len $products) 1}}<ul class="bk-application-products">{{range $products}}<li>{{.Name}}{{with .Dose}} · {{.}}{{end}}</li>{{end}}</ul>{{end}}
+{{end}}
+
+{{define "product_rows"}}{{$p := index . 0}}{{$rows := index . 1}}
+<fieldset class="bk-products" data-products data-max="{{$rows.Max}}">
+    <legend class="form-label">{{$p.T "field.products"}}</legend>
+    {{range $rows.Rows}}<div class="bk-product-row" data-product-row>
+        <div class="bk-product-pick">
+            <label class="visually-hidden" for="product-{{.Index}}">{{$p.T "field.product"}}</label>
+            <select class="form-select" id="product-{{.Index}}" name="product"{{if eq .Index 0}} required{{end}} aria-describedby="product-dose-{{.Index}}">
+                <option value=""{{if .Empty}} selected{{end}}>{{$p.T "applications.choose_product"}}</option>
+                {{with .Mine}}<optgroup label="{{$p.T "applications.my_products"}}">
+                    {{range .}}<option value="{{.ID}}" data-dose="{{.Dose}}" data-methods="{{.Methods}}"{{if .Selected}} selected{{end}}>{{.Name}}</option>{{end}}
+                </optgroup>{{end}}
+                {{with .Others}}<optgroup label="{{$p.T "applications.other_products"}}">
+                    {{range .}}<option value="{{.ID}}" data-dose="{{.Dose}}" data-methods="{{.Methods}}"{{if .Selected}} selected{{end}}>{{.Name}}</option>{{end}}
+                </optgroup>{{end}}
+            </select>
+            <div class="form-text" id="product-dose-{{.Index}}" data-dose-hint="{{$p.T "applications.product_dose"}}"></div>
+        </div>
+        <div class="bk-product-dose">
+            <label class="visually-hidden" for="dose-{{.Index}}">{{$p.T "field.dose"}}</label>
+            <input type="text" class="form-control" id="dose-{{.Index}}" name="dose" value="{{.Dose}}" maxlength="80" placeholder="{{$p.T "field.dose"}}">
+        </div>
+        <button type="button" class="btn btn-outline-secondary bk-product-remove" data-remove-product hidden aria-label="{{$p.T "applications.remove_product"}}" title="{{$p.T "applications.remove_product"}}"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
+    </div>{{end}}
+    <button type="button" class="btn btn-sm btn-outline-secondary bk-product-add" data-add-product hidden><i class="bi bi-plus-lg" aria-hidden="true"></i> {{$p.T "applications.add_product"}}</button>
+    <div class="form-text">{{$p.T "applications.products_hint" $rows.Max}}</div>
+</fieldset>
+{{end}}
+
 {{define "application_card"}}{{$p := index . 0}}{{$a := index . 1}}
 <article class="bk-panel bk-application">
     <header>
-        <a class="bk-application-title" href="/applications/{{$a.ID}}">{{$a.Product}}{{with $a.Brand}} <span class="bk-product-meta">{{.}}</span>{{end}}</a>
+        <a class="bk-application-title" href="/applications/{{$a.ID}}">{{template "product_names" $a.Products}}</a>
         <time datetime="{{$a.AppliedOn}}">{{$a.Date}}</time>
     </header>
-    <p class="bk-application-meta">
-        {{with $a.Type}}<span class="badge bk-badge-{{.}}">{{$p.T (print "product.kind." .)}}</span>{{end}}
-        <span>{{$p.T (print "product.method." $a.Method)}}</span>
-        {{with $a.Dose}}<span>· {{.}}</span>{{end}}
-    </p>
+    {{template "product_meta" (list $p $a.Products $a.Method)}}
     <p class="bk-application-species"><i class="bi bi-flower1" aria-hidden="true"></i> {{range $i, $s := $a.Species}}{{if $i}}, {{end}}{{$s.Name}}{{end}}</p>
     <details class="bk-application-trees">
         <summary>{{$p.T "applications.trees_count" (len $a.Trees)}}</summary>
@@ -217,14 +252,10 @@
 {{define "schedule_card"}}{{$p := index . 0}}{{$s := index . 1}}
 <article class="bk-panel bk-application bk-schedule{{if $s.Overdue}} bk-schedule-overdue{{end}}{{if $s.Paused}} bk-schedule-paused{{end}}">
     <header>
-        <a class="bk-application-title" href="/schedules/{{$s.ID}}">{{$s.Product}}{{with $s.Brand}} <span class="bk-product-meta">{{.}}</span>{{end}}</a>
+        <a class="bk-application-title" href="/schedules/{{$s.ID}}">{{template "product_names" $s.Products}}</a>
         <time datetime="{{$s.DueOn}}">{{$s.Date}}</time>
     </header>
-    <p class="bk-application-meta">
-        {{with $s.Type}}<span class="badge bk-badge-{{.}}">{{$p.T (print "product.kind." .)}}</span>{{end}}
-        <span>{{$p.T (print "product.method." $s.Method)}}</span>
-        {{with $s.Dose}}<span>· {{.}}</span>{{end}}
-    </p>
+    {{template "product_meta" (list $p $s.Products $s.Method)}}
     <p class="bk-schedule-repeat"><i class="bi bi-arrow-repeat" aria-hidden="true"></i> {{$s.Repeat}}{{if $s.PostponedTo}} · <span class="bk-postponed">{{$p.T "schedules.postponed"}}</span>{{end}}{{if $s.Paused}} · {{$p.T "schedules.paused"}}{{end}}</p>
     <p class="bk-application-species"><i class="bi bi-flower1" aria-hidden="true"></i> {{range $i, $sp := $s.Species}}{{if $i}}, {{end}}{{$sp.Name}}{{end}}</p>
     <details class="bk-application-trees">

@@ -62,7 +62,7 @@ func TestApplications(t *testing.T) {
 		page = owner.Get(t, app.BaseURL+"/applications/new?species="+juniper)
 		require.Contains(t, page.Body, `value="`+juniper+`" checked>`)
 		require.Contains(t, page.Body, "Arbres (1): Savina gran")
-		calcium, sulfatodyo := productOption(t, page.Body, "Calci"), productOption(t, page.Body, "Sulfatodyo")
+		calcium, sulfatodyo, bioRend := productOption(t, page.Body, "Calci"), productOption(t, page.Body, "Sulfatodyo"), productOption(t, page.Body, "Bio-Rend")
 
 		page = owner.Post(t, app.BaseURL+"/applications/new", url.Values{
 			"applied_on": {day.AddDate(0, 0, 1).Format(time.DateOnly)}, "product": {calcium}, "method": {"watering"}, "species": {juniper},
@@ -84,10 +84,16 @@ func TestApplications(t *testing.T) {
 
 		newJuniper := addTree(t, owner, app, "Savina nova", juniper, "active")
 		page = owner.Post(t, app.BaseURL+"/applications/new", url.Values{
-			"applied_on": {todayDate}, "product": {sulfatodyo}, "method": {"spray"}, "species": {juniper},
+			"applied_on": {todayDate}, "product": {sulfatodyo, bioRend, sulfatodyo}, "dose": {"2 g/L", "1 ml/L", ""}, "method": {"spray"}, "species": {juniper},
+		})
+		require.Equal(t, http.StatusUnprocessableEntity, page.Status)
+		require.Contains(t, page.Body, "Has posat el mateix producte dues vegades.")
+		page = owner.Post(t, app.BaseURL+"/applications/new", url.Values{
+			"applied_on": {todayDate}, "product": {sulfatodyo, "", bioRend}, "dose": {"2 g/L", "", "1 ml/L"}, "method": {"spray"}, "species": {juniper},
 		})
 		require.Equal(t, "/applications?saved=logged", page.Path)
-		sulfatodyoApplication := applicationOf(t, page.Body, "Sulfatodyo")
+		sulfatodyoApplication := applicationOf(t, page.Body, "Sulfatodyo + Bio-Rend")
+		require.Contains(t, page.Body, `<ul class="bk-application-products"><li>Sulfatodyo · 2 g/L</li><li>Bio-Rend · 1 ml/L</li></ul>`)
 		require.Less(t, strings.Index(page.Body, sulfatodyoApplication), strings.Index(page.Body, calciumApplication))
 
 		require.Contains(t, treeApplications(owner.Get(t, app.BaseURL+"/trees/"+bigJuniper).Body), `Aplicacions <span class="bk-count">2</span>`)
@@ -108,6 +114,14 @@ func TestApplications(t *testing.T) {
 		require.Contains(t, page.Body, calciumApplication)
 		page = owner.Get(t, app.BaseURL+"/applications?product="+sulfatodyo+"&to="+yesterday)
 		require.Contains(t, page.Body, "Cap aplicació no coincideix amb els filtres.")
+		page = owner.Get(t, app.BaseURL+"/applications?product="+bioRend)
+		require.Contains(t, page.Body, "Aplicacions trobades: 1")
+		require.Contains(t, page.Body, sulfatodyoApplication)
+		page = owner.Get(t, app.BaseURL+"/applications/"+sulfatodyoApplication)
+		require.Contains(t, page.Body, `id="dose-0" name="dose" value="2 g/L"`)
+		require.Contains(t, page.Body, `id="dose-1" name="dose" value="1 ml/L"`)
+		page = owner.Post(t, app.BaseURL+"/products/"+bioRend+"/delete", url.Values{})
+		require.NotEqual(t, http.StatusSeeOther, page.Status)
 		page = owner.Get(t, app.BaseURL+"/applications?from="+yesterday+"&to="+yesterday)
 		require.Contains(t, page.Body, "Aplicacions trobades: 1")
 		require.Contains(t, page.Body, calciumApplication)

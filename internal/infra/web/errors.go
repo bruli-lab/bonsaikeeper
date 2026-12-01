@@ -59,6 +59,8 @@ var formErrors = []struct {
 	{err: tree.ErrInvalidStatus, key: "error.tree.status"},
 	{err: tree.ErrInvalidNotes, key: "error.tree.notes"},
 	{err: care.ErrInvalidProduct, key: "error.application.product"},
+	{err: care.ErrDuplicateProduct, key: "error.application.duplicate_product"},
+	{err: care.ErrTooManyProducts, key: "error.application.too_many_products"},
 	{err: care.ErrInvalidAppliedOn, key: "error.application.applied_on"},
 	{err: care.ErrInvalidMethod, key: "error.application.method"},
 	{err: care.ErrInvalidDose, key: "error.application.dose"},

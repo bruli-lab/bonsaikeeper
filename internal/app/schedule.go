@@ -11,12 +11,11 @@ import (
 )
 
 type ScheduleInput struct {
-	ProductID uuid.UUID
-	Method    string
-	Dose      string
-	Notes     string
-	NextOn    string
-	Repeat    RepeatInput
+	Products []ProductDoseInput
+	Method   string
+	Notes    string
+	NextOn   string
+	Repeat   RepeatInput
 }
 
 type RepeatInput struct {
@@ -30,12 +29,8 @@ type RepeatInput struct {
 
 type ScheduleView struct {
 	ID          uuid.UUID
-	ProductID   uuid.UUID
-	Product     string
-	Brand       string
-	Type        string
+	Products    ProductDoses
 	Method      string
-	Dose        string
 	Notes       string
 	Species     []NamedRef
 	Trees       []NamedRef
@@ -59,14 +54,11 @@ type schedulePlan struct {
 }
 
 func (in *ScheduleInput) parse() (schedulePlan, error) {
-	if in.ProductID == uuid.Nil {
-		return schedulePlan{}, care.ErrInvalidProduct
-	}
-	method, err := care.ParseMethod(in.Method)
+	products, err := parseProducts(in.Products)
 	if err != nil {
 		return schedulePlan{}, err
 	}
-	dose, err := care.ParseDose(in.Dose)
+	method, err := care.ParseMethod(in.Method)
 	if err != nil {
 		return schedulePlan{}, err
 	}
@@ -82,7 +74,7 @@ func (in *ScheduleInput) parse() (schedulePlan, error) {
 	if err != nil {
 		return schedulePlan{}, care.ErrInvalidNextOn
 	}
-	return schedulePlan{plan: care.Plan{ProductID: in.ProductID, Method: method, Dose: dose, Notes: notes}, repeat: repeat, nextOn: nextOn}, nil
+	return schedulePlan{plan: care.Plan{Products: products, Method: method, Notes: notes}, repeat: repeat, nextOn: nextOn}, nil
 }
 
 func (in *RepeatInput) repeat() (care.Repeat, error) {
@@ -115,7 +107,7 @@ func (w scheduleWriter) prepare(ctx context.Context, ownerID uuid.UUID, input *S
 	if err != nil {
 		return schedulePlan{}, time.Time{}, err
 	}
-	if err := checkVisibleProduct(ctx, w.products, ownerID, parsed.plan.ProductID); err != nil {
+	if err := checkVisibleProducts(ctx, w.products, ownerID, parsed.plan.Products); err != nil {
 		return schedulePlan{}, time.Time{}, err
 	}
 	return parsed, now, nil
@@ -145,7 +137,7 @@ func (n *applicationNames) scheduleView(s *care.Schedule) ScheduleView {
 	p := s.Plan()
 	r := s.Repeat()
 	v := ScheduleView{
-		ID: s.ID(), ProductID: p.ProductID, Method: p.Method.String(), Dose: p.Dose.String(), Notes: p.Notes.String(),
+		ID: s.ID(), Products: n.productViews(p.Products), Method: p.Method.String(), Notes: p.Notes.String(),
 		Species: n.refs(s.SpeciesIDs(), n.species), Unit: r.Unit().String(), Every: r.Every(), MonthBy: r.MonthBy().String(),
 		EndsOn: r.EndsOn().String(), Count: r.Count(), StartOn: s.StartOn().String(), NextOn: s.NextOn().String(), DueOn: s.DueOn().String(),
 		PostponedTo: s.PostponedTo().String(), Paused: s.Paused(),
@@ -158,10 +150,6 @@ func (n *applicationNames) scheduleView(s *care.Schedule) ScheduleView {
 		treeIDs = append(treeIDs, n.active[id]...)
 	}
 	v.Trees = n.refs(treeIDs, n.trees)
-	if pr, ok := n.products[p.ProductID]; ok {
-		pd := pr.Details()
-		v.Product, v.Brand, v.Type = pd.Name.String(), pd.Brand.String(), pd.Type.String()
-	}
 	return v
 }
 
@@ -176,6 +164,6 @@ func (n *applicationNames) sortSchedules(views []ScheduleView) {
 		case a.DueOn != b.DueOn:
 			return strings.Compare(a.DueOn, b.DueOn)
 		}
-		return n.collator.CompareString(a.Product, b.Product)
+		return n.collator.CompareString(a.Products.Names(), b.Products.Names())
 	})
 }

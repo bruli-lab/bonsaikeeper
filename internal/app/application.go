@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/care"
@@ -15,11 +16,15 @@ import (
 	"golang.org/x/text/language"
 )
 
-type ApplicationInput struct {
+type ProductDoseInput struct {
 	ProductID uuid.UUID
+	Dose      string
+}
+
+type ApplicationInput struct {
+	Products  []ProductDoseInput
 	AppliedOn string
 	Method    string
-	Dose      string
 	Notes     string
 }
 
@@ -28,23 +33,84 @@ type NamedRef struct {
 	Name string
 }
 
+type ProductDoseView struct {
+	ID    uuid.UUID
+	Name  string
+	Brand string
+	Type  string
+	Dose  string
+}
+
+type ProductDoses []ProductDoseView
+
+func (p ProductDoses) Names() string {
+	names := make([]string, 0, len(p))
+	for _, v := range p {
+		names = append(names, v.Name)
+	}
+	return strings.Join(names, " + ")
+}
+
+func (p ProductDoses) Types() []string {
+	var types []string
+	for _, v := range p {
+		if v.Type != "" && !slices.Contains(types, v.Type) {
+			types = append(types, v.Type)
+		}
+	}
+	return types
+}
+
+func (p ProductDoses) Has(match func(v *ProductDoseView) bool) bool {
+	for i := range p {
+		if match(&p[i]) {
+			return true
+		}
+	}
+	return false
+}
+
 type ApplicationView struct {
 	ID        uuid.UUID
 	AppliedOn string
-	ProductID uuid.UUID
-	Product   string
-	Brand     string
-	Type      string
+	Products  ProductDoses
 	Method    string
-	Dose      string
 	Notes     string
 	Species   []NamedRef
 	Trees     []NamedRef
 }
 
+func parseProducts(inputs []ProductDoseInput) ([]care.ProductDose, error) {
+	products := make([]care.ProductDose, 0, len(inputs))
+	for _, in := range inputs {
+		if in.ProductID == uuid.Nil {
+			return nil, care.ErrInvalidProduct
+		}
+		dose, err := care.ParseDose(in.Dose)
+		if err != nil {
+			return nil, err
+		}
+		products = append(products, care.ProductDose{ProductID: in.ProductID, Dose: dose})
+	}
+	if len(products) == 0 {
+		return nil, care.ErrInvalidProduct
+	}
+	return products, nil
+}
+
+func checkVisibleProducts(ctx context.Context, repo ProductRepository, ownerID uuid.UUID, products []care.ProductDose) error {
+	for _, p := range products {
+		if err := checkVisibleProduct(ctx, repo, ownerID, p.ProductID); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func (in *ApplicationInput) details() (care.Details, error) {
-	if in.ProductID == uuid.Nil {
-		return care.Details{}, care.ErrInvalidProduct
+	products, err := parseProducts(in.Products)
+	if err != nil {
+		return care.Details{}, err
 	}
 	appliedOn, err := care.ParseDate(in.AppliedOn)
 	if err != nil {
@@ -54,15 +120,11 @@ func (in *ApplicationInput) details() (care.Details, error) {
 	if err != nil {
 		return care.Details{}, err
 	}
-	dose, err := care.ParseDose(in.Dose)
-	if err != nil {
-		return care.Details{}, err
-	}
 	notes, err := care.ParseNotes(in.Notes)
 	if err != nil {
 		return care.Details{}, err
 	}
-	return care.Details{ProductID: in.ProductID, AppliedOn: appliedOn, Method: method, Dose: dose, Notes: notes}, nil
+	return care.Details{Products: products, AppliedOn: appliedOn, Method: method, Notes: notes}, nil
 }
 
 type applicationWriter struct {
@@ -80,7 +142,7 @@ func (w applicationWriter) prepare(ctx context.Context, ownerID uuid.UUID, input
 	if err != nil {
 		return care.Details{}, time.Time{}, err
 	}
-	if err := checkVisibleProduct(ctx, w.products, ownerID, details.ProductID); err != nil {
+	if err := checkVisibleProducts(ctx, w.products, ownerID, details.Products); err != nil {
 		return care.Details{}, time.Time{}, err
 	}
 	return details, now, nil
@@ -192,14 +254,23 @@ func (n *applicationNames) refs(ids []uuid.UUID, names map[uuid.UUID]string) []N
 func (n *applicationNames) view(a *care.Application) ApplicationView {
 	d := a.Details()
 	v := ApplicationView{
-		ID: a.ID(), AppliedOn: d.AppliedOn.String(), ProductID: d.ProductID, Method: d.Method.String(), Dose: d.Dose.String(), Notes: d.Notes.String(),
+		ID: a.ID(), AppliedOn: d.AppliedOn.String(), Products: n.productViews(d.Products), Method: d.Method.String(), Notes: d.Notes.String(),
 		Species: n.refs(a.SpeciesIDs(), n.species), Trees: n.refs(a.TreeIDs(), n.trees),
 	}
-	if p, ok := n.products[d.ProductID]; ok {
-		pd := p.Details()
-		v.Product, v.Brand, v.Type = pd.Name.String(), pd.Brand.String(), pd.Type.String()
-	}
 	return v
+}
+
+func (n *applicationNames) productViews(products []care.ProductDose) ProductDoses {
+	views := make(ProductDoses, 0, len(products))
+	for _, p := range products {
+		v := ProductDoseView{ID: p.ProductID, Dose: p.Dose.String()}
+		if pr, ok := n.products[p.ProductID]; ok {
+			pd := pr.Details()
+			v.Name, v.Brand, v.Type = pd.Name.String(), pd.Brand.String(), pd.Type.String()
+		}
+		views = append(views, v)
+	}
+	return views
 }
 
 func activeTreesOf(trees []*tree.Tree, speciesIDs []uuid.UUID) (treeIDs, withTrees []uuid.UUID) {

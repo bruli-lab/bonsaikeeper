@@ -28,7 +28,7 @@
                 <span class="bk-species-text">
                     <span class="bk-species-name">{{.Name}}</span>
                     <span class="bk-species-scientific">{{.Species}}</span>
-                    {{with .Care}}<span class="bk-product-meta"><time datetime="{{.AppliedOn}}">{{.Date}}</time> · {{.Product}}</span>{{else}}<span class="bk-product-meta bk-no-care">{{$.T "home.no_care"}}</span>{{end}}
+                    {{with .Care}}<span class="bk-product-meta"><time datetime="{{.AppliedOn}}">{{.Date}}</time> · {{.Products.Names}}</span>{{else}}<span class="bk-product-meta bk-no-care">{{$.T "home.no_care"}}</span>{{end}}
                 </span>
             </a>
         </li>{{end}}

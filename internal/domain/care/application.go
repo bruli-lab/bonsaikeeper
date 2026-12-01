@@ -9,11 +9,16 @@ import (
 )
 
 type Details struct {
-	ProductID uuid.UUID
+	Products  []ProductDose
 	AppliedOn Date
 	Method    product.Method
-	Dose      Dose
 	Notes     Notes
+}
+
+func (d *Details) clone() Details {
+	c := *d
+	c.Products = slices.Clone(d.Products)
+	return c
 }
 
 type Data struct {
@@ -51,12 +56,12 @@ func New(id, ownerID uuid.UUID, details *Details, speciesIDs, treeIDs []uuid.UUI
 	if len(trees) == 0 {
 		return nil, ErrNoTrees
 	}
-	return &Application{id: id, ownerID: ownerID, details: *details, speciesIDs: species, treeIDs: trees, createdAt: now, updatedAt: now}, nil
+	return &Application{id: id, ownerID: ownerID, details: details.clone(), speciesIDs: species, treeIDs: trees, createdAt: now, updatedAt: now}, nil
 }
 
 func Restore(data *Data) *Application {
 	return &Application{
-		id: data.ID, ownerID: data.OwnerID, details: data.Details, speciesIDs: slices.Clone(data.SpeciesIDs), treeIDs: slices.Clone(data.TreeIDs),
+		id: data.ID, ownerID: data.OwnerID, details: data.Details.clone(), speciesIDs: slices.Clone(data.SpeciesIDs), treeIDs: slices.Clone(data.TreeIDs),
 		createdAt: data.CreatedAt, updatedAt: data.UpdatedAt,
 	}
 }
@@ -67,7 +72,7 @@ func (a *Application) OwnerID() uuid.UUID { return a.ownerID }
 
 func (a *Application) OwnedBy(userID uuid.UUID) bool { return a.ownerID == userID }
 
-func (a *Application) Details() Details { return a.details }
+func (a *Application) Details() Details { return a.details.clone() }
 
 func (a *Application) SpeciesIDs() []uuid.UUID { return slices.Clone(a.speciesIDs) }
 
@@ -83,16 +88,16 @@ func (a *Application) Update(details *Details, now time.Time) error {
 	if err := details.validate(now); err != nil {
 		return err
 	}
-	a.details = *details
+	a.details = details.clone()
 	a.updatedAt = now
 	return nil
 }
 
 func (d *Details) validate(now time.Time) error {
-	switch {
-	case d.ProductID == uuid.Nil:
-		return ErrInvalidProduct
-	case d.AppliedOn.IsZero() || d.AppliedOn.After(DateOf(now)):
+	if err := validateProducts(d.Products); err != nil {
+		return err
+	}
+	if d.AppliedOn.IsZero() || d.AppliedOn.After(DateOf(now)) {
 		return ErrInvalidAppliedOn
 	}
 	_, err := ParseMethod(d.Method.String())

@@ -112,7 +112,8 @@ func TestApplicationRepository(t *testing.T) {
 
 		later := fixtures.CreatedAt.AddDate(1, 0, 1)
 		details := fixtures.ApplicationBuilder{
-			ProductID: new(w.calcium.ID()), AppliedOn: new("2026-11-29"), Method: new(product.Watering), Dose: new(""), Notes: new(""),
+			AppliedOn: new("2026-11-29"), Method: new(product.Watering), Notes: new(""),
+			Products: new([]care.ProductDose{fixtures.ProductDose(w.soap.ID(), "2 ml/L"), fixtures.ProductDose(w.calcium.ID(), "")}),
 		}.Details()
 		require.NoError(t, both.Update(&details, later))
 		require.NoError(t, repo.Update(t.Context(), both))
@@ -121,6 +122,15 @@ func TestApplicationRepository(t *testing.T) {
 		require.Equal(t, details, found.Details())
 		require.True(t, later.Equal(found.UpdatedAt()))
 		require.Len(t, found.TreeIDs(), 2)
+		repeated := details
+		repeated.Products = []care.ProductDose{details.Products[0], details.Products[0]}
+		require.NoError(t, both.Update(&details, later))
+		require.ErrorIs(t, repo.Update(t.Context(), care.Restore(&care.Data{
+			ID: both.ID(), OwnerID: w.owner, Details: repeated, SpeciesIDs: both.SpeciesIDs(), TreeIDs: both.TreeIDs(), CreatedAt: later, UpdatedAt: later,
+		})), care.ErrDuplicateProduct)
+		found, err = repo.FindByID(t.Context(), both.ID())
+		require.NoError(t, err)
+		require.Equal(t, details, found.Details())
 
 		require.NoError(t, postgres.NewTreeRepository(w.pool, tracer()).Delete(t.Context(), w.bigJuniper.ID()))
 		found, err = repo.FindByID(t.Context(), both.ID())

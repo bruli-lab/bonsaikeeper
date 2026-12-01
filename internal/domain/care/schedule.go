@@ -9,10 +9,9 @@ import (
 )
 
 type Plan struct {
-	ProductID uuid.UUID
-	Method    product.Method
-	Dose      Dose
-	Notes     Notes
+	Products []ProductDose
+	Method   product.Method
+	Notes    Notes
 }
 
 type ScheduleData struct {
@@ -48,6 +47,7 @@ func NewSchedule(id, ownerID uuid.UUID, plan *Plan, speciesIDs []uuid.UUID, repe
 func RestoreSchedule(data *ScheduleData) *Schedule {
 	d := *data
 	d.SpeciesIDs = slices.Clone(data.SpeciesIDs)
+	d.Plan.Products = slices.Clone(data.Plan.Products)
 	return &Schedule{data: d}
 }
 
@@ -57,7 +57,11 @@ func (s *Schedule) OwnerID() uuid.UUID { return s.data.OwnerID }
 
 func (s *Schedule) OwnedBy(userID uuid.UUID) bool { return s.data.OwnerID == userID }
 
-func (s *Schedule) Plan() Plan { return s.data.Plan }
+func (s *Schedule) Plan() Plan {
+	p := s.data.Plan
+	p.Products = slices.Clone(p.Products)
+	return p
+}
 
 func (s *Schedule) SpeciesIDs() []uuid.UUID { return slices.Clone(s.data.SpeciesIDs) }
 
@@ -136,12 +140,12 @@ func (s *Schedule) SetPaused(paused bool, now time.Time) {
 
 func (s *Schedule) Details(appliedOn Date) Details {
 	p := s.data.Plan
-	return Details{ProductID: p.ProductID, AppliedOn: appliedOn, Method: p.Method, Dose: p.Dose, Notes: p.Notes}
+	return Details{Products: slices.Clone(p.Products), AppliedOn: appliedOn, Method: p.Method, Notes: p.Notes}
 }
 
 func (s *Schedule) set(plan *Plan, speciesIDs []uuid.UUID, repeat Repeat, nextOn Date, now time.Time) error {
-	if plan.ProductID == uuid.Nil {
-		return ErrInvalidProduct
+	if err := validateProducts(plan.Products); err != nil {
+		return err
 	}
 	if _, err := ParseMethod(plan.Method.String()); err != nil {
 		return err
@@ -157,6 +161,7 @@ func (s *Schedule) set(plan *Plan, speciesIDs []uuid.UUID, repeat Repeat, nextOn
 		return ErrInvalidSpecies
 	}
 	s.data.Plan, s.data.SpeciesIDs, s.data.Repeat = *plan, species, repeat
+	s.data.Plan.Products = slices.Clone(plan.Products)
 	s.data.StartOn, s.data.NextOn, s.data.PostponedTo = nextOn, nextOn, Date{}
 	s.data.UpdatedAt = now
 	return nil

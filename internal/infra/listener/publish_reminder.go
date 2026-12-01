@@ -57,9 +57,9 @@ func (p *PublishReminder) Listen(ctx context.Context, ev event.Event) error {
 func (p *PublishReminder) reminder(due *app.ReminderDue) *Reminder {
 	localizer := p.bundle.Localizer(due.Locale, "")
 	s := &due.Schedule
-	title := firstPrefix + s.Product
+	title := firstPrefix + s.Products.Names()
 	if due.Repeated {
-		title = repeatPrefix + s.Product
+		title = repeatPrefix + s.Products.Names()
 	}
 	r := &Reminder{
 		Topic: due.Topic, Title: title, Body: reminderBody(localizer, s), ScheduleID: s.ID, OwnerID: due.OwnerID, DueOn: s.DueOn,
@@ -74,10 +74,19 @@ func (p *PublishReminder) reminder(due *app.ReminderDue) *Reminder {
 func reminderBody(localizer i18n.Localizer, s *app.ScheduleView) string {
 	var lines []string
 	method := localizer.T("product.method." + s.Method)
-	if s.Dose != "" {
-		method += " · " + s.Dose
+	if len(s.Products) == 1 && s.Products[0].Dose != "" {
+		method += " · " + s.Products[0].Dose
 	}
 	lines = append(lines, escape(method))
+	if len(s.Products) > 1 {
+		for _, p := range s.Products {
+			line := p.Name
+			if p.Dose != "" {
+				line += " · " + p.Dose
+			}
+			lines = append(lines, escape(line))
+		}
+	}
 	if names := refNames(s.Species); names != "" {
 		lines = append(lines, localizer.T("reminder.species", escape(names)))
 	}

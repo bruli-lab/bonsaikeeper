@@ -179,33 +179,87 @@ document.querySelectorAll("[data-autosubmit-button]").forEach(button => {
     button.hidden = true;
 });
 
-function syncApplicationProduct(form) {
-    const option = form.querySelector("select[name=product]")?.selectedOptions[0];
-    const hint = form.querySelector("[data-dose-hint]");
-    if (!option || !option.value || !hint) {
-        return;
+function showDoseHint(row) {
+    const option = row.querySelector("select[name=product]")?.selectedOptions[0];
+    const hint = row.querySelector("[data-dose-hint]");
+    if (hint) {
+        hint.textContent = option?.value && option.dataset.dose ? hint.dataset.doseHint.replace("%s", option.dataset.dose) : "";
     }
-    hint.textContent = option.dataset.dose ? hint.dataset.doseHint.replace("%s", option.dataset.dose) : "";
+}
+
+function syncApplicationProduct(form, row) {
+    showDoseHint(row);
+    const option = row.querySelector("select[name=product]")?.selectedOptions[0];
     const method = form.querySelector("select[name=method]");
-    const methods = (option.dataset.methods || "").split(" ").filter(Boolean);
-    if (method && methods.length > 0 && !methods.includes(method.value)) {
+    const methods = (option?.dataset.methods || "").split(" ").filter(Boolean);
+    if (option?.value && method && methods.length > 0 && !methods.includes(method.value)) {
         method.value = methods[0];
     }
 }
 
+function syncProductButtons(fieldset) {
+    const rows = fieldset.querySelectorAll("[data-product-row]");
+    fieldset.querySelector("[data-add-product]").hidden = rows.length >= Number(fieldset.dataset.max);
+    rows.forEach((row, index) => {
+        row.querySelector("[data-remove-product]").hidden = rows.length === 1;
+        row.querySelector("select[name=product]").required = index === 0;
+    });
+}
+
+function addProductRow(fieldset) {
+    const rows = fieldset.querySelectorAll("[data-product-row]");
+    const last = rows[rows.length - 1];
+    const row = last.cloneNode(true);
+    const index = String(Number(fieldset.dataset.next || rows.length));
+    fieldset.dataset.next = String(Number(index) + 1);
+    row.querySelectorAll("[id]").forEach(element => {
+        element.id = element.id.replace(/-\d+$/, "-" + index);
+    });
+    row.querySelectorAll("label[for]").forEach(label => {
+        label.htmlFor = label.htmlFor.replace(/-\d+$/, "-" + index);
+    });
+    row.querySelectorAll("[aria-describedby]").forEach(element => {
+        element.setAttribute("aria-describedby", element.getAttribute("aria-describedby").replace(/-\d+$/, "-" + index));
+    });
+    const select = row.querySelector("select[name=product]");
+    select.querySelectorAll("option").forEach(option => {
+        option.selected = option.value === "";
+    });
+    row.querySelector("input[name=dose]").value = "";
+    showDoseHint(row);
+    last.after(row);
+    syncProductButtons(fieldset);
+    select.focus();
+}
+
 document.addEventListener("change", event => {
     const form = event.target.closest("form[data-application-form]");
-    if (form && event.target.matches("select[name=product]")) {
-        syncApplicationProduct(form);
+    const row = event.target.closest("[data-product-row]");
+    if (form && row && event.target.matches("select[name=product]")) {
+        syncApplicationProduct(form, row);
     }
 });
 
-document.querySelectorAll("form[data-application-form]").forEach(form => {
-    const hint = form.querySelector("[data-dose-hint]");
-    const option = form.querySelector("select[name=product]")?.selectedOptions[0];
-    if (hint && option?.value && option.dataset.dose) {
-        hint.textContent = hint.dataset.doseHint.replace("%s", option.dataset.dose);
+document.addEventListener("click", event => {
+    const fieldset = event.target.closest("[data-products]");
+    if (!fieldset) {
+        return;
     }
+    if (event.target.closest("[data-add-product]")) {
+        addProductRow(fieldset);
+        return;
+    }
+    const remove = event.target.closest("[data-remove-product]");
+    if (remove && fieldset.querySelectorAll("[data-product-row]").length > 1) {
+        remove.closest("[data-product-row]").remove();
+        syncProductButtons(fieldset);
+        fieldset.querySelector("select[name=product]").focus();
+    }
+});
+
+document.querySelectorAll("[data-products]").forEach(fieldset => {
+    fieldset.querySelectorAll("[data-product-row]").forEach(showDoseHint);
+    syncProductButtons(fieldset);
 });
 
 const fill = (template, ...args) => {
