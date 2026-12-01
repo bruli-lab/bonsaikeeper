@@ -333,6 +333,11 @@ func TestHandler_ScheduleActions(t *testing.T) {
 			expectedCommand: app.PostponeScheduleCmd{ID: overdue.ID, To: "2026-12-02"},
 		},
 		{
+			name: "a schedule postponed from the home page", path: schedulePath(overdue.ID, "/postpone"), form: url.Values{"to": {"2026-12-02"}, "back": {"home"}},
+			command: app.PostponeScheduleCmdName, expectedStatus: http.StatusSeeOther, expectedLocation: "/?saved=postponed",
+			expectedCommand: app.PostponeScheduleCmd{ID: overdue.ID, To: "2026-12-02"},
+		},
+		{
 			name: "a schedule postponed with the back address of a tree out of the schedule", path: schedulePath(overdue.ID, "/postpone"),
 			form:    url.Values{"to": {"2026-12-02"}, "back": {"tree:" + uuid.NewString()}},
 			command: app.PostponeScheduleCmdName, expectedStatus: http.StatusSeeOther, expectedLocation: "/schedules?saved=postponed",

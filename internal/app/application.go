@@ -124,6 +124,8 @@ type applicationNames struct {
 	trees    map[uuid.UUID]string
 	active   map[uuid.UUID][]uuid.UUID
 	collator *collate.Collator
+	all      []*tree.Tree
+	byID     map[uuid.UUID]*species.Species
 }
 
 type applicationReader struct {
@@ -152,12 +154,15 @@ func (r applicationReader) names(ctx context.Context, ownerID uuid.UUID, locale 
 		trees:    make(map[uuid.UUID]string, len(trees)),
 		active:   map[uuid.UUID][]uuid.UUID{},
 		collator: collate.New(language.Make(locale), collate.IgnoreCase),
+		all:      trees,
+		byID:     make(map[uuid.UUID]*species.Species, len(all)),
 	}
 	for _, p := range products {
 		names.products[p.ID()] = p
 	}
 	for _, s := range all {
 		names.species[s.ID()] = speciesName(s, locale)
+		names.byID[s.ID()] = s
 	}
 	for _, t := range trees {
 		d := t.Details()

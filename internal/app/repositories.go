@@ -71,6 +71,7 @@ type PhotoRepository interface {
 	FindByTree(ctx context.Context, treeID uuid.UUID) ([]*photo.Photo, error)
 	FindLabel(ctx context.Context, productID uuid.UUID) (*photo.Photo, error)
 	Covers(ctx context.Context, ownerID uuid.UUID) (map[uuid.UUID]uuid.UUID, error)
+	FindLatest(ctx context.Context, ownerID uuid.UUID, limit int) ([]*photo.Photo, error)
 	Add(ctx context.Context, p *photo.Photo) error
 	ReplaceLabel(ctx context.Context, p *photo.Photo) (uuid.UUID, error)
 	Update(ctx context.Context, p *photo.Photo) error

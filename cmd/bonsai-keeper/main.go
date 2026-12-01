@@ -136,6 +136,7 @@ func run() error {
 	queryBus.Subscribe(app.ListTreePhotosQueryName, app.NewListTreePhotos(treeRepo, photoRepo, tracer))
 	queryBus.Subscribe(app.ReadPhotoQueryName, app.NewReadPhoto(productRepo, photoRepo, storage, tracer))
 	queryBus.Subscribe(app.ListApplicationsQueryName, app.NewListApplications(speciesRepo, productRepo, treeRepo, applicationRepo, tracer))
+	queryBus.Subscribe(app.DashboardQueryName, app.NewDashboard(speciesRepo, productRepo, treeRepo, applicationRepo, photoRepo, tracer))
 	queryBus.Subscribe(app.FindApplicationQueryName, app.NewFindApplication(speciesRepo, productRepo, treeRepo, applicationRepo, tracer))
 	queryBus.Subscribe(app.ListSchedulesQueryName, app.NewListSchedules(speciesRepo, productRepo, treeRepo, scheduleRepo, tracer))
 	queryBus.Subscribe(app.FindScheduleQueryName, app.NewFindSchedule(speciesRepo, productRepo, treeRepo, scheduleRepo, tracer))

@@ -15,6 +15,7 @@ import (
 
 const (
 	backAgenda        = "agenda"
+	backHome          = "home"
 	backSchedule      = "schedule"
 	backTree          = "tree:"
 	schedulesPath     = "/schedules"
@@ -313,8 +314,11 @@ func (a *server) updateSchedule(w http.ResponseWriter, r *http.Request) {
 
 func backTarget(r *http.Request, v *app.ScheduleView) string {
 	value := r.PostFormValue("back")
-	if value == backSchedule {
+	switch value {
+	case backSchedule:
 		return schedulesPath + "/" + v.ID.String()
+	case backHome:
+		return "/"
 	}
 	for _, ref := range v.Trees {
 		if value == backTree+ref.ID.String() {
@@ -411,19 +415,4 @@ func (a *server) treeSchedules(r *http.Request, t *app.TreeView) ([]scheduleCard
 	}
 	cards := a.scheduleCards(r, active, backTree+t.ID.String())
 	return cards[:min(len(cards), treeScheduleLimit)], nil
-}
-
-func (a *server) dueSchedules(r *http.Request) (int, error) {
-	views, err := a.listSchedules(r, &app.ListSchedulesQuery{})
-	if err != nil {
-		return 0, err
-	}
-	today := userToday(r)
-	due := 0
-	for i := range views {
-		if !views[i].Paused && views[i].DueOn <= today {
-			due++
-		}
-	}
-	return due, nil
 }

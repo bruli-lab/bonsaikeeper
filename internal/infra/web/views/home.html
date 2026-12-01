@@ -4,7 +4,49 @@
     <h1>{{.T "home.welcome"}}</h1>
     <p class="lead">{{.T "home.intro"}}</p>
 </section>
-{{with .Data}}{{if .Due}}<a class="alert alert-warning bk-due" href="/schedules"><i class="bi bi-bell" aria-hidden="true"></i> {{$.T "home.due" .Due}}</a>{{end}}{{end}}
+{{$d := .Data}}
+{{with $d.Saved}}<div class="alert alert-success" role="status"><i class="bi bi-check-circle" aria-hidden="true"></i> {{.}}</div>{{end}}
+{{if $d.Due}}<a class="alert alert-warning bk-due" href="/schedules"><i class="bi bi-bell" aria-hidden="true"></i> {{.T "home.due" $d.Due}}</a>{{end}}
+<section class="bk-tree-applications bk-home-section" id="week" aria-labelledby="week-title">
+    <div class="bk-section-header">
+        <h2 id="week-title">{{.T "home.week"}} <span class="bk-count">{{len $d.Week}}</span></h2>
+        <a class="btn btn-sm btn-outline-secondary" href="/schedules"><i class="bi bi-calendar2-check" aria-hidden="true"></i> {{.T "home.agenda"}}</a>
+    </div>
+    {{if not $d.Week}}<p class="bk-empty">{{.T "home.week_empty"}}</p>{{end}}
+    <ul class="bk-applications">
+        {{range $d.Week}}<li>{{template "schedule_card" (list $ .)}}</li>{{end}}
+    </ul>
+</section>
+{{if $d.Trees}}<section class="bk-tree-applications bk-home-section" id="last-care" aria-labelledby="last-care-title">
+    <div class="bk-section-header">
+        <h2 id="last-care-title">{{.T "home.last_care"}}</h2>
+    </div>
+    <ul class="bk-species-grid bk-last-care">
+        {{range $d.Trees}}<li>
+            <a class="bk-species bk-tree" href="/trees/{{.ID}}">
+                {{with .Cover}}<img class="bk-tree-thumb" src="/photos/{{.}}/thumb" alt="" loading="lazy">{{else}}<i class="bi bi-tree bk-tree-icon" aria-hidden="true"></i>{{end}}
+                <span class="bk-species-text">
+                    <span class="bk-species-name">{{.Name}}</span>
+                    <span class="bk-species-scientific">{{.Species}}</span>
+                    {{with .Care}}<span class="bk-product-meta"><time datetime="{{.AppliedOn}}">{{.Date}}</time> · {{.Product}}</span>{{else}}<span class="bk-product-meta bk-no-care">{{$.T "home.no_care"}}</span>{{end}}
+                </span>
+            </a>
+        </li>{{end}}
+    </ul>
+</section>{{end}}
+{{if $d.Photos}}<section class="bk-tree-applications bk-home-section" id="latest-photos" aria-labelledby="latest-photos-title">
+    <div class="bk-section-header">
+        <h2 id="latest-photos-title">{{.T "home.latest_photos"}}</h2>
+    </div>
+    <ul class="bk-photo-grid">
+        {{range $d.Photos}}<li>
+            <a class="bk-photo" href="/trees/{{.TreeID}}/photos/{{.ID}}">
+                <img src="/photos/{{.ID}}/thumb" width="{{.ThumbWidth}}" height="{{.ThumbHeight}}" loading="lazy" alt="{{$.T "photos.alt" .Tree .Date}}">
+                <span class="bk-photo-meta"><span>{{.Tree}}</span><span>{{.Date}}</span></span>
+            </a>
+        </li>{{end}}
+    </ul>
+</section>{{end}}
 <section class="bk-modules">
     {{template "module" (list . "bi-tree" "nav.trees" "home.trees" "/trees")}}
     {{template "module" (list . "bi-flower1" "nav.species" "home.species" "/species")}}

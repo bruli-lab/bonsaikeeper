@@ -1741,6 +1741,9 @@ var _ app.PhotoRepository = &PhotoRepositoryMock{}
 //			FindLabelFunc: func(ctx context.Context, productID uuid.UUID) (*photo.Photo, error) {
 //				panic("mock out the FindLabel method")
 //			},
+//			FindLatestFunc: func(ctx context.Context, ownerID uuid.UUID, limit int) ([]*photo.Photo, error) {
+//				panic("mock out the FindLatest method")
+//			},
 //			ReplaceLabelFunc: func(ctx context.Context, p *photo.Photo) (uuid.UUID, error) {
 //				panic("mock out the ReplaceLabel method")
 //			},
@@ -1771,6 +1774,9 @@ type PhotoRepositoryMock struct {
 
 	// FindLabelFunc mocks the FindLabel method.
 	FindLabelFunc func(ctx context.Context, productID uuid.UUID) (*photo.Photo, error)
+
+	// FindLatestFunc mocks the FindLatest method.
+	FindLatestFunc func(ctx context.Context, ownerID uuid.UUID, limit int) ([]*photo.Photo, error)
 
 	// ReplaceLabelFunc mocks the ReplaceLabel method.
 	ReplaceLabelFunc func(ctx context.Context, p *photo.Photo) (uuid.UUID, error)
@@ -1822,6 +1828,15 @@ type PhotoRepositoryMock struct {
 			// ProductID is the productID argument value.
 			ProductID uuid.UUID
 		}
+		// FindLatest holds details about calls to the FindLatest method.
+		FindLatest []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// OwnerID is the ownerID argument value.
+			OwnerID uuid.UUID
+			// Limit is the limit argument value.
+			Limit int
+		}
 		// ReplaceLabel holds details about calls to the ReplaceLabel method.
 		ReplaceLabel []struct {
 			// Ctx is the ctx argument value.
@@ -1843,6 +1858,7 @@ type PhotoRepositoryMock struct {
 	lockFindByID     sync.RWMutex
 	lockFindByTree   sync.RWMutex
 	lockFindLabel    sync.RWMutex
+	lockFindLatest   sync.RWMutex
 	lockReplaceLabel sync.RWMutex
 	lockUpdate       sync.RWMutex
 }
@@ -2060,6 +2076,46 @@ func (mock *PhotoRepositoryMock) FindLabelCalls() []struct {
 	mock.lockFindLabel.RLock()
 	calls = mock.calls.FindLabel
 	mock.lockFindLabel.RUnlock()
+	return calls
+}
+
+// FindLatest calls FindLatestFunc.
+func (mock *PhotoRepositoryMock) FindLatest(ctx context.Context, ownerID uuid.UUID, limit int) ([]*photo.Photo, error) {
+	if mock.FindLatestFunc == nil {
+		panic("PhotoRepositoryMock.FindLatestFunc: method is nil but PhotoRepository.FindLatest was just called")
+	}
+	callInfo := struct {
+		Ctx     context.Context
+		OwnerID uuid.UUID
+		Limit   int
+	}{
+		Ctx:     ctx,
+		OwnerID: ownerID,
+		Limit:   limit,
+	}
+	mock.lockFindLatest.Lock()
+	mock.calls.FindLatest = append(mock.calls.FindLatest, callInfo)
+	mock.lockFindLatest.Unlock()
+	return mock.FindLatestFunc(ctx, ownerID, limit)
+}
+
+// FindLatestCalls gets all the calls that were made to FindLatest.
+// Check the length with:
+//
+//	len(mockedPhotoRepository.FindLatestCalls())
+func (mock *PhotoRepositoryMock) FindLatestCalls() []struct {
+	Ctx     context.Context
+	OwnerID uuid.UUID
+	Limit   int
+} {
+	var calls []struct {
+		Ctx     context.Context
+		OwnerID uuid.UUID
+		Limit   int
+	}
+	mock.lockFindLatest.RLock()
+	calls = mock.calls.FindLatest
+	mock.lockFindLatest.RUnlock()
 	return calls
 }
 

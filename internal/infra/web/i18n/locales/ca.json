@@ -475,5 +475,11 @@
   "reminder.open": "Obre",
   "reminder.species": "Espècies: %s",
   "reminder.trees": "Arbres: %s",
-  "reminder.due": "Programada per al %s"
+  "reminder.due": "Programada per al %s",
+  "home.week": "Aquesta setmana",
+  "home.week_empty": "No hi ha res programat per als pròxims set dies.",
+  "home.agenda": "Agenda",
+  "home.last_care": "Última cura de cada arbre",
+  "home.no_care": "Cap cura registrada",
+  "home.latest_photos": "Últimes fotos"
 }

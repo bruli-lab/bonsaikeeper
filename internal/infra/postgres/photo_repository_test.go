@@ -75,6 +75,12 @@ func TestPhotoRepository_TreePhotos(t *testing.T) {
 		covers, err = repo.Covers(t.Context(), other)
 		require.NoError(t, err)
 		require.Empty(t, covers)
+		latest, err := repo.FindLatest(t.Context(), owner, 2)
+		require.NoError(t, err)
+		require.Equal(t, []uuid.UUID{newer.ID(), single.ID()}, photoIDs(latest))
+		latest, err = repo.FindLatest(t.Context(), other, 2)
+		require.NoError(t, err)
+		require.Empty(t, latest)
 
 		later := fixtures.CreatedAt.Add(time.Hour)
 		first.SetCover(older.ID(), later)
@@ -161,6 +167,9 @@ func TestPhotoRepository_Labels(t *testing.T) {
 		require.Equal(t, second.ID(), label.ID())
 		require.True(t, label.IsLabel())
 		require.Equal(t, uuid.Nil, label.TreeID())
+		latest, err := repo.FindLatest(t.Context(), owner, 8)
+		require.NoError(t, err)
+		require.Empty(t, latest)
 		_, err = repo.FindByID(t.Context(), first.ID())
 		require.ErrorIs(t, err, photo.ErrNotFound)
 

@@ -179,15 +179,6 @@ func (a *server) readyz(w http.ResponseWriter, r *http.Request) {
 	_, _ = w.Write([]byte("ok"))
 }
 
-func (a *server) home(w http.ResponseWriter, r *http.Request) {
-	due, err := a.dueSchedules(r)
-	if err != nil {
-		a.fail(w, r, "Error listing schedules", err)
-		return
-	}
-	a.render(w, r, http.StatusOK, &view{Template: "home.html", Page: pageHome, TitleKey: "home.title", Data: homeData{Due: due}})
-}
-
 func (a *server) notFound(w http.ResponseWriter, r *http.Request) {
 	a.render(w, r, http.StatusNotFound, &view{Template: "not_found.html", TitleKey: "error.not_found.title"})
 }
@@ -312,10 +303,6 @@ func parsePages(funcs template.FuncMap) (map[string]*template.Template, error) {
 		pages[name] = tpl
 	}
 	return pages, nil
-}
-
-type homeData struct {
-	Due int
 }
 
 type view struct {

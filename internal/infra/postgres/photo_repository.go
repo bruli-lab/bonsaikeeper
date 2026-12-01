@@ -69,6 +69,22 @@ func (r *PhotoRepository) FindLabel(ctx context.Context, productID uuid.UUID) (*
 	return p, nil
 }
 
+func (r *PhotoRepository) FindLatest(ctx context.Context, ownerID uuid.UUID, limit int) ([]*photo.Photo, error) {
+	ctx, span := r.tracer.Start(ctx, "PhotoRepository.FindLatest", trace.WithAttributes(attribute.String("user.id", ownerID.String())))
+	defer span.End()
+	rows, err := r.pool.Query(ctx, "SELECT "+photoColumns+" FROM photos WHERE owner_id = $1 AND tree_id IS NOT NULL"+photoOrder+" LIMIT $2", ownerID, limit)
+	if err != nil {
+		return nil, recordError(span, fmt.Errorf("failed to list latest photos: %w", err))
+	}
+	found, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (*photo.Photo, error) { return scanPhoto(row) })
+	if err != nil {
+		return nil, recordError(span, err)
+	}
+	span.SetAttributes(attribute.Int("photos.count", len(found)))
+	span.SetStatus(codes.Ok, "latest photos listed")
+	return found, nil
+}
+
 func (r *PhotoRepository) Covers(ctx context.Context, ownerID uuid.UUID) (map[uuid.UUID]uuid.UUID, error) {
 	ctx, span := r.tracer.Start(ctx, "PhotoRepository.Covers", trace.WithAttributes(attribute.String("user.id", ownerID.String())))
 	defer span.End()

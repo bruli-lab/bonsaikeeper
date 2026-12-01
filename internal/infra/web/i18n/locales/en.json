@@ -475,5 +475,11 @@
   "reminder.open": "Open",
   "reminder.species": "Species: %s",
   "reminder.trees": "Trees: %s",
-  "reminder.due": "Due %s"
+  "reminder.due": "Due %s",
+  "home.week": "This week",
+  "home.week_empty": "Nothing scheduled for the next seven days.",
+  "home.agenda": "Schedule",
+  "home.last_care": "Last care of each tree",
+  "home.no_care": "No care logged",
+  "home.latest_photos": "Latest photos"
 }
