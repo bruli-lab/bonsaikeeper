@@ -173,9 +173,32 @@ func TestHandler_NewApplicationForm(t *testing.T) {
 		require.Contains(t, resp.Body, `id="species-`+nejikan.ID.String()+`" value="`+nejikan.ID.String()+`" checked>`)
 		require.Contains(t, resp.Body, "Arbres (2): Magraner del balcó, Magraner petit")
 		require.NotContains(t, resp.Body, `id="species-`+kotobuki.ID.String()+`"`)
+		require.NotContains(t, resp.Body, "data-check-all")
 		require.Contains(t, resp.Body, `data-dose-hint="Dosi del producte: %s"`)
 		require.Contains(t, resp.Body, `<option value="watering">Reg</option>`)
 		require.NotContains(t, resp.Body, "/delete")
+	})
+
+	t.Run(`Given active trees of two species,
+	when the forms are requested,
+	then they offer a checkbox to choose every tree at once`, func(t *testing.T) {
+		t.Parallel()
+		livingPine := deadPine
+		livingPine.ID, livingPine.Status = uuid.New(), "active"
+		e := newEnv(t, func(o *envOptions) {
+			withApplications(o)
+			o.trees = append(o.trees, livingPine)
+		})
+
+		for _, path := range []string{"/applications/new", "/schedules/new"} {
+			resp := e.get(t, path, true)
+
+			require.Equal(t, http.StatusOK, resp.StatusCode)
+			require.Contains(t, resp.Body, `<div class="form-check bk-species-all" data-check-all hidden>`)
+			require.Contains(t, resp.Body, `<input class="form-check-input" type="checkbox" id="species-all">`)
+			require.Contains(t, resp.Body, `<label class="form-check-label" for="species-all">Tots els arbres</label>`)
+			require.Contains(t, resp.Body, `id="species-`+kotobuki.ID.String()+`"`)
+		}
 	})
 
 	t.Run(`Given no active trees,

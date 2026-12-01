@@ -49,6 +49,10 @@
         <fieldset>
             <legend class="form-label">{{.T "field.species"}}</legend>
             {{if not $f.Species}}<p class="bk-empty">{{.T "applications.no_active_trees"}}</p>{{end}}
+            {{if gt (len $f.Species) 1}}<div class="form-check bk-species-all" data-check-all hidden>
+                <input class="form-check-input" type="checkbox" id="species-all">
+                <label class="form-check-label" for="species-all">{{$.T "applications.all_trees"}}</label>
+            </div>{{end}}
             <div class="bk-species-checks">
                 {{range $f.Species}}<div class="form-check bk-species-check">
                     <input class="form-check-input" type="checkbox" name="species" id="species-{{.ID}}" value="{{.ID}}"{{if .Selected}} checked{{end}}>

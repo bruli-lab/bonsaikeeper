@@ -292,3 +292,21 @@ document.addEventListener("change", event => {
         syncRepeat(fieldset);
     }
 });
+
+document.querySelectorAll("[data-check-all]").forEach(all => {
+    const box = all.querySelector("input");
+    const items = [...all.closest("fieldset").querySelectorAll("input[name=species]")];
+    const sync = () => {
+        const checked = items.filter(item => item.checked).length;
+        box.checked = checked === items.length;
+        box.indeterminate = checked > 0 && checked < items.length;
+    };
+    box.addEventListener("change", () => {
+        items.forEach(item => {
+            item.checked = box.checked;
+        });
+    });
+    items.forEach(item => item.addEventListener("change", sync));
+    sync();
+    all.hidden = false;
+});

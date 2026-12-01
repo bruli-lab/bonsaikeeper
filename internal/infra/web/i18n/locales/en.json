@@ -481,5 +481,6 @@
   "home.agenda": "Schedule",
   "home.last_care": "Last care of each tree",
   "home.no_care": "No care logged",
-  "home.latest_photos": "Latest photos"
+  "home.latest_photos": "Latest photos",
+  "applications.all_trees": "All trees"
 }

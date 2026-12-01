@@ -1086,6 +1086,13 @@ div.bk-species {
     gap: .5rem;
 }
 
+.bk-species-all {
+    padding-bottom: .5rem;
+    margin-bottom: .5rem;
+    border-bottom: 1px solid var(--bk-border);
+    font-weight: 600;
+}
+
 .bk-species-check .form-check-label {
     display: flex;
     flex-direction: column;

@@ -481,5 +481,6 @@
   "home.agenda": "Agenda",
   "home.last_care": "Última cura de cada arbre",
   "home.no_care": "Cap cura registrada",
-  "home.latest_photos": "Últimes fotos"
+  "home.latest_photos": "Últimes fotos",
+  "applications.all_trees": "Tots els arbres"
 }
