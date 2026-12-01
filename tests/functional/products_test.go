@@ -86,7 +86,7 @@ func TestProducts(t *testing.T) {
 
 		page = owner.Post(t, app.BaseURL+"/products/"+topas+"/delete", url.Values{})
 		require.Equal(t, http.StatusConflict, page.Status)
-		require.Contains(t, page.Body, "No es pot esborrar: algun usuari el té marcat.")
+		require.Contains(t, page.Body, "No es pot esborrar: algun usuari el té marcat o s&#39;ha fet servir en alguna aplicació.")
 
 		page = anna.Post(t, app.BaseURL+"/products/"+nettle+"/delete", url.Values{})
 		require.Equal(t, "/products?saved=deleted", page.Path)

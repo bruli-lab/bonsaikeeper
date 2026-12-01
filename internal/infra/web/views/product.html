@@ -20,6 +20,10 @@
         {{with $p.Composition}}<dt>{{$.T "field.composition"}}</dt><dd class="bk-multiline">{{.}}</dd>{{end}}
         {{with $p.Description}}<dt>{{$.T "field.description"}}</dt><dd class="bk-multiline">{{.}}</dd>{{end}}
     </dl>
+    <div class="bk-product-actions">
+        <a class="btn btn-sm btn-success" href="/applications/new?product={{$p.ID}}"><i class="bi bi-plus-lg" aria-hidden="true"></i> {{.T "applications.new"}}</a>
+        <a class="btn btn-sm btn-outline-secondary" href="/applications?product={{$p.ID}}"><i class="bi bi-journal-text" aria-hidden="true"></i> {{.T "applications.of_product"}}</a>
+    </div>
 </section>
 {{if or $d.Label $p.Editable}}
 <section class="bk-panel bk-form-panel bk-label" aria-labelledby="label-title">

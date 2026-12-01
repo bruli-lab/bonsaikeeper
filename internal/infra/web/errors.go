@@ -4,6 +4,7 @@ import (
 	"errors"
 	"net/http"
 
+	"github.com/bruli-lab/bonsaiKeeper/internal/domain/care"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/photo"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/product"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/species"
@@ -55,6 +56,13 @@ var formErrors = []struct {
 	{err: tree.ErrInvalidSource, key: "error.tree.source"},
 	{err: tree.ErrInvalidStatus, key: "error.tree.status"},
 	{err: tree.ErrInvalidNotes, key: "error.tree.notes"},
+	{err: care.ErrInvalidProduct, key: "error.application.product"},
+	{err: care.ErrInvalidAppliedOn, key: "error.application.applied_on"},
+	{err: care.ErrInvalidMethod, key: "error.application.method"},
+	{err: care.ErrInvalidDose, key: "error.application.dose"},
+	{err: care.ErrInvalidNotes, key: "error.application.notes"},
+	{err: care.ErrInvalidSpecies, key: "error.application.species"},
+	{err: care.ErrNoTrees, key: "error.application.no_trees"},
 	{err: photo.ErrInvalidImage, key: "error.photo.invalid"},
 	{err: photo.ErrUnsupportedFormat, key: "error.photo.format"},
 	{err: photo.ErrInvalidCaption, key: "error.photo.caption"},

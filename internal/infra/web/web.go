@@ -126,6 +126,12 @@ func NewHandler(opts *Options) (http.Handler, error) {
 	mux.Handle("POST /products/{id}/delete", a.requireUser(http.HandlerFunc(a.deleteProduct)))
 	mux.Handle("POST /products/{id}/label", a.requireUser(http.HandlerFunc(a.uploadLabel)))
 	mux.Handle("POST /products/{id}/label/delete", a.requireUser(http.HandlerFunc(a.deleteLabel)))
+	mux.Handle("GET /applications", a.requireUser(http.HandlerFunc(a.applicationsPage)))
+	mux.Handle("GET /applications/new", a.requireUser(http.HandlerFunc(a.newApplicationForm)))
+	mux.Handle("POST /applications/new", a.requireUser(http.HandlerFunc(a.logApplication)))
+	mux.Handle("GET /applications/{id}", a.requireUser(http.HandlerFunc(a.applicationPage)))
+	mux.Handle("POST /applications/{id}", a.requireUser(http.HandlerFunc(a.updateApplication)))
+	mux.Handle("POST /applications/{id}/delete", a.requireUser(http.HandlerFunc(a.deleteApplication)))
 	mux.Handle("GET /{$}", a.requireUser(http.HandlerFunc(a.home)))
 	mux.Handle("/", a.optionalUser(http.HandlerFunc(a.notFound)))
 

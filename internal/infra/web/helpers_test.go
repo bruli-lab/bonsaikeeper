@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/bruli-lab/bonsaiKeeper/internal/app"
+	"github.com/bruli-lab/bonsaiKeeper/internal/domain/care"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/photo"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/product"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/session"
@@ -37,6 +38,7 @@ type envOptions struct {
 	trees         []app.TreeView
 	photos        []app.PhotoView
 	files         map[uuid.UUID]string
+	applications  []app.ApplicationView
 }
 
 type env struct {
@@ -204,6 +206,10 @@ func (o *envOptions) answer(query cqs.Query) (any, error) {
 			return nil, err
 		}
 		return o.photos, nil
+	case app.ListApplicationsQuery:
+		return o.applications, nil
+	case app.FindApplicationQuery:
+		return findView(o.applications, q.ID, func(v app.ApplicationView) uuid.UUID { return v.ID }, care.ErrNotFound)
 	case app.ReadPhotoQuery:
 		contentType, ok := o.files[q.ID]
 		if !ok || q.Size == "huge" {

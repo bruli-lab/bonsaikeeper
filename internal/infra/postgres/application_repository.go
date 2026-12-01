@@ -1,0 +1,177 @@
+package postgres
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"time"
+
+	"github.com/bruli-lab/bonsaiKeeper/internal/app"
+	"github.com/bruli-lab/bonsaiKeeper/internal/domain/care"
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgxpool"
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/codes"
+	"go.opentelemetry.io/otel/trace"
+)
+
+const applicationSelect = `SELECT a.id, a.owner_id, a.product_id, a.applied_on, a.method, a.dose, a.notes, a.created_at, a.updated_at,
+	ARRAY(SELECT s.species_id FROM care_application_species s WHERE s.application_id = a.id ORDER BY s.species_id),
+	ARRAY(SELECT t.tree_id FROM care_application_trees t WHERE t.application_id = a.id ORDER BY t.tree_id)
+	FROM care_applications a`
+
+type ApplicationRepository struct {
+	pool   *pgxpool.Pool
+	tracer trace.Tracer
+}
+
+func NewApplicationRepository(pool *pgxpool.Pool, tracer trace.Tracer) *ApplicationRepository {
+	return &ApplicationRepository{pool: pool, tracer: tracer}
+}
+
+func (r *ApplicationRepository) FindByID(ctx context.Context, id uuid.UUID) (*care.Application, error) {
+	ctx, span := r.tracer.Start(ctx, "ApplicationRepository.FindByID", trace.WithAttributes(attribute.String("application.id", id.String())))
+	defer span.End()
+	a, err := scanApplication(r.pool.QueryRow(ctx, applicationSelect+" WHERE a.id = $1", id))
+	if err != nil {
+		return nil, recordError(span, err)
+	}
+	span.SetStatus(codes.Ok, "application found")
+	return a, nil
+}
+
+func (r *ApplicationRepository) FindByOwner(ctx context.Context, ownerID uuid.UUID, filter app.ApplicationFilter) ([]*care.Application, error) {
+	ctx, span := r.tracer.Start(ctx, "ApplicationRepository.FindByOwner", trace.WithAttributes(attribute.String("user.id", ownerID.String())))
+	defer span.End()
+	rows, err := r.pool.Query(ctx, applicationSelect+`
+		WHERE a.owner_id = $1
+		AND ($2::date IS NULL OR a.applied_on >= $2)
+		AND ($3::date IS NULL OR a.applied_on <= $3)
+		AND ($4::uuid IS NULL OR EXISTS (SELECT 1 FROM care_application_trees t WHERE t.application_id = a.id AND t.tree_id = $4))
+		ORDER BY a.applied_on DESC, a.created_at DESC, a.id`,
+		ownerID, careDateArg(filter.From), careDateArg(filter.To), nullableID(filter.TreeID),
+	)
+	if err != nil {
+		return nil, recordError(span, fmt.Errorf("failed to list applications: %w", err))
+	}
+	found, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (*care.Application, error) { return scanApplication(row) })
+	if err != nil {
+		return nil, recordError(span, err)
+	}
+	span.SetAttributes(attribute.Int("applications.count", len(found)))
+	span.SetStatus(codes.Ok, "applications listed")
+	return found, nil
+}
+
+func (r *ApplicationRepository) Add(ctx context.Context, a *care.Application) error {
+	ctx, span := r.tracer.Start(ctx, "ApplicationRepository.Add", trace.WithAttributes(attribute.String("application.id", a.ID().String())))
+	defer span.End()
+	d := a.Details()
+	err := pgx.BeginFunc(ctx, r.pool, func(tx pgx.Tx) error {
+		_, err := tx.Exec(ctx,
+			`INSERT INTO care_applications (id, owner_id, product_id, applied_on, method, dose, notes, created_at, updated_at)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+			a.ID(), a.OwnerID(), d.ProductID, d.AppliedOn.Time(), d.Method.String(), d.Dose.String(), d.Notes.String(), a.CreatedAt(), a.UpdatedAt(),
+		)
+		if err != nil {
+			return err
+		}
+		if _, err = tx.Exec(ctx,
+			"INSERT INTO care_application_species (application_id, species_id) SELECT $1, unnest($2::uuid[])", a.ID(), a.SpeciesIDs(),
+		); err != nil {
+			return err
+		}
+		_, err = tx.Exec(ctx, "INSERT INTO care_application_trees (application_id, tree_id) SELECT $1, unnest($2::uuid[])", a.ID(), a.TreeIDs())
+		return err
+	})
+	if err != nil {
+		return recordError(span, applicationWriteError(err))
+	}
+	span.SetStatus(codes.Ok, "application added")
+	return nil
+}
+
+func (r *ApplicationRepository) Update(ctx context.Context, a *care.Application) error {
+	ctx, span := r.tracer.Start(ctx, "ApplicationRepository.Update", trace.WithAttributes(attribute.String("application.id", a.ID().String())))
+	defer span.End()
+	d := a.Details()
+	tag, err := r.pool.Exec(ctx,
+		"UPDATE care_applications SET product_id = $2, applied_on = $3, method = $4, dose = $5, notes = $6, updated_at = $7 WHERE id = $1",
+		a.ID(), d.ProductID, d.AppliedOn.Time(), d.Method.String(), d.Dose.String(), d.Notes.String(), a.UpdatedAt(),
+	)
+	if err != nil {
+		return recordError(span, applicationWriteError(err))
+	}
+	if tag.RowsAffected() == 0 {
+		return recordError(span, care.ErrNotFound)
+	}
+	span.SetStatus(codes.Ok, "application updated")
+	return nil
+}
+
+func (r *ApplicationRepository) Delete(ctx context.Context, id uuid.UUID) error {
+	ctx, span := r.tracer.Start(ctx, "ApplicationRepository.Delete", trace.WithAttributes(attribute.String("application.id", id.String())))
+	defer span.End()
+	tag, err := r.pool.Exec(ctx, "DELETE FROM care_applications WHERE id = $1", id)
+	if err != nil {
+		return recordError(span, fmt.Errorf("failed to delete application: %w", err))
+	}
+	if tag.RowsAffected() == 0 {
+		return recordError(span, care.ErrNotFound)
+	}
+	span.SetStatus(codes.Ok, "application deleted")
+	return nil
+}
+
+func careDateArg(d care.Date) any {
+	if d.IsZero() {
+		return nil
+	}
+	return d.Time()
+}
+
+func applicationWriteError(err error) error {
+	var pgErr *pgconn.PgError
+	if errors.As(err, &pgErr) && pgErr.Code == foreignKeyViolation {
+		switch pgErr.ConstraintName {
+		case "care_applications_product_id_fkey":
+			return care.ErrInvalidProduct
+		case "care_application_species_species_id_fkey":
+			return care.ErrInvalidSpecies
+		case "care_application_trees_tree_id_fkey":
+			return care.ErrNoTrees
+		}
+	}
+	return fmt.Errorf("failed to write application: %w", err)
+}
+
+func scanApplication(row pgx.Row) (*care.Application, error) {
+	var (
+		data                 care.Data
+		appliedOn            time.Time
+		method, dose, notes  string
+		speciesIDs, treeIDs  []uuid.UUID
+		createdAt, updatedAt time.Time
+	)
+	err := row.Scan(&data.ID, &data.OwnerID, &data.Details.ProductID, &appliedOn, &method, &dose, &notes, &createdAt, &updatedAt, &speciesIDs, &treeIDs)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, care.ErrNotFound
+	}
+	if err != nil {
+		return nil, fmt.Errorf("failed to read application: %w", err)
+	}
+	data.Details.AppliedOn = care.DateOf(appliedOn)
+	if data.Details.Method, err = care.ParseMethod(method); err != nil {
+		return nil, fmt.Errorf("invalid stored application %s: %w", data.ID, err)
+	}
+	if data.Details.Dose, err = care.ParseDose(dose); err != nil {
+		return nil, fmt.Errorf("invalid stored application %s: %w", data.ID, err)
+	}
+	if data.Details.Notes, err = care.ParseNotes(notes); err != nil {
+		return nil, fmt.Errorf("invalid stored application %s: %w", data.ID, err)
+	}
+	data.SpeciesIDs, data.TreeIDs, data.CreatedAt, data.UpdatedAt = speciesIDs, treeIDs, createdAt, updatedAt
+	return care.Restore(&data), nil
+}

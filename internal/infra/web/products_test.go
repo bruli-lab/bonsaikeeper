@@ -379,7 +379,7 @@ func TestHandler_DeleteProduct(t *testing.T) {
 		resp := e.post(t, "/products/"+duaxo.ID.String()+"/delete", url.Values{}, true)
 
 		require.Equal(t, http.StatusConflict, resp.StatusCode)
-		require.Contains(t, resp.Body, "No es pot esborrar: algun usuari el té marcat.")
+		require.Contains(t, resp.Body, "No es pot esborrar: algun usuari el té marcat o s&#39;ha fet servir en alguna aplicació.")
 		require.Contains(t, resp.Body, "<h1>Duaxo</h1>")
 	})
 

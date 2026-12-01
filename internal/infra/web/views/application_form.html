@@ -1,0 +1,76 @@
+{{define "content"}}{{$f := .Data}}{{$in := $f.Input}}
+<a class="bk-back" href="/applications"><i class="bi bi-arrow-left" aria-hidden="true"></i> {{.T "applications.back"}}</a>
+<section class="bk-page-header">
+    <h1>{{.Title}}</h1>
+</section>
+{{with $f.Saved}}<div class="alert alert-success" role="status"><i class="bi bi-check-circle" aria-hidden="true"></i> {{.}}</div>{{end}}
+<section class="bk-panel bk-form-panel">
+    {{template "alert" $f.Error}}
+    <form method="post" action="/applications/{{with $f.ID}}{{.}}{{else}}new{{end}}" class="bk-form" novalidate data-application-form>
+        <div class="bk-form-row">
+            <div>
+                <label class="form-label" for="applied_on">{{.T "field.applied_on"}}</label>
+                <input type="date" class="form-control" id="applied_on" name="applied_on" value="{{$in.AppliedOn}}" max="{{$f.Today}}" required>
+            </div>
+            <div>
+                <label class="form-label" for="method">{{.T "field.method"}}</label>
+                <select class="form-select" id="method" name="method" required>
+                    <option value=""{{if not $in.Method}} selected{{end}} disabled>{{.T "applications.choose_method"}}</option>
+                    {{range $f.Methods}}<option value="{{.}}"{{if eq .String $in.Method}} selected{{end}}>{{$.T (print "product.method." .)}}</option>{{end}}
+                </select>
+            </div>
+        </div>
+        <div>
+            <label class="form-label" for="product">{{.T "field.product"}}</label>
+            <select class="form-select" id="product" name="product" required aria-describedby="product-dose">
+                <option value=""{{if not $in.ProductID}} selected{{end}} disabled>{{.T "applications.choose_product"}}</option>
+                {{with $f.MyProducts}}<optgroup label="{{$.T "applications.my_products"}}">
+                    {{range .}}<option value="{{.ID}}" data-dose="{{.Dose}}" data-methods="{{.Methods}}"{{if .Selected}} selected{{end}}>{{.Name}}</option>{{end}}
+                </optgroup>{{end}}
+                {{with $f.OtherProducts}}<optgroup label="{{$.T "applications.other_products"}}">
+                    {{range .}}<option value="{{.ID}}" data-dose="{{.Dose}}" data-methods="{{.Methods}}"{{if .Selected}} selected{{end}}>{{.Name}}</option>{{end}}
+                </optgroup>{{end}}
+            </select>
+            <div class="form-text" id="product-dose" data-dose-hint="{{.T "applications.product_dose"}}"></div>
+        </div>
+        <div>
+            <label class="form-label" for="dose">{{.T "field.dose"}}</label>
+            <input type="text" class="form-control" id="dose" name="dose" value="{{$in.Dose}}" maxlength="80" aria-describedby="dose-hint">
+            <div class="form-text" id="dose-hint">{{.T "field.dose_hint"}}</div>
+        </div>
+        {{if $f.ID}}
+        <div>
+            <p class="form-label">{{.T "applications.applied_to"}}</p>
+            <p class="bk-application-species"><i class="bi bi-flower1" aria-hidden="true"></i> {{range $i, $s := $f.View.Species}}{{if $i}}, {{end}}{{$s.Name}}{{end}}</p>
+            <ul class="bk-application-tree-list">{{range $f.View.Trees}}<li><a href="/trees/{{.ID}}">{{.Name}}</a></li>{{else}}<li>{{$.T "applications.no_trees_left"}}</li>{{end}}</ul>
+            <div class="form-text">{{.T "applications.trees_fixed"}}</div>
+        </div>
+        {{else}}
+        <fieldset>
+            <legend class="form-label">{{.T "field.species"}}</legend>
+            {{if not $f.Species}}<p class="bk-empty">{{.T "applications.no_active_trees"}}</p>{{end}}
+            <div class="bk-species-checks">
+                {{range $f.Species}}<div class="form-check bk-species-check">
+                    <input class="form-check-input" type="checkbox" name="species" id="species-{{.ID}}" value="{{.ID}}"{{if .Selected}} checked{{end}}>
+                    <label class="form-check-label" for="species-{{.ID}}">
+                        <span class="bk-species-name">{{.Name}}</span>
+                        <span class="bk-product-meta">{{$.T "applications.trees_count" .Count}}: {{.Trees}}</span>
+                    </label>
+                </div>{{end}}
+            </div>
+            <div class="form-text">{{.T "applications.species_hint"}}</div>
+        </fieldset>
+        {{end}}
+        <div>
+            <label class="form-label" for="notes">{{.T "field.notes"}}</label>
+            <textarea class="form-control" id="notes" name="notes" rows="3" maxlength="1000">{{$in.Notes}}</textarea>
+        </div>
+        <button type="submit" class="btn btn-success"><i class="bi bi-check2" aria-hidden="true"></i> {{if $f.ID}}{{.T "applications.save"}}{{else}}{{.T "applications.log"}}{{end}}</button>
+    </form>
+</section>
+{{if $f.ID}}
+<form method="post" action="/applications/{{$f.ID}}/delete" class="bk-danger-zone" data-confirm="{{.T "applications.delete_confirm"}}">
+    <button type="submit" class="btn btn-outline-danger"><i class="bi bi-trash" aria-hidden="true"></i> {{.T "applications.delete"}}</button>
+</form>
+{{end}}
+{{end}}

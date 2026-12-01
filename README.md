@@ -2,7 +2,7 @@
 
 bonsaiKeeper is a web application to manage a bonsai collection: the trees and their species, the products used on them, recurring care plans, and the history of everything done to each tree, with photos of its evolution.
 
-It is being built in phases. This version contains the foundations (the web skeleton in Catalan and English, PostgreSQL with migrations, health checks, observability and deployment) user accounts, the species catalog, the products, the tree inventory and the photos.
+It is being built in phases. This version contains the foundations (the web skeleton in Catalan and English, PostgreSQL with migrations, health checks, observability and deployment) user accounts, the species catalog, the products, the tree inventory, the photos and the care applications.
 
 ## Features
 
@@ -24,6 +24,8 @@ It is being built in phases. This version contains the foundations (the web skel
 - Tapping a photo of the timeline, or the cover, opens it in a full screen gallery ([PhotoSwipe](https://photoswipe.com) 5, loaded from jsDelivr only on the tree page): swipe or use the arrow keys to move from photo to photo, pinch or click to zoom, and the info button opens the photo page to edit it. Without JavaScript, the photos are plain links to the photo page.
 - With JavaScript, the browser uploads the photos one by one, shows the progress and keeps going after a failed photo; without JavaScript, the form sends up to 10 photos in one request.
 - Every catalog or own product can have a photo of its label, which only who can edit the product can change. Deleting a tree, a product or an account deletes its photos.
+- Care applications: one product (a fertilizer or a treatment such as a fungicide or an insecticide) applied on one day to the active trees of one or more species, with method, dose and notes. The application keeps the trees that were active that day: a sold, given away or dead tree does not get it in its history, and a tree added later only gets the applications logged after it arrived. Each product is logged on its own.
+- The applications page groups them by month and filters them by date, type, product and tree. The tree page shows its latest five applications, and the product page links to log one and to its applications. A product or a species used in an application cannot be deleted; deleting a tree removes it from its applications.
 - Rate limits on login (per email) and on every authentication form.
 - PostgreSQL with embedded SQL migrations, applied on startup.
 - Static files embedded in the binary, with content-hashed URLs and long-lived cache.
@@ -43,13 +45,14 @@ Hexagonal architecture with DDD, CQS and an internal event bus, built on [go-cor
 | `internal/domain/product` | `Product` (catalog or own) and its value objects (name, brand, type, composition, description, dose, methods). |
 | `internal/domain/tree` | `Tree` of a user and its value objects (name, acquisition date, source, status, notes) and its cover photo. |
 | `internal/domain/photo` | `Photo` of a tree or label of a product, and its value objects (file, format, size, date, caption). |
+| `internal/domain/care` | `Application` of a product to the active trees of some species, and its value objects (date, method, dose, notes). |
 | `internal/domain/session` | Session tokens and sessions. |
 | `internal/app` | Commands and queries (one file per handler) and the ports they use (`repositories.go`). |
 | `internal/infra/password` | Argon2id password hasher. |
-| `internal/infra/postgres` | Connection pool, embedded migrations (`migrations/`) and the user, session, species, product, tree and photo repositories. |
+| `internal/infra/postgres` | Connection pool, embedded migrations (`migrations/`) and the user, session, species, product, tree, photo and application repositories. |
 | `internal/infra/imaging` | Image validation and processing: format detection, EXIF orientation and date, resizing and JPEG encoding, with a concurrency limit. |
 | `internal/infra/objectstorage` | S3 client for the photo files (`photos/<id>/<size>`). |
-| `internal/infra/web` | HTTP handler: pages, authentication, profile, species, catalog administration, products, trees, static files, health checks, language switch, rate limits and security headers. Templates in `views/`, assets in `static/`. |
+| `internal/infra/web` | HTTP handler: pages, authentication, profile, species, catalog administration, products, trees, photos, applications, static files, health checks, language switch, rate limits and security headers. Templates in `views/`, assets in `static/`. |
 | `internal/infra/web/i18n` | Translation catalogs (`locales/*.json`) and language negotiation. |
 | `internal/infra/tracing` | OpenTelemetry setup. |
 | `cmd/bonsai-keeper` | Composition root. |

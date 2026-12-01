@@ -164,3 +164,32 @@ document.addEventListener("change", event => {
 document.querySelectorAll("[data-autosubmit-button]").forEach(button => {
     button.hidden = true;
 });
+
+function syncApplicationProduct(form) {
+    const option = form.querySelector("select[name=product]")?.selectedOptions[0];
+    const hint = form.querySelector("[data-dose-hint]");
+    if (!option || !option.value || !hint) {
+        return;
+    }
+    hint.textContent = option.dataset.dose ? hint.dataset.doseHint.replace("%s", option.dataset.dose) : "";
+    const method = form.querySelector("select[name=method]");
+    const methods = (option.dataset.methods || "").split(" ").filter(Boolean);
+    if (method && methods.length > 0 && !methods.includes(method.value)) {
+        method.value = methods[0];
+    }
+}
+
+document.addEventListener("change", event => {
+    const form = event.target.closest("form[data-application-form]");
+    if (form && event.target.matches("select[name=product]")) {
+        syncApplicationProduct(form);
+    }
+});
+
+document.querySelectorAll("form[data-application-form]").forEach(form => {
+    const hint = form.querySelector("[data-dose-hint]");
+    const option = form.querySelector("select[name=product]")?.selectedOptions[0];
+    if (hint && option?.value && option.dataset.dose) {
+        hint.textContent = hint.dataset.doseHint.replace("%s", option.dataset.dose);
+    }
+});

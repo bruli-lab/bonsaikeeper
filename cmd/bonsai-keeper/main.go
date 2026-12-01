@@ -81,6 +81,7 @@ func run() error {
 	productRepo := postgres.NewProductRepository(pool, tracer)
 	treeRepo := postgres.NewTreeRepository(pool, tracer)
 	photoRepo := postgres.NewPhotoRepository(pool, tracer)
+	applicationRepo := postgres.NewApplicationRepository(pool, tracer)
 	hasher := password.NewArgon2Hasher(tracer)
 	images := imaging.NewProcessor(conf.PhotoWorkers, tracer)
 	storage := objectstorage.New(&conf.Storage, tracer)
@@ -111,6 +112,9 @@ func run() error {
 	commandBus.Subscribe(app.SetTreeCoverCmdName, app.NewSetTreeCover(treeRepo, photoRepo, tracer))
 	commandBus.Subscribe(app.UploadLabelCmdName, app.NewUploadLabel(users, productRepo, photoRepo, storage, images, tracer))
 	commandBus.Subscribe(app.DeleteLabelCmdName, app.NewDeleteLabel(users, productRepo, photoRepo, storage, tracer))
+	commandBus.Subscribe(app.LogApplicationCmdName, app.NewLogApplication(users, productRepo, treeRepo, applicationRepo, tracer))
+	commandBus.Subscribe(app.UpdateApplicationCmdName, app.NewUpdateApplication(users, productRepo, applicationRepo, tracer))
+	commandBus.Subscribe(app.DeleteApplicationCmdName, app.NewDeleteApplication(applicationRepo, tracer))
 
 	queryBus := cqs.NewQueryBus()
 	queryBus.Subscribe(app.SetupRequiredQueryName, app.NewSetupRequired(users, tracer))
@@ -123,6 +127,8 @@ func run() error {
 	queryBus.Subscribe(app.FindTreeQueryName, app.NewFindTree(speciesRepo, treeRepo, photoRepo, tracer))
 	queryBus.Subscribe(app.ListTreePhotosQueryName, app.NewListTreePhotos(treeRepo, photoRepo, tracer))
 	queryBus.Subscribe(app.ReadPhotoQueryName, app.NewReadPhoto(productRepo, photoRepo, storage, tracer))
+	queryBus.Subscribe(app.ListApplicationsQueryName, app.NewListApplications(speciesRepo, productRepo, treeRepo, applicationRepo, tracer))
+	queryBus.Subscribe(app.FindApplicationQueryName, app.NewFindApplication(speciesRepo, productRepo, treeRepo, applicationRepo, tracer))
 
 	handler, err := web.NewHandler(&web.Options{
 		Bundle:              bundle,

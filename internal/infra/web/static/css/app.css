@@ -964,3 +964,142 @@ div.bk-species {
 .bk-pswp-caption span {
     display: block;
 }
+
+.bk-tree-applications {
+    margin-top: 2rem;
+}
+
+.bk-filters {
+    margin-bottom: 1rem;
+    padding: .75rem 1.25rem;
+}
+
+.bk-filters summary {
+    cursor: pointer;
+    font-weight: 500;
+}
+
+.bk-filters-form {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+    align-items: end;
+    gap: .75rem;
+    margin-top: .75rem;
+}
+
+.bk-filters-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem;
+}
+
+.bk-application-month + .bk-application-month {
+    margin-top: 1.5rem;
+}
+
+.bk-application-month h2 {
+    font-size: 1.05rem;
+    font-weight: 600;
+    color: var(--bk-text-muted);
+    margin-bottom: .75rem;
+}
+
+.bk-applications {
+    display: grid;
+    gap: .75rem;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.bk-application {
+    padding: 1rem 1.25rem;
+}
+
+.bk-application header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: .25rem .75rem;
+}
+
+.bk-application-title {
+    font-weight: 600;
+    color: var(--bk-moss);
+    text-decoration: none;
+}
+
+.bk-application-title:hover {
+    text-decoration: underline;
+}
+
+.bk-application time {
+    font-size: .9rem;
+    color: var(--bk-text-muted);
+}
+
+.bk-application-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .35rem;
+    margin: .35rem 0 0;
+    font-size: .9rem;
+}
+
+.bk-application-meta .badge {
+    font-weight: 500;
+    background: var(--bk-moss-soft);
+    color: var(--bk-moss);
+}
+
+.bk-application-species {
+    margin: .35rem 0 0;
+    font-size: .9rem;
+}
+
+.bk-application-trees {
+    margin-top: .35rem;
+    font-size: .9rem;
+    color: var(--bk-text-muted);
+}
+
+.bk-application-trees summary {
+    cursor: pointer;
+}
+
+.bk-application-trees ul,
+.bk-application-tree-list {
+    margin: .35rem 0 0;
+    padding-left: 1.25rem;
+}
+
+.bk-application-notes {
+    margin: .5rem 0 0;
+    font-size: .9rem;
+    color: var(--bk-text-muted);
+}
+
+.bk-species-checks {
+    display: grid;
+    gap: .5rem;
+}
+
+.bk-species-check .form-check-label {
+    display: flex;
+    flex-direction: column;
+}
+
+.bk-product-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem;
+    margin-top: 1rem;
+}
+
+.bk-more {
+    display: inline-block;
+    margin-top: .75rem;
+    color: var(--bk-moss);
+}

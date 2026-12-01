@@ -5,6 +5,7 @@ import (
 	"io"
 	"time"
 
+	"github.com/bruli-lab/bonsaiKeeper/internal/domain/care"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/photo"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/product"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/session"
@@ -14,7 +15,7 @@ import (
 	"github.com/google/uuid"
 )
 
-//go:generate go tool moq -out repositories_mock_test.go -pkg app_test . UserRepository SessionRepository PasswordHasher SpeciesRepository ProductRepository TreeRepository PhotoRepository PhotoStorage ImageProcessor
+//go:generate go tool moq -out repositories_mock_test.go -pkg app_test . UserRepository SessionRepository PasswordHasher SpeciesRepository ProductRepository TreeRepository PhotoRepository PhotoStorage ImageProcessor ApplicationRepository
 
 type UserRepository interface {
 	Count(ctx context.Context) (int, error)
@@ -91,4 +92,18 @@ type ProcessedImage struct {
 
 type ImageProcessor interface {
 	Process(ctx context.Context, data []byte) (*ProcessedImage, error)
+}
+
+type ApplicationFilter struct {
+	From   care.Date
+	To     care.Date
+	TreeID uuid.UUID
+}
+
+type ApplicationRepository interface {
+	FindByID(ctx context.Context, id uuid.UUID) (*care.Application, error)
+	FindByOwner(ctx context.Context, ownerID uuid.UUID, filter ApplicationFilter) ([]*care.Application, error)
+	Add(ctx context.Context, a *care.Application) error
+	Update(ctx context.Context, a *care.Application) error
+	Delete(ctx context.Context, id uuid.UUID) error
 }

@@ -1,0 +1,60 @@
+{{define "content"}}{{$d := .Data}}{{$f := $d.Filters}}
+<section class="bk-page-header bk-page-header-row">
+    <h1>{{.T "applications.title"}}</h1>
+    <a class="btn btn-sm btn-success" href="/applications/new"><i class="bi bi-plus-lg" aria-hidden="true"></i> {{.T "applications.new"}}</a>
+</section>
+<p class="bk-page-intro">{{.T "applications.intro"}}</p>
+{{with $d.Saved}}<div class="alert alert-success" role="status"><i class="bi bi-check-circle" aria-hidden="true"></i> {{.}}</div>{{end}}
+<details class="bk-panel bk-filters"{{if $f.Active}} open{{end}}>
+    <summary><i class="bi bi-funnel" aria-hidden="true"></i> {{.T "applications.filters"}}</summary>
+    <form method="get" action="/applications" class="bk-filters-form">
+        <div>
+            <label class="form-label" for="from">{{.T "applications.from"}}</label>
+            <input type="date" class="form-control" id="from" name="from" value="{{$f.From}}" max="{{$d.Today}}">
+        </div>
+        <div>
+            <label class="form-label" for="to">{{.T "applications.to"}}</label>
+            <input type="date" class="form-control" id="to" name="to" value="{{$f.To}}" max="{{$d.Today}}">
+        </div>
+        <div>
+            <label class="form-label" for="type">{{.T "field.type"}}</label>
+            <select class="form-select" id="type" name="type">
+                <option value="">{{.T "applications.all_types"}}</option>
+                {{range $d.Types}}<option value="{{.}}"{{if eq .String $f.Type}} selected{{end}}>{{$.T (print "product.type." .)}}</option>{{end}}
+            </select>
+        </div>
+        <div>
+            <label class="form-label" for="product">{{.T "field.product"}}</label>
+            <select class="form-select" id="product" name="product">
+                <option value="">{{.T "applications.all_products"}}</option>
+                {{range $d.Products}}<option value="{{.ID}}"{{if eq .ID.String $f.ProductID}} selected{{end}}>{{.Name}}{{with .Brand}} ({{.}}){{end}}</option>{{end}}
+            </select>
+        </div>
+        <div>
+            <label class="form-label" for="tree">{{.T "field.tree"}}</label>
+            <select class="form-select" id="tree" name="tree">
+                <option value="">{{.T "applications.all_trees"}}</option>
+                {{range $d.Trees}}<option value="{{.ID}}"{{if eq .ID.String $f.TreeID}} selected{{end}}>{{.Name}}</option>{{end}}
+            </select>
+        </div>
+        <div class="bk-filters-actions">
+            <button type="submit" class="btn btn-outline-secondary"><i class="bi bi-search" aria-hidden="true"></i> {{.T "applications.filter"}}</button>
+            {{if $f.Active}}<a class="btn btn-link" href="/applications">{{.T "applications.clear"}}</a>{{end}}
+        </div>
+    </form>
+</details>
+{{if not $d.Months}}
+<p class="bk-empty">{{if $f.Active}}{{.T "applications.none_found"}}{{else}}{{.T "applications.empty"}}{{end}}</p>
+{{else}}
+<p class="bk-page-intro">{{.T "applications.count" $d.Count}}</p>
+{{range $d.Months}}
+<section class="bk-application-month" aria-labelledby="month-{{.Key}}">
+    <h2 id="month-{{.Key}}">{{.Label}}</h2>
+    <ul class="bk-applications">
+        {{range .Applications}}<li>{{template "application_card" (list $ .)}}</li>{{end}}
+    </ul>
+</section>
+{{end}}
+{{end}}
+{{end}}
+

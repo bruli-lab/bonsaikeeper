@@ -6,6 +6,7 @@ package app_test
 import (
 	"context"
 	"github.com/bruli-lab/bonsaiKeeper/internal/app"
+	"github.com/bruli-lab/bonsaiKeeper/internal/domain/care"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/photo"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/product"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/session"
@@ -2399,5 +2400,283 @@ func (mock *ImageProcessorMock) ProcessCalls() []struct {
 	mock.lockProcess.RLock()
 	calls = mock.calls.Process
 	mock.lockProcess.RUnlock()
+	return calls
+}
+
+// Ensure, that ApplicationRepositoryMock does implement app.ApplicationRepository.
+// If this is not the case, regenerate this file with moq.
+var _ app.ApplicationRepository = &ApplicationRepositoryMock{}
+
+// ApplicationRepositoryMock is a mock implementation of app.ApplicationRepository.
+//
+//	func TestSomethingThatUsesApplicationRepository(t *testing.T) {
+//
+//		// make and configure a mocked app.ApplicationRepository
+//		mockedApplicationRepository := &ApplicationRepositoryMock{
+//			AddFunc: func(ctx context.Context, a *care.Application) error {
+//				panic("mock out the Add method")
+//			},
+//			DeleteFunc: func(ctx context.Context, id uuid.UUID) error {
+//				panic("mock out the Delete method")
+//			},
+//			FindByIDFunc: func(ctx context.Context, id uuid.UUID) (*care.Application, error) {
+//				panic("mock out the FindByID method")
+//			},
+//			FindByOwnerFunc: func(ctx context.Context, ownerID uuid.UUID, filter app.ApplicationFilter) ([]*care.Application, error) {
+//				panic("mock out the FindByOwner method")
+//			},
+//			UpdateFunc: func(ctx context.Context, a *care.Application) error {
+//				panic("mock out the Update method")
+//			},
+//		}
+//
+//		// use mockedApplicationRepository in code that requires app.ApplicationRepository
+//		// and then make assertions.
+//
+//	}
+type ApplicationRepositoryMock struct {
+	// AddFunc mocks the Add method.
+	AddFunc func(ctx context.Context, a *care.Application) error
+
+	// DeleteFunc mocks the Delete method.
+	DeleteFunc func(ctx context.Context, id uuid.UUID) error
+
+	// FindByIDFunc mocks the FindByID method.
+	FindByIDFunc func(ctx context.Context, id uuid.UUID) (*care.Application, error)
+
+	// FindByOwnerFunc mocks the FindByOwner method.
+	FindByOwnerFunc func(ctx context.Context, ownerID uuid.UUID, filter app.ApplicationFilter) ([]*care.Application, error)
+
+	// UpdateFunc mocks the Update method.
+	UpdateFunc func(ctx context.Context, a *care.Application) error
+
+	// calls tracks calls to the methods.
+	calls struct {
+		// Add holds details about calls to the Add method.
+		Add []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// A is the a argument value.
+			A *care.Application
+		}
+		// Delete holds details about calls to the Delete method.
+		Delete []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// ID is the id argument value.
+			ID uuid.UUID
+		}
+		// FindByID holds details about calls to the FindByID method.
+		FindByID []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// ID is the id argument value.
+			ID uuid.UUID
+		}
+		// FindByOwner holds details about calls to the FindByOwner method.
+		FindByOwner []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// OwnerID is the ownerID argument value.
+			OwnerID uuid.UUID
+			// Filter is the filter argument value.
+			Filter app.ApplicationFilter
+		}
+		// Update holds details about calls to the Update method.
+		Update []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// A is the a argument value.
+			A *care.Application
+		}
+	}
+	lockAdd         sync.RWMutex
+	lockDelete      sync.RWMutex
+	lockFindByID    sync.RWMutex
+	lockFindByOwner sync.RWMutex
+	lockUpdate      sync.RWMutex
+}
+
+// Add calls AddFunc.
+func (mock *ApplicationRepositoryMock) Add(ctx context.Context, a *care.Application) error {
+	if mock.AddFunc == nil {
+		panic("ApplicationRepositoryMock.AddFunc: method is nil but ApplicationRepository.Add was just called")
+	}
+	callInfo := struct {
+		Ctx context.Context
+		A   *care.Application
+	}{
+		Ctx: ctx,
+		A:   a,
+	}
+	mock.lockAdd.Lock()
+	mock.calls.Add = append(mock.calls.Add, callInfo)
+	mock.lockAdd.Unlock()
+	return mock.AddFunc(ctx, a)
+}
+
+// AddCalls gets all the calls that were made to Add.
+// Check the length with:
+//
+//	len(mockedApplicationRepository.AddCalls())
+func (mock *ApplicationRepositoryMock) AddCalls() []struct {
+	Ctx context.Context
+	A   *care.Application
+} {
+	var calls []struct {
+		Ctx context.Context
+		A   *care.Application
+	}
+	mock.lockAdd.RLock()
+	calls = mock.calls.Add
+	mock.lockAdd.RUnlock()
+	return calls
+}
+
+// Delete calls DeleteFunc.
+func (mock *ApplicationRepositoryMock) Delete(ctx context.Context, id uuid.UUID) error {
+	if mock.DeleteFunc == nil {
+		panic("ApplicationRepositoryMock.DeleteFunc: method is nil but ApplicationRepository.Delete was just called")
+	}
+	callInfo := struct {
+		Ctx context.Context
+		ID  uuid.UUID
+	}{
+		Ctx: ctx,
+		ID:  id,
+	}
+	mock.lockDelete.Lock()
+	mock.calls.Delete = append(mock.calls.Delete, callInfo)
+	mock.lockDelete.Unlock()
+	return mock.DeleteFunc(ctx, id)
+}
+
+// DeleteCalls gets all the calls that were made to Delete.
+// Check the length with:
+//
+//	len(mockedApplicationRepository.DeleteCalls())
+func (mock *ApplicationRepositoryMock) DeleteCalls() []struct {
+	Ctx context.Context
+	ID  uuid.UUID
+} {
+	var calls []struct {
+		Ctx context.Context
+		ID  uuid.UUID
+	}
+	mock.lockDelete.RLock()
+	calls = mock.calls.Delete
+	mock.lockDelete.RUnlock()
+	return calls
+}
+
+// FindByID calls FindByIDFunc.
+func (mock *ApplicationRepositoryMock) FindByID(ctx context.Context, id uuid.UUID) (*care.Application, error) {
+	if mock.FindByIDFunc == nil {
+		panic("ApplicationRepositoryMock.FindByIDFunc: method is nil but ApplicationRepository.FindByID was just called")
+	}
+	callInfo := struct {
+		Ctx context.Context
+		ID  uuid.UUID
+	}{
+		Ctx: ctx,
+		ID:  id,
+	}
+	mock.lockFindByID.Lock()
+	mock.calls.FindByID = append(mock.calls.FindByID, callInfo)
+	mock.lockFindByID.Unlock()
+	return mock.FindByIDFunc(ctx, id)
+}
+
+// FindByIDCalls gets all the calls that were made to FindByID.
+// Check the length with:
+//
+//	len(mockedApplicationRepository.FindByIDCalls())
+func (mock *ApplicationRepositoryMock) FindByIDCalls() []struct {
+	Ctx context.Context
+	ID  uuid.UUID
+} {
+	var calls []struct {
+		Ctx context.Context
+		ID  uuid.UUID
+	}
+	mock.lockFindByID.RLock()
+	calls = mock.calls.FindByID
+	mock.lockFindByID.RUnlock()
+	return calls
+}
+
+// FindByOwner calls FindByOwnerFunc.
+func (mock *ApplicationRepositoryMock) FindByOwner(ctx context.Context, ownerID uuid.UUID, filter app.ApplicationFilter) ([]*care.Application, error) {
+	if mock.FindByOwnerFunc == nil {
+		panic("ApplicationRepositoryMock.FindByOwnerFunc: method is nil but ApplicationRepository.FindByOwner was just called")
+	}
+	callInfo := struct {
+		Ctx     context.Context
+		OwnerID uuid.UUID
+		Filter  app.ApplicationFilter
+	}{
+		Ctx:     ctx,
+		OwnerID: ownerID,
+		Filter:  filter,
+	}
+	mock.lockFindByOwner.Lock()
+	mock.calls.FindByOwner = append(mock.calls.FindByOwner, callInfo)
+	mock.lockFindByOwner.Unlock()
+	return mock.FindByOwnerFunc(ctx, ownerID, filter)
+}
+
+// FindByOwnerCalls gets all the calls that were made to FindByOwner.
+// Check the length with:
+//
+//	len(mockedApplicationRepository.FindByOwnerCalls())
+func (mock *ApplicationRepositoryMock) FindByOwnerCalls() []struct {
+	Ctx     context.Context
+	OwnerID uuid.UUID
+	Filter  app.ApplicationFilter
+} {
+	var calls []struct {
+		Ctx     context.Context
+		OwnerID uuid.UUID
+		Filter  app.ApplicationFilter
+	}
+	mock.lockFindByOwner.RLock()
+	calls = mock.calls.FindByOwner
+	mock.lockFindByOwner.RUnlock()
+	return calls
+}
+
+// Update calls UpdateFunc.
+func (mock *ApplicationRepositoryMock) Update(ctx context.Context, a *care.Application) error {
+	if mock.UpdateFunc == nil {
+		panic("ApplicationRepositoryMock.UpdateFunc: method is nil but ApplicationRepository.Update was just called")
+	}
+	callInfo := struct {
+		Ctx context.Context
+		A   *care.Application
+	}{
+		Ctx: ctx,
+		A:   a,
+	}
+	mock.lockUpdate.Lock()
+	mock.calls.Update = append(mock.calls.Update, callInfo)
+	mock.lockUpdate.Unlock()
+	return mock.UpdateFunc(ctx, a)
+}
+
+// UpdateCalls gets all the calls that were made to Update.
+// Check the length with:
+//
+//	len(mockedApplicationRepository.UpdateCalls())
+func (mock *ApplicationRepositoryMock) UpdateCalls() []struct {
+	Ctx context.Context
+	A   *care.Application
+} {
+	var calls []struct {
+		Ctx context.Context
+		A   *care.Application
+	}
+	mock.lockUpdate.RLock()
+	calls = mock.calls.Update
+	mock.lockUpdate.RUnlock()
 	return calls
 }

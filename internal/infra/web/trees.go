@@ -103,14 +103,16 @@ func formatDate(locale, value string) string {
 }
 
 type treeDetailData struct {
-	Tree       app.TreeView
-	AcquiredOn string
-	Cover      *photoCard
-	Years      []photoYear
-	Count      int
-	Limits     uploadLimits
-	Saved      string
-	Error      string
+	Tree              app.TreeView
+	AcquiredOn        string
+	Applications      []applicationCard
+	ApplicationsTotal int
+	Cover             *photoCard
+	Years             []photoYear
+	Count             int
+	Limits            uploadLimits
+	Saved             string
+	Error             string
 }
 
 func (a *server) findTree(w http.ResponseWriter, r *http.Request) (app.TreeView, bool) {
@@ -154,6 +156,12 @@ func (a *server) renderTreePage(w http.ResponseWriter, r *http.Request, status i
 	if !ok {
 		return
 	}
+	applications, total, err := a.treeApplications(r, v.ID)
+	if err != nil {
+		a.fail(w, r, "Error listing applications", err)
+		return
+	}
+	data.Applications, data.ApplicationsTotal = applications, total
 	locale := localizerFrom(r.Context()).Locale()
 	cards := photoCards(locale, views)
 	data.Tree, data.AcquiredOn, data.Limits = *v, formatDate(locale, v.AcquiredOn), limits

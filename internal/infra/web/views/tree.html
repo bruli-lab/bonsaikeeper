@@ -69,7 +69,17 @@
 <script src="https://cdn.jsdelivr.net/npm/photoswipe@5.4.4/dist/umd/photoswipe-lightbox.umd.min.js" integrity="sha384-IiBVbUz6+U+Tbm/ijO2P0XRwcVzNfrMzloNLkrqHkbi6w5H0v6ie4fI9BIO4SwdK" crossorigin="anonymous" defer></script>
 <script src="{{asset "js/gallery.js"}}" defer></script>
 {{end}}
-<p class="bk-page-intro bk-coming"><i class="bi bi-journal-text" aria-hidden="true"></i> {{.T "trees.coming"}}</p>
+<section class="bk-tree-applications" id="applications" aria-labelledby="applications-title">
+    <div class="bk-section-header">
+        <h2 id="applications-title">{{.T "applications.title"}} <span class="bk-count">{{$d.ApplicationsTotal}}</span></h2>
+        {{if eq $t.Status "active"}}<a class="btn btn-sm btn-outline-secondary" href="/applications/new?species={{$t.SpeciesID}}"><i class="bi bi-plus-lg" aria-hidden="true"></i> {{.T "applications.new"}}</a>{{end}}
+    </div>
+    {{if not $d.Applications}}<p class="bk-empty">{{.T "applications.tree_empty"}}</p>{{end}}
+    <ul class="bk-applications">
+        {{range $d.Applications}}<li>{{template "application_card" (list $ .)}}</li>{{end}}
+    </ul>
+    {{if gt $d.ApplicationsTotal (len $d.Applications)}}<a class="bk-more" href="/applications?tree={{$t.ID}}">{{.T "applications.show_all" $d.ApplicationsTotal}} <i class="bi bi-arrow-right" aria-hidden="true"></i></a>{{end}}
+</section>
 <form method="post" action="/trees/{{$t.ID}}/delete" class="bk-danger-zone" data-confirm="{{.T "trees.delete_confirm"}}">
     <button type="submit" class="btn btn-outline-danger"><i class="bi bi-trash" aria-hidden="true"></i> {{.T "trees.delete"}}</button>
 </form>

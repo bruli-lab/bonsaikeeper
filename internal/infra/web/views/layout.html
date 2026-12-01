@@ -123,7 +123,9 @@
 <a class="bk-nav-item{{if eq .Page "products"}} active{{end}}" href="/products"{{if eq .Page "products"}} aria-current="page"{{end}}>
     <i class="bi bi-droplet-half" aria-hidden="true"></i><span>{{.T "nav.products"}}</span>
 </a>
-<span class="bk-nav-item disabled" aria-disabled="true" title="{{.T "home.soon"}}"><i class="bi bi-calendar2-check" aria-hidden="true"></i><span>{{.T "nav.plans"}}</span></span>
+<a class="bk-nav-item{{if eq .Page "applications"}} active{{end}}" href="/applications"{{if eq .Page "applications"}} aria-current="page"{{end}}>
+    <i class="bi bi-journal-text" aria-hidden="true"></i><span>{{.T "nav.applications"}}</span>
+</a>
 {{end}}
 
 {{define "locale_switch"}}
@@ -135,4 +137,24 @@
             lang="{{.Code}}" title="{{$.T (print "locale." .Code)}}"{{if .Active}} aria-pressed="true"{{end}}>{{.Code}}</button>
     {{end}}
 </form>
+{{end}}
+
+{{define "application_card"}}{{$p := index . 0}}{{$a := index . 1}}
+<article class="bk-panel bk-application">
+    <header>
+        <a class="bk-application-title" href="/applications/{{$a.ID}}">{{$a.Product}}{{with $a.Brand}} <span class="bk-product-meta">{{.}}</span>{{end}}</a>
+        <time datetime="{{$a.AppliedOn}}">{{$a.Date}}</time>
+    </header>
+    <p class="bk-application-meta">
+        {{with $a.Type}}<span class="badge bk-badge-{{.}}">{{$p.T (print "product.kind." .)}}</span>{{end}}
+        <span>{{$p.T (print "product.method." $a.Method)}}</span>
+        {{with $a.Dose}}<span>· {{.}}</span>{{end}}
+    </p>
+    <p class="bk-application-species"><i class="bi bi-flower1" aria-hidden="true"></i> {{range $i, $s := $a.Species}}{{if $i}}, {{end}}{{$s.Name}}{{end}}</p>
+    <details class="bk-application-trees">
+        <summary>{{$p.T "applications.trees_count" (len $a.Trees)}}</summary>
+        <ul>{{range $a.Trees}}<li><a href="/trees/{{.ID}}">{{.Name}}</a></li>{{end}}</ul>
+    </details>
+    {{with $a.Notes}}<p class="bk-multiline bk-application-notes">{{.}}</p>{{end}}
+</article>
 {{end}}
