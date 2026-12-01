@@ -131,6 +131,15 @@ func TestApplicationRepository(t *testing.T) {
 		found, err = repo.FindByID(t.Context(), both.ID())
 		require.NoError(t, err)
 		require.Equal(t, details, found.Details())
+		fertigation := fixtures.ApplicationBuilder{
+			AppliedOn: new("2026-11-29"), Method: new(care.Fertigation), Notes: new(""),
+			Products: new([]care.ProductDose{fixtures.ProductDose(w.calcium.ID(), "2,5 ml/L")}),
+		}.Details()
+		require.NoError(t, both.Update(&fertigation, later))
+		require.NoError(t, repo.Update(t.Context(), both))
+		found, err = repo.FindByID(t.Context(), both.ID())
+		require.NoError(t, err)
+		require.Equal(t, fertigation, found.Details())
 
 		require.NoError(t, postgres.NewTreeRepository(w.pool, tracer()).Delete(t.Context(), w.bigJuniper.ID()))
 		found, err = repo.FindByID(t.Context(), both.ID())

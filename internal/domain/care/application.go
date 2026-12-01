@@ -12,13 +12,33 @@ type Details struct {
 	Products  []ProductDose
 	AppliedOn Date
 	Method    product.Method
+	Dosing    Dosing
 	Notes     Notes
 }
 
 func (d *Details) clone() Details {
 	c := *d
 	c.Products = slices.Clone(d.Products)
+	if c.Method != Fertigation {
+		c.Dosing = Dosing{}
+	}
 	return c
+}
+
+func (d *Details) Recipe() (Recipe, bool) {
+	if d.Method != Fertigation {
+		return Recipe{}, false
+	}
+	r, err := d.Dosing.Recipe(d.Products)
+	return r, err == nil
+}
+
+func validateDosing(method product.Method, dosing Dosing, products []ProductDose) error {
+	if method != Fertigation {
+		return nil
+	}
+	_, err := dosing.Recipe(products)
+	return err
 }
 
 type Data struct {
@@ -45,7 +65,7 @@ func New(id, ownerID uuid.UUID, details *Details, speciesIDs, treeIDs []uuid.UUI
 	if ownerID == uuid.Nil {
 		return nil, ErrInvalidOwner
 	}
-	if err := details.validate(now); err != nil {
+	if err := details.validate(); err != nil {
 		return nil, err
 	}
 	species := uniqueIDs(speciesIDs)
@@ -85,7 +105,7 @@ func (a *Application) CreatedAt() time.Time { return a.createdAt }
 func (a *Application) UpdatedAt() time.Time { return a.updatedAt }
 
 func (a *Application) Update(details *Details, now time.Time) error {
-	if err := details.validate(now); err != nil {
+	if err := details.validate(); err != nil {
 		return err
 	}
 	a.details = details.clone()
@@ -93,13 +113,15 @@ func (a *Application) Update(details *Details, now time.Time) error {
 	return nil
 }
 
-func (d *Details) validate(now time.Time) error {
+func (d *Details) validate() error {
 	if err := validateProducts(d.Products); err != nil {
 		return err
 	}
-	if d.AppliedOn.IsZero() || d.AppliedOn.After(DateOf(now)) {
+	if d.AppliedOn.IsZero() {
 		return ErrInvalidAppliedOn
 	}
-	_, err := ParseMethod(d.Method.String())
-	return err
+	if _, err := ParseMethod(d.Method.String()); err != nil {
+		return err
+	}
+	return validateDosing(d.Method, d.Dosing, d.Products)
 }

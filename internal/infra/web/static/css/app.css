@@ -595,6 +595,32 @@ body {
     }
 }
 
+.bk-dosing {
+    display: grid;
+    gap: .75rem;
+}
+
+.bk-recipe {
+    padding: .75rem 1rem;
+    border-radius: .5rem;
+    background: var(--bs-tertiary-bg);
+    font-size: .9rem;
+}
+
+.bk-recipe-title {
+    margin: 0 0 .35rem;
+    font-weight: 600;
+}
+
+.bk-recipe ul {
+    margin: 0;
+    padding-left: 1.1rem;
+}
+
+.bk-application .bk-recipe {
+    margin-top: .5rem;
+}
+
 .bk-application-products {
     margin: .35rem 0 0;
     padding-left: 1.1rem;

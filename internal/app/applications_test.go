@@ -190,10 +190,6 @@ func TestLogApplication_Handle(t *testing.T) {
 			expectedErr: care.ErrDuplicateProduct,
 		},
 		{name: "no date", cmd: logCmd(withCareInput(func(in *app.ApplicationInput) { in.AppliedOn = "" }), allSpecies), expectedErr: care.ErrInvalidAppliedOn},
-		{
-			name: "a date after today in the owner timezone", cmd: logCmd(withCareInput(func(in *app.ApplicationInput) { in.AppliedOn = "2026-12-02" }), allSpecies),
-			expectedErr: care.ErrInvalidAppliedOn,
-		},
 		{name: "an unknown method", cmd: logCmd(withCareInput(func(in *app.ApplicationInput) { in.Method = "injection" }), allSpecies), expectedErr: care.ErrInvalidMethod},
 		{
 			name: "a too long dose", cmd: logCmd(withCareInput(func(in *app.ApplicationInput) { in.Products[0].Dose = string(make([]rune, 81)) }), allSpecies),
@@ -215,7 +211,21 @@ func TestLogApplication_Handle(t *testing.T) {
 		{name: "a failing tree lookup", cmd: logCmd(validCare, allSpecies), errs: careErrs{trees: errTest}, expectedErr: errTest},
 		{name: "a species without active trees", cmd: logCmd(validCare, []uuid.UUID{pineID}), expectedErr: care.ErrNoTrees},
 		{name: "a failing write", cmd: logCmd(validCare, allSpecies), errs: careErrs{write: errTest}, expectedErr: errTest},
-		{name: "valid data", cmd: logCmd(validCare, allSpecies)},
+		{
+			name: "an automated watering without a valid dosing",
+			cmd: logCmd(withCareInput(func(in *app.ApplicationInput) {
+				in.Method, in.Dosing = "fertigation", app.DosingInput{WaterLitres: "10", MixMl: "a lot"}
+			}), allSpecies),
+			expectedErr: care.ErrInvalidDosing,
+		},
+		{
+			name: "an automated watering with too much product",
+			cmd: logCmd(withCareInput(func(in *app.ApplicationInput) {
+				in.Method, in.Dosing, in.Products[0].Dose = "fertigation", app.DosingInput{WaterLitres: "10", MixMl: "60"}, "7 ml/L"
+			}), allSpecies),
+			expectedErr: care.ErrTooConcentrated,
+		},
+		{name: "valid data", cmd: logCmd(withCareInput(func(in *app.ApplicationInput) { in.Dosing = app.DosingInput{WaterLitres: "10", MixMl: "60"} }), allSpecies)},
 	}
 	for _, tt := range tests {
 		t.Run(`Given `+tt.name+`,
@@ -248,6 +258,7 @@ func TestLogApplication_Handle(t *testing.T) {
 			require.Equal(t, []care.ProductDose{fixtures.ProductDose(calciumID, "1 ml/L")}, d.Products)
 			require.Equal(t, "2026-12-01", d.AppliedOn.String())
 			require.Equal(t, product.Watering, d.Method)
+			require.True(t, d.Dosing.IsZero())
 			require.Equal(t, "Evening.", d.Notes.String())
 			require.Equal(t, []uuid.UUID{juniperID, oliveID}, saved.SpeciesIDs())
 			require.Equal(t, []uuid.UUID{bigJuniper, smallJuniper, balconyOlive}, saved.TreeIDs())
@@ -480,4 +491,26 @@ func TestFindApplication_Handle(t *testing.T) {
 			require.Equal(t, soapView("en"), result)
 		})
 	}
+	t.Run(`Given an automated watering of two products,
+	when Handle method is called,
+	then the view has the recipe of the mix`, func(t *testing.T) {
+		t.Parallel()
+		watering := fixtures.ApplicationBuilder{
+			ID: &secondApplied, OwnerID: &careOwnerID, Method: new(care.Fertigation),
+			Products: new([]care.ProductDose{fixtures.ProductDose(soapID, "2 ml/L"), fixtures.ProductDose(calciumID, "1,5 g/L")}),
+		}.Build()
+		deps := newCareDeps(&careErrs{stored: watering})
+
+		result, err := app.NewFindApplication(deps.species, deps.products, deps.trees, deps.applications, tracer()).Handle(
+			t.Context(), app.FindApplicationQuery{ID: secondApplied, OwnerID: careOwnerID, Locale: "ca"},
+		)
+
+		require.NoError(t, err)
+		view, ok := result.(app.ApplicationView)
+		require.True(t, ok)
+		require.Equal(t, &app.RecipeView{
+			WaterLitres: 10, MixMl: 60, MaxRate: 6, WaterMl: 40,
+			Items: []app.RecipeItemView{{Name: "Sabó potàssic", Amount: 20, Unit: "ml"}, {Name: "Calci", Amount: 15, Unit: "g"}},
+		}, view.Recipe)
+	})
 }

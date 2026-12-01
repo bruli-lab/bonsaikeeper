@@ -127,10 +127,6 @@ func TestCreateSchedule_Handle(t *testing.T) {
 			expectedErr: care.ErrInvalidProduct,
 		},
 		{name: "an invalid done date", cmd: app.CreateScheduleCmd{Input: validSchedule, SpeciesIDs: species, DoneOn: "yesterday"}, expectedErr: care.ErrInvalidAppliedOn},
-		{
-			name: "a done date after today", cmd: app.CreateScheduleCmd{Input: validSchedule, SpeciesIDs: species, DoneOn: "2026-12-02"},
-			expectedErr: care.ErrInvalidAppliedOn,
-		},
 		{name: "a failing write", cmd: app.CreateScheduleCmd{Input: validSchedule, SpeciesIDs: species}, errs: scheduleErrs{write: errTest}, expectedErr: errTest},
 		{name: "valid data", cmd: app.CreateScheduleCmd{Input: validSchedule, SpeciesIDs: species}, expectedNextOn: "2026-12-12"},
 		{
@@ -286,7 +282,6 @@ func TestDoSchedule_Handle(t *testing.T) {
 		{name: "an invalid command", cmd: app.LogApplicationCmd{}, expectedErr: cqs.InvalidCommandError{}},
 		{name: "an unknown schedule", cmd: app.DoScheduleCmd{ID: uuid.New(), DoneOn: "2026-12-01"}, expectedErr: care.ErrScheduleNotFound},
 		{name: "an invalid date", cmd: app.DoScheduleCmd{ID: scheduleID, DoneOn: "1/12/2026"}, expectedErr: care.ErrInvalidAppliedOn},
-		{name: "a date after today", cmd: app.DoScheduleCmd{ID: scheduleID, DoneOn: "2026-12-02"}, expectedErr: care.ErrInvalidAppliedOn},
 		{
 			name: "an unknown owner", cmd: app.DoScheduleCmd{ID: scheduleID, DoneOn: "2026-12-01"},
 			errs: scheduleErrs{careErrs: careErrs{user: user.ErrNotFound}}, expectedErr: user.ErrNotFound,

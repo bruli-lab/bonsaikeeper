@@ -13,6 +13,7 @@ import (
 type ScheduleInput struct {
 	Products []ProductDoseInput
 	Method   string
+	Dosing   DosingInput
 	Notes    string
 	NextOn   string
 	Repeat   RepeatInput
@@ -31,6 +32,7 @@ type ScheduleView struct {
 	ID          uuid.UUID
 	Products    ProductDoses
 	Method      string
+	Recipe      *RecipeView
 	Notes       string
 	Species     []NamedRef
 	Trees       []NamedRef
@@ -62,6 +64,10 @@ func (in *ScheduleInput) parse() (schedulePlan, error) {
 	if err != nil {
 		return schedulePlan{}, err
 	}
+	dosing, err := in.Dosing.forMethod(method)
+	if err != nil {
+		return schedulePlan{}, err
+	}
 	notes, err := care.ParseNotes(in.Notes)
 	if err != nil {
 		return schedulePlan{}, err
@@ -74,7 +80,7 @@ func (in *ScheduleInput) parse() (schedulePlan, error) {
 	if err != nil {
 		return schedulePlan{}, care.ErrInvalidNextOn
 	}
-	return schedulePlan{plan: care.Plan{Products: products, Method: method, Notes: notes}, repeat: repeat, nextOn: nextOn}, nil
+	return schedulePlan{plan: care.Plan{Products: products, Method: method, Dosing: dosing, Notes: notes}, repeat: repeat, nextOn: nextOn}, nil
 }
 
 func (in *RepeatInput) repeat() (care.Repeat, error) {
@@ -150,6 +156,8 @@ func (n *applicationNames) scheduleView(s *care.Schedule) ScheduleView {
 		treeIDs = append(treeIDs, n.active[id]...)
 	}
 	v.Trees = n.refs(treeIDs, n.trees)
+	recipe, ok := p.Recipe()
+	v.Recipe = n.recipeView(&recipe, ok)
 	return v
 }
 

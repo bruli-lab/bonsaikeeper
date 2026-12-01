@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/bruli-lab/bonsaiKeeper/internal/domain/care"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/user"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -18,8 +19,9 @@ import (
 
 const (
 	uniqueViolation = "23505"
-	userColumns     = "id, email, display_name, timezone, role, password_hash, created_at, updated_at, ntfy_topic, reminder_at, reminder_locale"
-	insertUser      = "INSERT INTO users (" + userColumns + ") VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)"
+	userColumns     = "id, email, display_name, timezone, role, password_hash, created_at, updated_at, ntfy_topic, reminder_at, reminder_locale, " +
+		"dosing_water_litres, dosing_mix_ml"
+	insertUser = "INSERT INTO users (" + userColumns + ") VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)"
 )
 
 type UserRepository struct {
@@ -105,9 +107,9 @@ func (r *UserRepository) Update(ctx context.Context, u *user.User) error {
 	defer span.End()
 	tag, err := r.pool.Exec(ctx,
 		`UPDATE users SET display_name = $2, timezone = $3, password_hash = $4, updated_at = $5, ntfy_topic = $6, reminder_at = $7,
-		reminder_locale = $8 WHERE id = $1`,
+		reminder_locale = $8, dosing_water_litres = $9, dosing_mix_ml = $10 WHERE id = $1`,
 		u.ID(), u.Name().String(), u.Timezone().String(), u.PasswordHash(), u.UpdatedAt(),
-		u.Reminders().Topic(), u.Reminders().At().String(), u.Reminders().Locale(),
+		u.Reminders().Topic(), u.Reminders().At().String(), u.Reminders().Locale(), u.Dosing().WaterLitres(), u.Dosing().MixMl(),
 	)
 	if err != nil {
 		return recordError(span, fmt.Errorf("failed to update user: %w", err))
@@ -122,7 +124,7 @@ func (r *UserRepository) Update(ctx context.Context, u *user.User) error {
 func userArgs(u *user.User) []any {
 	return []any{
 		u.ID(), u.Email().String(), u.Name().String(), u.Timezone().String(), u.Role().String(), u.PasswordHash(), u.CreatedAt(), u.UpdatedAt(),
-		u.Reminders().Topic(), u.Reminders().At().String(), u.Reminders().Locale(),
+		u.Reminders().Topic(), u.Reminders().At().String(), u.Reminders().Locale(), u.Dosing().WaterLitres(), u.Dosing().MixMl(),
 	}
 }
 
@@ -140,8 +142,9 @@ func scanUser(row pgx.Row) (*user.User, error) {
 		email, name, timezone, role, passwordHash string
 		topic, reminderAt, locale                 string
 		createdAt, updatedAt                      time.Time
+		water, mix                                float64
 	)
-	err := row.Scan(&id, &email, &name, &timezone, &role, &passwordHash, &createdAt, &updatedAt, &topic, &reminderAt, &locale)
+	err := row.Scan(&id, &email, &name, &timezone, &role, &passwordHash, &createdAt, &updatedAt, &topic, &reminderAt, &locale, &water, &mix)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, user.ErrNotFound
 	}
@@ -172,7 +175,12 @@ func scanUser(row pgx.Row) (*user.User, error) {
 	if err != nil {
 		return nil, fmt.Errorf("invalid stored reminders of user %s: %w", id, err)
 	}
+	dosing, err := care.NewDosing(water, mix)
+	if err != nil {
+		return nil, fmt.Errorf("invalid stored dosing of user %s: %w", id, err)
+	}
 	u := user.Restore(id, parsedEmail, parsedName, parsedTimezone, parsedRole, passwordHash, createdAt, updatedAt)
 	u.RestoreReminders(reminders)
+	u.RestoreDosing(dosing)
 	return u, nil
 }

@@ -77,7 +77,7 @@ func TestHandler_Home(t *testing.T) {
 		require.Contains(t, body, `<span>Magraner del balcó</span><span>10/05/2026</span>`)
 		query, ok := e.queriesOf(app.DashboardQueryName)[0].(app.DashboardQuery)
 		require.True(t, ok)
-		require.Equal(t, app.DashboardQuery{OwnerID: e.user.ID, Locale: "ca"}, query)
+		require.Equal(t, app.DashboardQuery{OwnerID: e.user.ID, Locale: "ca", Today: todayIn(t, e.user.Timezone)}, query)
 	})
 
 	t.Run(`Given an empty collection,

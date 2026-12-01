@@ -68,6 +68,23 @@ func TestPublishReminder_Listen(t *testing.T) {
 			},
 		},
 		{
+			name: "an automated watering with its recipe",
+			ev: func() app.ReminderDue {
+				due := dueReminder("ca", false, app.ProductDoseView{Name: "Bio-Rend", Dose: "2,5 ml/L"})
+				due.Schedule.Method = "fertigation"
+				due.Schedule.Recipe = &app.RecipeView{
+					WaterLitres: 10, MixMl: 60, MaxRate: 6, WaterMl: 35, Items: []app.RecipeItemView{{Name: "Bio-Rend", Amount: 25, Unit: "ml"}},
+				}
+				return due
+			}(),
+			expected: &listener.Reminder{
+				Topic: "bonsai-pau", Title: "🌱 Bio-Rend",
+				Body: "Rec automatitzat · 2,5 ml/L  \nBarreja per a la bomba: 60 ml per a 10 L de rec  \n· Bio-Rend: 25 ml  \n· Aigua: 35 ml  \n" +
+					"Espècies: Savina, Ullastre  \nArbres: Savina gran\n\nEvening \\*only\\*  \nNo wind.\n\n_Programada per al 05/12/2026_",
+				DueOn: "2026-12-05", DoneLabel: "Fet", PostponeLabel: "Demà",
+			},
+		},
+		{
 			name: "a repeated reminder in English", ev: dueReminder("en", true),
 			expected: &listener.Reminder{
 				Topic: "bonsai-pau", Title: "🔁 Calci",

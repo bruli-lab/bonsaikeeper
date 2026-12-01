@@ -5,8 +5,10 @@ import (
 	"encoding/json"
 	"fmt"
 	"io/fs"
+	"math"
 	"path"
 	"slices"
+	"strconv"
 	"strings"
 
 	"golang.org/x/text/language"
@@ -99,6 +101,14 @@ type Localizer struct {
 
 func (l Localizer) Locale() string {
 	return l.locale
+}
+
+func (l Localizer) Num(value float64) string {
+	formatted := strconv.FormatFloat(math.Round(value*10)/10, 'f', -1, 64)
+	if l.locale == "en" {
+		return formatted
+	}
+	return strings.Replace(formatted, ".", ",", 1)
 }
 
 func (l Localizer) T(key string, args ...any) string {

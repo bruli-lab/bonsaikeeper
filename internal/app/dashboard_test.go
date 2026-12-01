@@ -26,6 +26,11 @@ func TestDashboard_Handle(t *testing.T) {
 			ID: &firstApplied, OwnerID: &careOwnerID, ProductID: &calciumID, AppliedOn: new("2026-11-20"), TreeIDs: new([]uuid.UUID{bigJuniper}),
 		}.Build(),
 	}
+	withFuture := append([]*care.Application{
+		fixtures.ApplicationBuilder{
+			ID: &secondApplied, OwnerID: &careOwnerID, ProductID: &calciumID, AppliedOn: new("2026-12-10"), TreeIDs: new([]uuid.UUID{bigJuniper, balconyOlive}),
+		}.Build(),
+	}, onlyFirst...)
 	tests := []struct {
 		name           string
 		query          cqs.Query
@@ -38,6 +43,7 @@ func TestDashboard_Handle(t *testing.T) {
 		expectedPhotos []string
 	}{
 		{name: "an invalid query", query: otherQuery{}, expectedErr: cqs.InvalidQueryError{}},
+		{name: "an invalid today", query: app.DashboardQuery{Today: "tomorrow"}, expectedErr: care.ErrInvalidAppliedOn},
 		{name: "a failing tree lookup", query: app.DashboardQuery{}, errs: careErrs{trees: errTest}, expectedErr: errTest},
 		{name: "a failing application list", query: app.DashboardQuery{}, errs: careErrs{list: errTest}, expectedErr: errTest},
 		{name: "a failing cover lookup", query: app.DashboardQuery{}, coversErr: errTest, expectedErr: errTest},
@@ -56,6 +62,13 @@ func TestDashboard_Handle(t *testing.T) {
 			},
 			expectedPhotos: []string{"Savina gran", "Ullastre del balcó"},
 		},
+		{
+			name: "an application planned after today", query: app.DashboardQuery{}, applications: withFuture,
+			expectedTrees: []dashboardCare{
+				{tree: "Savina petita"}, {tree: "Ullastre del balcó"}, {tree: "Savina gran", care: firstApplied},
+			},
+			expectedPhotos: []string{"Savina gran", "Ullastre del balcó"},
+		},
 	}
 	for _, tt := range tests {
 		t.Run(`Given `+tt.name+`,
@@ -63,8 +76,12 @@ func TestDashboard_Handle(t *testing.T) {
 		then it returns the expected dashboard`, func(t *testing.T) {
 			t.Parallel()
 			query := tt.query
-			if _, ok := query.(app.DashboardQuery); ok {
-				query = app.DashboardQuery{OwnerID: careOwnerID, Locale: "ca"}
+			if q, ok := query.(app.DashboardQuery); ok {
+				today := "2026-12-01"
+				if q.Today != "" {
+					today = q.Today
+				}
+				query = app.DashboardQuery{OwnerID: careOwnerID, Locale: "ca", Today: today}
 			}
 			deps := newCareDeps(&tt.errs)
 			if tt.applications != nil {

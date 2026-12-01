@@ -32,6 +32,7 @@ var savedMessages = map[string]string{
 	"profile":   "profile.saved",
 	"password":  "profile.password_changed",
 	"reminders": "profile.reminders_saved",
+	"dosing":    "profile.dosing_saved",
 }
 
 type profileData struct {
@@ -46,7 +47,14 @@ type profileData struct {
 	RemindersAt   string
 	Reminders     bool
 	ReminderError string
+	WaterLitres   string
+	MixMl         string
+	DosingError   string
 }
+
+type dosingErrorTarget struct{ data *profileData }
+
+func (t dosingErrorTarget) setError(message string) { t.data.DosingError = message }
 
 type profileErrorTarget struct{ data *profileData }
 
@@ -116,7 +124,23 @@ func (a *server) renderProfile(w http.ResponseWriter, r *http.Request, status in
 	}
 	data.PasswordHint = passwordHint(localizerFrom(r.Context()))
 	data.Reminders = a.opts.RemindersEnabled
+	if data.WaterLitres == "" && data.MixMl == "" {
+		d := defaultDosingInput(r)
+		data.WaterLitres, data.MixMl = d.WaterLitres, d.MixMl
+	}
 	a.render(w, r, status, &view{Template: "profile.html", Page: pageProfile, TitleKey: "profile.title", Data: data})
+}
+
+func (a *server) updateDosing(w http.ResponseWriter, r *http.Request) {
+	u, _ := currentUser(r.Context())
+	data := profileOf(&u)
+	data.WaterLitres, data.MixMl = r.PostFormValue("water_litres"), r.PostFormValue("mix_ml")
+	cmd := app.UpdateDosingCmd{UserID: u.ID, Dosing: app.DosingInput{WaterLitres: data.WaterLitres, MixMl: data.MixMl}, At: time.Now()}
+	if _, err := a.opts.Commands.Handle(r.Context(), cmd); err != nil {
+		a.formError(w, r, err, dosingErrorTarget{data: data}, func(status int) { a.renderProfile(w, r, status, data) })
+		return
+	}
+	http.Redirect(w, r, "/profile?saved=dosing#dosing", http.StatusSeeOther)
 }
 
 func (a *server) updateReminders(w http.ResponseWriter, r *http.Request) {

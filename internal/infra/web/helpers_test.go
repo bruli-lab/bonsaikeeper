@@ -67,6 +67,7 @@ func newEnv(t *testing.T, change func(o *envOptions)) *env {
 		token: token,
 		user: app.UserView{
 			ID: uuid.New(), Email: "pau@example.com", Name: "Pau", Timezone: "Europe/Madrid", IsAdmin: opts.admin, NtfyTopic: "bonsai-pau", RemindersAt: "09:00",
+			DosingWater: 10, DosingMix: 60,
 		},
 	}
 	e.commands = &cqs.CommandHandlerMock{HandleFunc: func(_ context.Context, cmd cqs.Command) ([]event.Event, error) {

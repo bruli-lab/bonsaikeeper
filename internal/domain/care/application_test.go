@@ -48,10 +48,9 @@ func invalidDetails() map[string]struct {
 				}
 			}), care.ErrTooManyProducts,
 		},
-		"no date":              {with(func(d *care.Details) { d.AppliedOn = care.Date{} }), care.ErrInvalidAppliedOn},
-		"a date in the future": {with(func(d *care.Details) { d.AppliedOn = care.DateOf(now.AddDate(0, 0, 1)) }), care.ErrInvalidAppliedOn},
-		"no method":            {with(func(d *care.Details) { d.Method = "" }), care.ErrInvalidMethod},
-		"an unknown method":    {with(func(d *care.Details) { d.Method = "injection" }), care.ErrInvalidMethod},
+		"no date":           {with(func(d *care.Details) { d.AppliedOn = care.Date{} }), care.ErrInvalidAppliedOn},
+		"no method":         {with(func(d *care.Details) { d.Method = "" }), care.ErrInvalidMethod},
+		"an unknown method": {with(func(d *care.Details) { d.Method = "injection" }), care.ErrInvalidMethod},
 	}
 }
 
@@ -169,6 +168,19 @@ func TestApplication_Update(t *testing.T) {
 		require.Equal(t, now, a.UpdatedAt())
 		require.Equal(t, fixtures.CreatedAt, a.CreatedAt())
 		require.Len(t, a.TreeIDs(), 1)
+	})
+
+	t.Run(`Given an application,
+	when Update method is called with a date in the future,
+	then it accepts the planned date`, func(t *testing.T) {
+		t.Parallel()
+		a := fixtures.ApplicationBuilder{}.Build()
+		details := fixtures.ApplicationBuilder{AppliedOn: new("2027-03-15")}.Details()
+
+		err := a.Update(&details, now)
+
+		require.NoError(t, err)
+		require.Equal(t, "2027-03-15", a.Details().AppliedOn.String())
 	})
 
 	for name, tt := range invalidDetails() {

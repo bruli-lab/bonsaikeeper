@@ -130,6 +130,7 @@ func (a *server) schedulesPage(w http.ResponseWriter, r *http.Request) {
 type scheduleFormInput struct {
 	Products []productDoseInput
 	Method   string
+	Dosing   dosingFormInput
 	Notes    string
 	NextOn   string
 	Species  []string
@@ -156,6 +157,7 @@ func scheduleFormInputFrom(r *http.Request) scheduleFormInput {
 	return scheduleFormInput{
 		Products: productDoseInputsFrom(r),
 		Method:   r.PostFormValue("method"),
+		Dosing:   dosingFormInputFrom(r),
 		Notes:    r.PostFormValue("notes"),
 		NextOn:   r.PostFormValue("next_on"),
 		Species:  r.PostForm["species"],
@@ -165,7 +167,7 @@ func scheduleFormInputFrom(r *http.Request) scheduleFormInput {
 
 func (in *scheduleFormInput) appInput() app.ScheduleInput {
 	return app.ScheduleInput{
-		Products: appProductInputs(in.Products), Method: in.Method, Notes: in.Notes, NextOn: in.NextOn,
+		Products: appProductInputs(in.Products), Method: in.Method, Dosing: in.Dosing.appInput(), Notes: in.Notes, NextOn: in.NextOn,
 		Repeat: in.Repeat.appInput(in.NextOn),
 	}
 }
@@ -198,7 +200,7 @@ func (a *server) renderScheduleForm(w http.ResponseWriter, r *http.Request, stat
 		card := a.scheduleCards(r, []app.ScheduleView{*form.View}, backSchedule)[0]
 		form.Card = &card
 	}
-	form.Methods, form.Today = product.Methods, userToday(r)
+	form.Methods, form.Today = care.Methods, userToday(r)
 	form.Repeat = newRepeatFields(localizerFrom(r.Context()).T, &form.Input.Repeat, form.Input.NextOn, "next_on")
 	titleKey := "schedules.new"
 	if form.ID != "" {
@@ -232,7 +234,9 @@ func containsString(values []string, value string) bool {
 
 func (a *server) newScheduleForm(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
-	input := scheduleFormInput{NextOn: userToday(r), Repeat: defaultRepeatInput(presetMonthlyDay), Products: initialProducts(r), Species: q["species"]}
+	input := scheduleFormInput{
+		NextOn: userToday(r), Repeat: defaultRepeatInput(presetMonthlyDay), Products: initialProducts(r), Species: q["species"], Dosing: defaultDosingInput(r),
+	}
 	a.renderScheduleForm(w, r, http.StatusOK, &scheduleForm{Input: input})
 }
 
@@ -271,13 +275,14 @@ func (a *server) findSchedule(w http.ResponseWriter, r *http.Request) (*app.Sche
 	return &v, true
 }
 
-func scheduleFormOf(v *app.ScheduleView) *scheduleForm {
+func scheduleFormOf(r *http.Request, v *app.ScheduleView) *scheduleForm {
 	species := make([]string, 0, len(v.Species))
 	for _, s := range v.Species {
 		species = append(species, s.ID.String())
 	}
 	return &scheduleForm{ID: v.ID.String(), View: v, Input: scheduleFormInput{
 		Products: productDoseInputsOf(v.Products), Method: v.Method, Notes: v.Notes, NextOn: v.DueOn, Species: species, Repeat: repeatFormOf(v),
+		Dosing: dosingInputOf(r, v.Recipe),
 	}}
 }
 
@@ -286,7 +291,7 @@ func (a *server) schedulePage(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	form := scheduleFormOf(v)
+	form := scheduleFormOf(r, v)
 	if key, found := scheduleSavedMessages[r.URL.Query().Get("saved")]; found {
 		form.Saved = localizerFrom(r.Context()).T(key)
 	}
@@ -299,7 +304,7 @@ func (a *server) updateSchedule(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	u, _ := currentUser(r.Context())
-	form := scheduleFormOf(v)
+	form := scheduleFormOf(r, v)
 	form.Input = scheduleFormInputFrom(r)
 	cmd := app.UpdateScheduleCmd{ID: v.ID, OwnerID: u.ID, Input: form.Input.appInput(), SpeciesIDs: form.Input.speciesIDs(), At: time.Now()}
 	if _, err := a.opts.Commands.Handle(r.Context(), cmd); err != nil {
@@ -337,7 +342,7 @@ func (a *server) scheduleAction(w http.ResponseWriter, r *http.Request, command 
 	u, _ := currentUser(r.Context())
 	cmd, saved := command(v.ID, u.ID)
 	if _, err := a.opts.Commands.Handle(r.Context(), cmd); err != nil {
-		form := scheduleFormOf(v)
+		form := scheduleFormOf(r, v)
 		a.scheduleCommandError(w, r, err, form)
 		return
 	}

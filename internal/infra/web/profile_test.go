@@ -5,6 +5,8 @@ import (
 	"net/url"
 	"testing"
 
+	"github.com/bruli-lab/bonsaiKeeper/internal/domain/care"
+
 	"github.com/bruli-lab/bonsaiKeeper/internal/app"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/user"
 	"github.com/stretchr/testify/require"
@@ -168,4 +170,49 @@ func TestHandler_Reminders(t *testing.T) {
 			require.Contains(t, resp.Body, `name="ntfy_topic" value="bonsai pau"`)
 		})
 	}
+}
+
+func TestHandler_UpdateDosing(t *testing.T) {
+	t.Parallel()
+	t.Run(`Given the profile,
+	when it is shown,
+	then the automated watering has the defaults of the user`, func(t *testing.T) {
+		t.Parallel()
+
+		resp := newEnv(t, nil).get(t, "/profile", true)
+
+		require.Equal(t, http.StatusOK, resp.StatusCode)
+		require.Contains(t, resp.Body, `id="profile-water_litres" name="water_litres" value="10"`)
+		require.Contains(t, resp.Body, `id="profile-mix_ml" name="mix_ml" value="60"`)
+	})
+
+	t.Run(`Given water and mix volumes,
+	when the automated watering form is submitted,
+	then it saves them`, func(t *testing.T) {
+		t.Parallel()
+		e := newEnv(t, nil)
+
+		resp := e.post(t, "/profile/dosing", url.Values{"water_litres": {"9,5"}, "mix_ml": {"45"}}, true)
+
+		require.Equal(t, http.StatusSeeOther, resp.StatusCode)
+		require.Equal(t, "/profile?saved=dosing#dosing", resp.Header.Get("Location"))
+		cmd, ok := e.commandsOf(app.UpdateDosingCmdName)[0].(app.UpdateDosingCmd)
+		require.True(t, ok)
+		require.Equal(t, e.user.ID, cmd.UserID)
+		require.Equal(t, app.DosingInput{WaterLitres: "9,5", MixMl: "45"}, cmd.Dosing)
+		require.Contains(t, e.get(t, "/profile?saved=dosing", true).Body, "S&#39;ha desat el rec automatitzat.")
+	})
+
+	t.Run(`Given invalid volumes,
+	when the automated watering form is submitted,
+	then it shows the error with the submitted values`, func(t *testing.T) {
+		t.Parallel()
+		e := newEnv(t, func(o *envOptions) { o.commandErrs[app.UpdateDosingCmdName] = care.ErrInvalidDosing })
+
+		resp := e.post(t, "/profile/dosing", url.Values{"water_litres": {"molta"}, "mix_ml": {"0"}}, true)
+
+		require.Equal(t, http.StatusUnprocessableEntity, resp.StatusCode)
+		require.Contains(t, resp.Body, "Posa els litres d&#39;aigua del rec")
+		require.Contains(t, resp.Body, `name="water_litres" value="molta"`)
+	})
 }

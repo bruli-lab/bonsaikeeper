@@ -22,6 +22,7 @@ const (
 type DashboardQuery struct {
 	OwnerID uuid.UUID
 	Locale  string
+	Today   string
 }
 
 func (DashboardQuery) Name() string {
@@ -57,6 +58,10 @@ func (d *Dashboard) Handle(ctx context.Context, query cqs.Query) (any, error) {
 		return nil, recordError(span, cqs.NewInvalidQueryError(DashboardQueryName, query.Name()))
 	}
 	span.SetAttributes(attribute.String("user.id", q.OwnerID.String()), attribute.String("locale", q.Locale))
+	today, err := care.ParseDate(q.Today)
+	if err != nil {
+		return nil, recordError(span, err)
+	}
 	names, err := d.reader.names(ctx, q.OwnerID, q.Locale)
 	if err != nil {
 		return nil, recordError(span, err)
@@ -73,7 +78,7 @@ func (d *Dashboard) Handle(ctx context.Context, query cqs.Query) (any, error) {
 	if err != nil {
 		return nil, recordError(span, err)
 	}
-	view := DashboardView{Trees: names.lastCare(applications, covers, q.Locale), Photos: make([]DashboardPhotoView, 0, len(latest))}
+	view := DashboardView{Trees: names.lastCare(applications, covers, today, q.Locale), Photos: make([]DashboardPhotoView, 0, len(latest))}
 	for _, p := range latest {
 		view.Photos = append(view.Photos, DashboardPhotoView{PhotoView: newPhotoView(p, false), Tree: names.trees[p.TreeID()]})
 	}
@@ -82,9 +87,12 @@ func (d *Dashboard) Handle(ctx context.Context, query cqs.Query) (any, error) {
 	return view, nil
 }
 
-func (n *applicationNames) lastCare(applications []*care.Application, covers map[uuid.UUID]uuid.UUID, locale string) []TreeCareView {
+func (n *applicationNames) lastCare(applications []*care.Application, covers map[uuid.UUID]uuid.UUID, today care.Date, locale string) []TreeCareView {
 	last := map[uuid.UUID]*care.Application{}
 	for _, a := range applications {
+		if a.Details().AppliedOn.After(today) {
+			continue
+		}
 		for _, id := range a.TreeIDs() {
 			if _, seen := last[id]; !seen {
 				last[id] = a

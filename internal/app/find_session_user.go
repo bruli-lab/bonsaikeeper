@@ -34,6 +34,8 @@ type UserView struct {
 	IsAdmin     bool
 	NtfyTopic   string
 	RemindersAt string
+	DosingWater float64
+	DosingMix   float64
 }
 
 type FindSessionUser struct {
@@ -68,7 +70,7 @@ func (f FindSessionUser) Handle(ctx context.Context, query cqs.Query) (any, erro
 	span.SetStatus(codes.Ok, "session user found")
 	return UserView{
 		ID: u.ID(), Email: u.Email().String(), Name: u.Name().String(), Timezone: u.Timezone().String(), IsAdmin: u.IsAdmin(),
-		NtfyTopic: u.Reminders().Topic(), RemindersAt: u.Reminders().At().String(),
+		NtfyTopic: u.Reminders().Topic(), RemindersAt: u.Reminders().At().String(), DosingWater: u.Dosing().WaterLitres(), DosingMix: u.Dosing().MixMl(),
 	}, nil
 }
 

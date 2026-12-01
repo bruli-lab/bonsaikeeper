@@ -3,6 +3,7 @@ package user
 import (
 	"time"
 
+	"github.com/bruli-lab/bonsaiKeeper/internal/domain/care"
 	"github.com/google/uuid"
 )
 
@@ -14,6 +15,7 @@ type User struct {
 	role         Role
 	passwordHash string
 	reminders    Reminders
+	dosing       care.Dosing
 	createdAt    time.Time
 	updatedAt    time.Time
 }
@@ -26,14 +28,15 @@ func New(id uuid.UUID, email Email, name Name, timezone Timezone, role Role, pas
 		return nil, err
 	}
 	return &User{
-		id: id, email: email, name: name, timezone: timezone, role: role, passwordHash: passwordHash, reminders: DefaultReminders(), createdAt: now, updatedAt: now,
+		id: id, email: email, name: name, timezone: timezone, role: role, passwordHash: passwordHash, reminders: DefaultReminders(), dosing: care.DefaultDosing(),
+		createdAt: now, updatedAt: now,
 	}, nil
 }
 
 func Restore(id uuid.UUID, email Email, name Name, timezone Timezone, role Role, passwordHash string, createdAt, updatedAt time.Time) *User {
 	return &User{
 		id: id, email: email, name: name, timezone: timezone, role: role, passwordHash: passwordHash, reminders: DefaultReminders(),
-		createdAt: createdAt, updatedAt: updatedAt,
+		dosing: care.DefaultDosing(), createdAt: createdAt, updatedAt: updatedAt,
 	}
 }
 
@@ -99,4 +102,21 @@ func (u *User) Reminders() Reminders {
 func (u *User) SetReminders(r Reminders, now time.Time) {
 	u.reminders = r
 	u.updatedAt = now
+}
+
+func (u *User) Dosing() care.Dosing {
+	return u.dosing
+}
+
+func (u *User) RestoreDosing(d care.Dosing) {
+	u.dosing = d
+}
+
+func (u *User) SetDosing(d care.Dosing, now time.Time) error {
+	if d.IsZero() {
+		return care.ErrInvalidDosing
+	}
+	u.dosing = d
+	u.updatedAt = now
+	return nil
 }

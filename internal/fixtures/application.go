@@ -19,12 +19,16 @@ type ApplicationBuilder struct {
 }
 
 func (b ApplicationBuilder) Details() care.Details {
-	return care.Details{
+	d := care.Details{
 		Products:  setData([]care.ProductDose{ProductDose(setData(DefaultProductID, b.ProductID), "3 ml/L")}, b.Products),
 		AppliedOn: must(care.ParseDate(setData("2026-11-28", b.AppliedOn))),
 		Method:    setData(product.Spray, b.Method),
 		Notes:     must(care.ParseNotes(setData("In the evening, without wind.", b.Notes))),
 	}
+	if d.Method == care.Fertigation {
+		d.Dosing = care.DefaultDosing()
+	}
+	return d
 }
 
 func (b ApplicationBuilder) Build() *care.Application {

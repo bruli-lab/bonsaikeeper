@@ -65,10 +65,10 @@ func TestApplications(t *testing.T) {
 		calcium, sulfatodyo, bioRend := productOption(t, page.Body, "Calci"), productOption(t, page.Body, "Sulfatodyo"), productOption(t, page.Body, "Bio-Rend")
 
 		page = owner.Post(t, app.BaseURL+"/applications/new", url.Values{
-			"applied_on": {day.AddDate(0, 0, 1).Format(time.DateOnly)}, "product": {calcium}, "method": {"watering"}, "species": {juniper},
+			"applied_on": {day.Format("02/01/2006")}, "product": {calcium}, "method": {"watering"}, "species": {juniper},
 		})
 		require.Equal(t, http.StatusUnprocessableEntity, page.Status)
-		require.Contains(t, page.Body, "Posa una data vàlida que no sigui posterior a avui.")
+		require.Contains(t, page.Body, "Posa una data vàlida.")
 		page = owner.Post(t, app.BaseURL+"/applications/new", url.Values{"applied_on": {todayDate}, "product": {calcium}, "method": {"watering"}})
 		require.Equal(t, http.StatusUnprocessableEntity, page.Status)
 		require.Contains(t, page.Body, "Tria com a mínim una espècie.")
@@ -135,6 +135,12 @@ func TestApplications(t *testing.T) {
 		require.Contains(t, page.Body, ">Foliar.</textarea>")
 		require.Contains(t, page.Body, ">Savina gran</a></li>")
 		require.Contains(t, page.Body, ">Ullastre del balcó</a></li>")
+		tomorrow := day.AddDate(0, 0, 1).Format(time.DateOnly)
+		page = owner.Post(t, app.BaseURL+"/applications/"+calciumApplication, url.Values{
+			"applied_on": {tomorrow}, "product": {calcium}, "method": {"spray"}, "dose": {"2 ml/L"}, "notes": {"Foliar."},
+		})
+		require.Equal(t, "/applications/"+calciumApplication+"?saved=updated", page.Path)
+		require.Contains(t, page.Body, `name="applied_on" value="`+tomorrow+`"`)
 
 		require.Equal(t, http.StatusNotFound, anna.Get(t, app.BaseURL+"/applications/"+calciumApplication).Status)
 		require.Equal(t, http.StatusNotFound, anna.Post(t, app.BaseURL+"/applications/"+calciumApplication+"/delete", url.Values{}).Status)

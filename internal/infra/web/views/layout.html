@@ -178,6 +178,38 @@
 </fieldset>
 {{end}}
 
+{{define "dosing_inputs"}}{{$p := index . 0}}{{$water := index . 1}}{{$mix := index . 2}}{{$id := index . 3}}
+<div class="bk-form-row">
+    <div>
+        <label class="form-label" for="{{$id}}-water_litres">{{$p.T "field.water_litres"}}</label>
+        <input type="text" class="form-control" id="{{$id}}-water_litres" name="water_litres" value="{{$water}}" inputmode="decimal" data-dosing-water aria-describedby="{{$id}}-water_litres-hint">
+        <div class="form-text" id="{{$id}}-water_litres-hint">{{$p.T "dosing.water_hint"}}</div>
+    </div>
+    <div>
+        <label class="form-label" for="{{$id}}-mix_ml">{{$p.T "field.mix_ml"}}</label>
+        <input type="text" class="form-control" id="{{$id}}-mix_ml" name="mix_ml" value="{{$mix}}" inputmode="decimal" data-dosing-mix aria-describedby="{{$id}}-mix_ml-hint">
+        <div class="form-text" id="{{$id}}-mix_ml-hint">{{$p.T "dosing.mix_hint"}}</div>
+    </div>
+</div>
+{{end}}
+
+{{define "dosing_fields"}}{{$p := index . 0}}{{$in := index . 1}}
+<fieldset class="bk-dosing" data-dosing{{if ne $in.Method "fertigation"}} hidden{{end}}>
+    <legend class="form-label">{{$p.T "product.method.fertigation"}}</legend>
+    {{template "dosing_inputs" (list $p $in.Dosing.WaterLitres $in.Dosing.MixMl "dosing")}}
+    <div class="bk-recipe" data-recipe aria-live="polite" data-locale="{{$p.Locale}}" data-title="{{$p.T "recipe.title"}}" data-water="{{$p.T "recipe.water"}}"
+         data-pending="{{$p.T "recipe.pending"}}" data-too-much="{{$p.T "error.application.too_concentrated"}}"
+         data-separately="{{$p.T "error.application.too_concentrated_separately"}}"></div>
+</fieldset>
+{{end}}
+
+{{define "recipe"}}{{$p := index . 0}}{{$r := index . 1}}{{with $r}}
+<div class="bk-recipe">
+    <p class="bk-recipe-title"><i class="bi bi-droplet-half" aria-hidden="true"></i> {{$p.T "recipe.title" ($p.Num .MixMl) ($p.Num .WaterLitres)}}</p>
+    <ul>{{range .Items}}<li>{{.Name}}: <strong>{{$p.Num .Amount}} {{.Unit}}</strong></li>{{end}}<li>{{$p.T "recipe.water"}}: <strong>{{$p.Num .WaterMl}} ml</strong></li></ul>
+</div>
+{{end}}{{end}}
+
 {{define "application_card"}}{{$p := index . 0}}{{$a := index . 1}}
 <article class="bk-panel bk-application">
     <header>
@@ -185,6 +217,7 @@
         <time datetime="{{$a.AppliedOn}}">{{$a.Date}}</time>
     </header>
     {{template "product_meta" (list $p $a.Products $a.Method)}}
+    {{template "recipe" (list $p $a.Recipe)}}
     <p class="bk-application-species"><i class="bi bi-flower1" aria-hidden="true"></i> {{range $i, $s := $a.Species}}{{if $i}}, {{end}}{{$s.Name}}{{end}}</p>
     <details class="bk-application-trees">
         <summary>{{$p.T "applications.trees_count" (len $a.Trees)}}</summary>
@@ -256,6 +289,7 @@
         <time datetime="{{$s.DueOn}}">{{$s.Date}}</time>
     </header>
     {{template "product_meta" (list $p $s.Products $s.Method)}}
+    {{template "recipe" (list $p $s.Recipe)}}
     <p class="bk-schedule-repeat"><i class="bi bi-arrow-repeat" aria-hidden="true"></i> {{$s.Repeat}}{{if $s.PostponedTo}} · <span class="bk-postponed">{{$p.T "schedules.postponed"}}</span>{{end}}{{if $s.Paused}} · {{$p.T "schedules.paused"}}{{end}}</p>
     <p class="bk-application-species"><i class="bi bi-flower1" aria-hidden="true"></i> {{range $i, $sp := $s.Species}}{{if $i}}, {{end}}{{$sp.Name}}{{end}}</p>
     <details class="bk-application-trees">

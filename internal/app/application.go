@@ -25,6 +25,7 @@ type ApplicationInput struct {
 	Products  []ProductDoseInput
 	AppliedOn string
 	Method    string
+	Dosing    DosingInput
 	Notes     string
 }
 
@@ -75,6 +76,7 @@ type ApplicationView struct {
 	AppliedOn string
 	Products  ProductDoses
 	Method    string
+	Recipe    *RecipeView
 	Notes     string
 	Species   []NamedRef
 	Trees     []NamedRef
@@ -120,11 +122,15 @@ func (in *ApplicationInput) details() (care.Details, error) {
 	if err != nil {
 		return care.Details{}, err
 	}
+	dosing, err := in.Dosing.forMethod(method)
+	if err != nil {
+		return care.Details{}, err
+	}
 	notes, err := care.ParseNotes(in.Notes)
 	if err != nil {
 		return care.Details{}, err
 	}
-	return care.Details{Products: products, AppliedOn: appliedOn, Method: method, Notes: notes}, nil
+	return care.Details{Products: products, AppliedOn: appliedOn, Method: method, Dosing: dosing, Notes: notes}, nil
 }
 
 type applicationWriter struct {
@@ -257,6 +263,8 @@ func (n *applicationNames) view(a *care.Application) ApplicationView {
 		ID: a.ID(), AppliedOn: d.AppliedOn.String(), Products: n.productViews(d.Products), Method: d.Method.String(), Notes: d.Notes.String(),
 		Species: n.refs(a.SpeciesIDs(), n.species), Trees: n.refs(a.TreeIDs(), n.trees),
 	}
+	recipe, ok := d.Recipe()
+	v.Recipe = n.recipeView(&recipe, ok)
 	return v
 }
 

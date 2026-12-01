@@ -10,7 +10,7 @@
         <div class="bk-form-row">
             <div>
                 <label class="form-label" for="applied_on">{{.T "field.applied_on"}}</label>
-                <input type="date" class="form-control" id="applied_on" name="applied_on" value="{{$in.AppliedOn}}" max="{{$f.Today}}" required>
+                <input type="date" class="form-control" id="applied_on" name="applied_on" value="{{$in.AppliedOn}}" required>
             </div>
             <div>
                 <label class="form-label" for="method">{{.T "field.method"}}</label>
@@ -21,6 +21,7 @@
             </div>
         </div>
         {{template "product_rows" (list . $f.Products)}}
+        {{template "dosing_fields" (list . $in)}}
         {{if $f.ID}}
         <div>
             <p class="form-label">{{.T "applications.applied_to"}}</p>

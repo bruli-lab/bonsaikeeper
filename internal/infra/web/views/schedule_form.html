@@ -46,6 +46,7 @@
                 </select>
             </div>
         </div>
+        {{template "dosing_fields" (list . $in)}}
         <fieldset>
             <legend class="form-label">{{.T "field.species"}}</legend>
             {{if not $f.Species}}<p class="bk-empty">{{.T "applications.no_active_trees"}}</p>{{end}}

@@ -3,6 +3,7 @@ package fixtures
 import (
 	"time"
 
+	"github.com/bruli-lab/bonsaiKeeper/internal/domain/care"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/user"
 	"github.com/google/uuid"
 )
@@ -34,6 +35,7 @@ type UserBuilder struct {
 	PasswordHash *string
 	CreatedAt    *time.Time
 	Reminders    *user.Reminders
+	Dosing       *care.Dosing
 }
 
 func (b UserBuilder) Build() *user.User {
@@ -49,6 +51,7 @@ func (b UserBuilder) Build() *user.User {
 		createdAt,
 	)
 	u.RestoreReminders(setData(user.DefaultReminders(), b.Reminders))
+	u.RestoreDosing(setData(care.DefaultDosing(), b.Dosing))
 	return u
 }
 

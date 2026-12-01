@@ -25,7 +25,10 @@ var (
 		Trees:    []app.NamedRef{{ID: balconyPomegranate.ID, Name: balconyPomegranate.Name}, {ID: smallPomegranate.ID, Name: smallPomegranate.Name}},
 	}
 	watered = app.ApplicationView{
-		ID: uuid.New(), AppliedOn: "2026-10-03", Method: "watering",
+		ID: uuid.New(), AppliedOn: "2026-10-03", Method: "fertigation",
+		Recipe: &app.RecipeView{
+			WaterLitres: 10, MixMl: 60, MaxRate: 6, WaterMl: 40, Items: []app.RecipeItemView{{Name: "Bio-Rend", Amount: 20, Unit: "ml"}, {Name: "Duaxo", Amount: 2.5, Unit: "g"}},
+		},
 		Products: app.ProductDoses{
 			{ID: bioRend.ID, Name: "Bio-Rend", Brand: "Massó", Type: "fertilizer", Dose: "2 ml/L"},
 			{ID: duaxo.ID, Name: "Duaxo", Brand: "Compo", Type: "fungicide"},
@@ -76,6 +79,9 @@ func TestHandler_ApplicationsPage(t *testing.T) {
 			`Duaxo <span class="bk-product-meta">Compo</span></a>`)
 		require.Contains(t, resp.Body, `<ul class="bk-application-products"><li>Bio-Rend · 2 ml/L</li><li>Duaxo</li></ul>`)
 		require.Contains(t, resp.Body, "Adob")
+		require.Contains(t, resp.Body, "Rec automatitzat")
+		require.Contains(t, resp.Body, "Barreja per a la bomba: 60 ml per a 10 L de rec")
+		require.Contains(t, resp.Body, "<li>Bio-Rend: <strong>20 ml</strong></li><li>Duaxo: <strong>2,5 g</strong></li><li>Aigua: <strong>40 ml</strong></li>")
 		require.Contains(t, resp.Body, html.EscapeString(nejikan.Name+", "+kotobuki.Name))
 		require.Contains(t, resp.Body, "Arbres (2)")
 		require.Contains(t, resp.Body, `<a href="/trees/`+smallPomegranate.ID.String()+`">Magraner petit</a>`)
@@ -172,7 +178,7 @@ func TestHandler_NewApplicationForm(t *testing.T) {
 		require.Equal(t, http.StatusOK, resp.StatusCode)
 		require.Contains(t, resp.Body, `<h1>Apunta una aplicació</h1>`)
 		today := todayIn(t, e.user.Timezone)
-		require.Contains(t, resp.Body, `name="applied_on" value="`+today+`" max="`+today+`"`)
+		require.Contains(t, resp.Body, `name="applied_on" value="`+today+`" required>`)
 		require.Contains(t, resp.Body, `<optgroup label="Els meus productes">`)
 		require.Contains(t, resp.Body, `<option value="`+duaxo.ID.String()+`" data-dose="5 ml/L" data-methods="spray">Duaxo (Compo)</option>`)
 		require.Contains(t, resp.Body, `<option value="`+bioRend.ID.String()+`" data-dose="4 ml/L" data-methods="spray watering" selected>Bio-Rend (Massó)</option>`)
@@ -184,6 +190,10 @@ func TestHandler_NewApplicationForm(t *testing.T) {
 		require.NotContains(t, resp.Body, "data-check-all")
 		require.Contains(t, resp.Body, `data-dose-hint="Dosi del producte: %s"`)
 		require.Contains(t, resp.Body, `<option value="watering">Reg</option>`)
+		require.Contains(t, resp.Body, `<option value="fertigation">Rec automatitzat</option>`)
+		require.Contains(t, resp.Body, `<fieldset class="bk-dosing" data-dosing hidden>`)
+		require.Contains(t, resp.Body, `id="dosing-water_litres" name="water_litres" value="10"`)
+		require.Contains(t, resp.Body, `id="dosing-mix_ml" name="mix_ml" value="60"`)
 		require.NotContains(t, resp.Body, "/delete")
 	})
 
@@ -266,13 +276,21 @@ func TestHandler_LogApplication(t *testing.T) {
 		err     error
 		message string
 	}{
-		"no product":           {care.ErrInvalidProduct, "Tria un producte."},
-		"a date in the future": {care.ErrInvalidAppliedOn, "Posa una data vàlida que no sigui posterior a avui."},
-		"no method":            {care.ErrInvalidMethod, "Tria el mètode d&#39;aplicació."},
-		"a long dose":          {care.ErrInvalidDose, "La dosi no pot tenir més de 80 caràcters."},
-		"long notes":           {care.ErrInvalidNotes, "Les notes no poden tenir més de 1.000 caràcters."},
-		"no species":           {care.ErrInvalidSpecies, "Tria com a mínim una espècie."},
-		"no active trees":      {care.ErrNoTrees, "Les espècies triades no tenen cap arbre actiu."},
+		"no product":      {care.ErrInvalidProduct, "Tria un producte."},
+		"an invalid date": {care.ErrInvalidAppliedOn, "Posa una data vàlida."},
+		"no method":       {care.ErrInvalidMethod, "Tria el mètode d&#39;aplicació."},
+		"a long dose":     {care.ErrInvalidDose, "La dosi no pot tenir més de 80 caràcters."},
+		"long notes":      {care.ErrInvalidNotes, "Les notes no poden tenir més de 1.000 caràcters."},
+		"no species":      {care.ErrInvalidSpecies, "Tria com a mínim una espècie."},
+		"a dose range":    {care.ErrInvalidRate, "cada producte necessita una dosi amb una sola xifra"},
+		"no dosing":       {care.ErrInvalidDosing, "Posa els litres d&#39;aigua del rec"},
+		"too much product": {
+			care.TooConcentratedError{Rate: 12, MaxRate: 6}, "No hi cap: amb aquesta bomba cada litre de rec rep 6 ml de barreja i les dosis sumen 12 ml/L.",
+		},
+		"products that fit one by one": {
+			care.TooConcentratedError{Rate: 8.5, MaxRate: 6, Separately: true}, "Barrejats no hi caben: cada litre de rec rep 6 ml de barreja i les dosis sumen 8,5 ml/L.",
+		},
+		"no active trees": {care.ErrNoTrees, "Les espècies triades no tenen cap arbre actiu."},
 	}
 	for name, tt := range tests {
 		t.Run(`Given `+name+`,
@@ -371,6 +389,42 @@ func TestHandler_ApplicationPage(t *testing.T) {
 		e := newEnv(t, func(o *envOptions) { o.queryErr = errTest })
 
 		require.Equal(t, http.StatusInternalServerError, e.get(t, applicationPath(sprayed.ID, ""), true).StatusCode)
+	})
+}
+
+func TestHandler_LogFertigation(t *testing.T) {
+	t.Parallel()
+	t.Run(`Given an automated watering,
+	when the form is submitted,
+	then it sends the dosing with the application`, func(t *testing.T) {
+		t.Parallel()
+		e := newEnv(t, withApplications)
+		form := validApplicationForm()
+		form.Set("method", "fertigation")
+		form.Set("water_litres", "9,5")
+		form.Set("mix_ml", "50")
+
+		resp := e.post(t, "/applications/new", form, true)
+
+		require.Equal(t, http.StatusSeeOther, resp.StatusCode)
+		cmd, ok := e.commandsOf(app.LogApplicationCmdName)[0].(app.LogApplicationCmd)
+		require.True(t, ok)
+		require.Equal(t, "fertigation", cmd.Input.Method)
+		require.Equal(t, app.DosingInput{WaterLitres: "9,5", MixMl: "50"}, cmd.Input.Dosing)
+	})
+
+	t.Run(`Given an automated watering that is logged,
+	when it is shown,
+	then the form has its dosing and the recipe`, func(t *testing.T) {
+		t.Parallel()
+		e := newEnv(t, withApplications)
+
+		resp := e.get(t, applicationPath(watered.ID, ""), true)
+
+		require.Equal(t, http.StatusOK, resp.StatusCode)
+		require.Contains(t, resp.Body, `<option value="fertigation" selected>Rec automatitzat</option>`)
+		require.Contains(t, resp.Body, `<fieldset class="bk-dosing" data-dosing>`)
+		require.Contains(t, resp.Body, `name="water_litres" value="10"`)
 	})
 }
 

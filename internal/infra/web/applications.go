@@ -253,10 +253,38 @@ func initialProducts(r *http.Request) []productDoseInput {
 	return nil
 }
 
+type dosingFormInput struct {
+	WaterLitres string
+	MixMl       string
+}
+
+func dosingFormInputFrom(r *http.Request) dosingFormInput {
+	return dosingFormInput{WaterLitres: r.PostFormValue("water_litres"), MixMl: r.PostFormValue("mix_ml")}
+}
+
+func defaultDosingInput(r *http.Request) dosingFormInput {
+	u, _ := currentUser(r.Context())
+	l := localizerFrom(r.Context())
+	return dosingFormInput{WaterLitres: l.Num(u.DosingWater), MixMl: l.Num(u.DosingMix)}
+}
+
+func dosingInputOf(r *http.Request, recipe *app.RecipeView) dosingFormInput {
+	if recipe == nil {
+		return defaultDosingInput(r)
+	}
+	l := localizerFrom(r.Context())
+	return dosingFormInput{WaterLitres: l.Num(recipe.WaterLitres), MixMl: l.Num(recipe.MixMl)}
+}
+
+func (in dosingFormInput) appInput() app.DosingInput {
+	return app.DosingInput{WaterLitres: in.WaterLitres, MixMl: in.MixMl}
+}
+
 type applicationFormInput struct {
 	Products  []productDoseInput
 	AppliedOn string
 	Method    string
+	Dosing    dosingFormInput
 	Notes     string
 	Species   []string
 	Repeat    repeatFormInput
@@ -282,6 +310,7 @@ func applicationFormInputFrom(r *http.Request) applicationFormInput {
 		Products:  productDoseInputsFrom(r),
 		AppliedOn: r.PostFormValue("applied_on"),
 		Method:    r.PostFormValue("method"),
+		Dosing:    dosingFormInputFrom(r),
 		Notes:     r.PostFormValue("notes"),
 		Species:   r.PostForm["species"],
 		Repeat:    repeatFormInputFrom(r),
@@ -289,7 +318,9 @@ func applicationFormInputFrom(r *http.Request) applicationFormInput {
 }
 
 func (in *applicationFormInput) appInput() app.ApplicationInput {
-	return app.ApplicationInput{Products: appProductInputs(in.Products), AppliedOn: in.AppliedOn, Method: in.Method, Notes: in.Notes}
+	return app.ApplicationInput{
+		Products: appProductInputs(in.Products), AppliedOn: in.AppliedOn, Method: in.Method, Dosing: in.Dosing.appInput(), Notes: in.Notes,
+	}
 }
 
 func (in *applicationFormInput) speciesIDs() []uuid.UUID {
@@ -317,7 +348,7 @@ func (a *server) renderApplicationForm(w http.ResponseWriter, r *http.Request, s
 		}
 		form.Species = activeSpecies(localizerFrom(r.Context()).Locale(), trees, form.Input.Species)
 	}
-	form.Methods, form.Today = product.Methods, userToday(r)
+	form.Methods, form.Today = care.Methods, userToday(r)
 	form.Repeat = newRepeatFields(localizerFrom(r.Context()).T, &form.Input.Repeat, form.Input.AppliedOn, "")
 	titleKey := "applications.new"
 	if form.ID != "" {
@@ -389,7 +420,9 @@ func activeSpecies(locale string, trees []app.TreeView, selected []string) []spe
 
 func (a *server) newApplicationForm(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
-	input := applicationFormInput{AppliedOn: userToday(r), Repeat: defaultRepeatInput(presetOnce), Products: initialProducts(r), Species: q["species"]}
+	input := applicationFormInput{
+		AppliedOn: userToday(r), Repeat: defaultRepeatInput(presetOnce), Products: initialProducts(r), Species: q["species"], Dosing: defaultDosingInput(r),
+	}
 	a.renderApplicationForm(w, r, http.StatusOK, &applicationForm{Input: input})
 }
 
@@ -414,7 +447,7 @@ func (a *server) logApplication(w http.ResponseWriter, r *http.Request) {
 	schedule := app.CreateScheduleCmd{
 		ID: uuid.New(), OwnerID: u.ID, SpeciesIDs: in.speciesIDs(), DoneOn: in.AppliedOn, At: at,
 		Input: app.ScheduleInput{
-			Products: appProductInputs(in.Products), Method: in.Method, Notes: in.Notes, NextOn: in.AppliedOn,
+			Products: appProductInputs(in.Products), Method: in.Method, Dosing: in.Dosing.appInput(), Notes: in.Notes, NextOn: in.AppliedOn,
 			Repeat: in.Repeat.appInput(in.AppliedOn),
 		},
 	}
@@ -455,7 +488,7 @@ func (a *server) applicationPage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	form := &applicationForm{ID: v.ID.String(), View: v, Input: applicationFormInput{
-		Products: productDoseInputsOf(v.Products), AppliedOn: v.AppliedOn, Method: v.Method, Notes: v.Notes,
+		Products: productDoseInputsOf(v.Products), AppliedOn: v.AppliedOn, Method: v.Method, Notes: v.Notes, Dosing: dosingInputOf(r, v.Recipe),
 	}}
 	if key, found := applicationSavedMessages[r.URL.Query().Get("saved")]; found {
 		form.Saved = localizerFrom(r.Context()).T(key)

@@ -52,7 +52,7 @@ func (d Date) String() string {
 
 func ParseMethod(value string) (product.Method, error) {
 	m := product.Method(value)
-	if !slices.Contains(product.Methods, m) {
+	if !slices.Contains(Methods, m) {
 		return "", ErrInvalidMethod
 	}
 	return m, nil

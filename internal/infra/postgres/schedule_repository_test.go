@@ -69,6 +69,16 @@ func TestScheduleRepository(t *testing.T) {
 		found, err = repo.FindByID(t.Context(), monthly.ID())
 		require.NoError(t, err)
 		require.Equal(t, plan.Products, found.Plan().Products)
+		require.True(t, found.Plan().Dosing.IsZero())
+		dosing, err := care.NewDosing(10, 60)
+		require.NoError(t, err)
+		plan.Method, plan.Dosing = care.Fertigation, dosing
+		plan.Products = []care.ProductDose{fixtures.ProductDose(w.soap.ID(), "3 ml/L")}
+		require.NoError(t, monthly.Update(&plan, []uuid.UUID{w.olive}, monthly.Repeat(), monthly.DueOn(), later))
+		require.NoError(t, repo.Update(t.Context(), monthly))
+		found, err = repo.FindByID(t.Context(), monthly.ID())
+		require.NoError(t, err)
+		require.Equal(t, plan, found.Plan())
 		require.Equal(t, []uuid.UUID{w.olive}, found.SpeciesIDs())
 		require.Equal(t, "2026-03-02", found.DueOn().String())
 

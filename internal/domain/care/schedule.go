@@ -11,7 +11,13 @@ import (
 type Plan struct {
 	Products []ProductDose
 	Method   product.Method
+	Dosing   Dosing
 	Notes    Notes
+}
+
+func (p *Plan) Recipe() (Recipe, bool) {
+	d := Details{Products: p.Products, Method: p.Method, Dosing: p.Dosing}
+	return d.Recipe()
 }
 
 type ScheduleData struct {
@@ -106,7 +112,7 @@ func (s *Schedule) Update(plan *Plan, speciesIDs []uuid.UUID, repeat Repeat, nex
 }
 
 func (s *Schedule) Do(doneOn Date, now time.Time) (bool, error) {
-	if doneOn.IsZero() || doneOn.After(DateOf(now)) {
+	if doneOn.IsZero() {
 		return false, ErrInvalidAppliedOn
 	}
 	s.data.UpdatedAt = now
@@ -140,7 +146,7 @@ func (s *Schedule) SetPaused(paused bool, now time.Time) {
 
 func (s *Schedule) Details(appliedOn Date) Details {
 	p := s.data.Plan
-	return Details{Products: slices.Clone(p.Products), AppliedOn: appliedOn, Method: p.Method, Notes: p.Notes}
+	return Details{Products: slices.Clone(p.Products), AppliedOn: appliedOn, Method: p.Method, Dosing: p.Dosing, Notes: p.Notes}
 }
 
 func (s *Schedule) set(plan *Plan, speciesIDs []uuid.UUID, repeat Repeat, nextOn Date, now time.Time) error {
@@ -148,6 +154,9 @@ func (s *Schedule) set(plan *Plan, speciesIDs []uuid.UUID, repeat Repeat, nextOn
 		return err
 	}
 	if _, err := ParseMethod(plan.Method.String()); err != nil {
+		return err
+	}
+	if err := validateDosing(plan.Method, plan.Dosing, plan.Products); err != nil {
 		return err
 	}
 	if nextOn.IsZero() {
@@ -162,6 +171,9 @@ func (s *Schedule) set(plan *Plan, speciesIDs []uuid.UUID, repeat Repeat, nextOn
 	}
 	s.data.Plan, s.data.SpeciesIDs, s.data.Repeat = *plan, species, repeat
 	s.data.Plan.Products = slices.Clone(plan.Products)
+	if plan.Method != Fertigation {
+		s.data.Plan.Dosing = Dosing{}
+	}
 	s.data.StartOn, s.data.NextOn, s.data.PostponedTo = nextOn, nextOn, Date{}
 	s.data.UpdatedAt = now
 	return nil

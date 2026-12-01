@@ -47,6 +47,15 @@
             <button type="submit" class="btn btn-success">{{.T "profile.save_reminders"}}</button>
         </form>
     </section>
+    <section class="bk-panel" id="dosing">
+        <h2>{{.T "profile.dosing"}}</h2>
+        {{template "alert" $d.DosingError}}
+        <p class="form-text">{{.T "profile.dosing_intro"}}</p>
+        <form method="post" action="/profile/dosing" class="bk-form" novalidate>
+            {{template "dosing_inputs" (list . $d.WaterLitres $d.MixMl "profile")}}
+            <button type="submit" class="btn btn-success">{{.T "profile.save_dosing"}}</button>
+        </form>
+    </section>
     <section class="bk-panel">
         <h2>{{.T "profile.password"}}</h2>
         {{template "alert" $d.PasswordError}}

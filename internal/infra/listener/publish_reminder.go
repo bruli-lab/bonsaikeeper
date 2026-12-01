@@ -87,6 +87,13 @@ func reminderBody(localizer i18n.Localizer, s *app.ScheduleView) string {
 			lines = append(lines, escape(line))
 		}
 	}
+	if r := s.Recipe; r != nil {
+		lines = append(lines, escape(localizer.T("recipe.title", localizer.Num(r.MixMl), localizer.Num(r.WaterLitres))))
+		for _, item := range r.Items {
+			lines = append(lines, escape("· "+item.Name+": "+localizer.Num(item.Amount)+" "+item.Unit))
+		}
+		lines = append(lines, escape("· "+localizer.T("recipe.water")+": "+localizer.Num(r.WaterMl)+" ml"))
+	}
 	if names := refNames(s.Species); names != "" {
 		lines = append(lines, localizer.T("reminder.species", escape(names)))
 	}

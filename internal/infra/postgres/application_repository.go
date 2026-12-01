@@ -17,7 +17,7 @@ import (
 	"go.opentelemetry.io/otel/trace"
 )
 
-const applicationSelect = `SELECT a.id, a.owner_id, a.applied_on, a.method, a.notes, a.created_at, a.updated_at,
+const applicationSelect = `SELECT a.id, a.owner_id, a.applied_on, a.method, a.notes, a.created_at, a.updated_at, a.dosing_water_litres, a.dosing_mix_ml,
 	ARRAY(SELECT p.product_id FROM care_application_products p WHERE p.application_id = a.id ORDER BY p.position),
 	ARRAY(SELECT p.dose FROM care_application_products p WHERE p.application_id = a.id ORDER BY p.position),
 	ARRAY(SELECT s.species_id FROM care_application_species s WHERE s.application_id = a.id ORDER BY s.species_id),
@@ -84,8 +84,9 @@ func (r *ApplicationRepository) Update(ctx context.Context, a *care.Application)
 	d := a.Details()
 	err := pgx.BeginFunc(ctx, r.pool, func(tx pgx.Tx) error {
 		tag, err := tx.Exec(ctx,
-			"UPDATE care_applications SET applied_on = $2, method = $3, notes = $4, updated_at = $5 WHERE id = $1",
-			a.ID(), d.AppliedOn.Time(), d.Method.String(), d.Notes.String(), a.UpdatedAt(),
+			`UPDATE care_applications SET applied_on = $2, method = $3, notes = $4, updated_at = $5, dosing_water_litres = $6, dosing_mix_ml = $7
+			WHERE id = $1`,
+			a.ID(), d.AppliedOn.Time(), d.Method.String(), d.Notes.String(), a.UpdatedAt(), dosingWaterArg(d.Dosing), dosingMixArg(d.Dosing),
 		)
 		if err != nil {
 			return err
@@ -125,9 +126,10 @@ func (r *ApplicationRepository) Delete(ctx context.Context, id uuid.UUID) error 
 func insertApplication(ctx context.Context, tx pgx.Tx, a *care.Application) error {
 	d := a.Details()
 	_, err := tx.Exec(ctx,
-		`INSERT INTO care_applications (id, owner_id, applied_on, method, notes, created_at, updated_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+		`INSERT INTO care_applications (id, owner_id, applied_on, method, notes, created_at, updated_at, dosing_water_litres, dosing_mix_ml)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
 		a.ID(), a.OwnerID(), d.AppliedOn.Time(), d.Method.String(), d.Notes.String(), a.CreatedAt(), a.UpdatedAt(),
+		dosingWaterArg(d.Dosing), dosingMixArg(d.Dosing),
 	)
 	if err != nil {
 		return err
@@ -174,6 +176,27 @@ func scanProducts(ids []uuid.UUID, doses []string) ([]care.ProductDose, error) {
 	return products, nil
 }
 
+func dosingWaterArg(d care.Dosing) any {
+	if d.IsZero() {
+		return nil
+	}
+	return d.WaterLitres()
+}
+
+func dosingMixArg(d care.Dosing) any {
+	if d.IsZero() {
+		return nil
+	}
+	return d.MixMl()
+}
+
+func scanDosing(water, mix *float64) (care.Dosing, error) {
+	if water == nil || mix == nil {
+		return care.Dosing{}, nil
+	}
+	return care.NewDosing(*water, *mix)
+}
+
 func careDateArg(d care.Date) any {
 	if d.IsZero() {
 		return nil
@@ -205,11 +228,12 @@ func scanApplication(row pgx.Row) (*care.Application, error) {
 		appliedOn            time.Time
 		method, notes        string
 		productIDs           []uuid.UUID
+		water, mix           *float64
 		doses                []string
 		speciesIDs, treeIDs  []uuid.UUID
 		createdAt, updatedAt time.Time
 	)
-	err := row.Scan(&data.ID, &data.OwnerID, &appliedOn, &method, &notes, &createdAt, &updatedAt, &productIDs, &doses, &speciesIDs, &treeIDs)
+	err := row.Scan(&data.ID, &data.OwnerID, &appliedOn, &method, &notes, &createdAt, &updatedAt, &water, &mix, &productIDs, &doses, &speciesIDs, &treeIDs)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, care.ErrNotFound
 	}
@@ -218,6 +242,9 @@ func scanApplication(row pgx.Row) (*care.Application, error) {
 	}
 	data.Details.AppliedOn = care.DateOf(appliedOn)
 	if data.Details.Method, err = care.ParseMethod(method); err != nil {
+		return nil, fmt.Errorf("invalid stored application %s: %w", data.ID, err)
+	}
+	if data.Details.Dosing, err = scanDosing(water, mix); err != nil {
 		return nil, fmt.Errorf("invalid stored application %s: %w", data.ID, err)
 	}
 	if data.Details.Products, err = scanProducts(productIDs, doses); err != nil {

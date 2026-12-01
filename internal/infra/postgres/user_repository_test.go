@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/bruli-lab/bonsaiKeeper/internal/domain/care"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/user"
 	"github.com/bruli-lab/bonsaiKeeper/internal/fixtures"
 	"github.com/bruli-lab/bonsaiKeeper/internal/infra/postgres"
@@ -51,6 +52,15 @@ func TestUserRepository(t *testing.T) {
 		byID, err = repo.FindByID(t.Context(), u.ID())
 		require.NoError(t, err)
 		require.Equal(t, u.Reminders(), byID.Reminders())
+		require.Equal(t, care.DefaultDosing(), byID.Dosing())
+
+		dosing, err := care.NewDosing(9.5, 45)
+		require.NoError(t, err)
+		require.NoError(t, u.SetDosing(dosing, u.CreatedAt().Add(3*time.Hour)))
+		require.NoError(t, repo.Update(t.Context(), u))
+		byID, err = repo.FindByID(t.Context(), u.ID())
+		require.NoError(t, err)
+		require.Equal(t, dosing, byID.Dosing())
 	})
 
 	t.Run(`Given an existing user,

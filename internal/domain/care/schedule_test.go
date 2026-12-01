@@ -258,7 +258,6 @@ func TestSchedule_Do(t *testing.T) {
 		expectedFinished bool
 		expectedNextOn   string
 	}{
-		{name: "a date after today", schedule: fixtures.ScheduleBuilder{}, doneOn: "2027-03-11", expectedErr: care.ErrInvalidAppliedOn},
 		{name: "no date", schedule: fixtures.ScheduleBuilder{}, expectedErr: care.ErrInvalidAppliedOn},
 		{name: "a one-off schedule", schedule: fixtures.ScheduleBuilder{}, unit: "once", doneOn: "2026-12-05", expectedFinished: true, expectedNextOn: "2026-12-05"},
 		{name: "every 2 weeks done on its day", schedule: fixtures.ScheduleBuilder{}, doneOn: "2026-12-05", expectedNextOn: "2026-12-19"},

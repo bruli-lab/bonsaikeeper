@@ -36,7 +36,7 @@ func (a *server) home(w http.ResponseWriter, r *http.Request) {
 	}
 	u, _ := currentUser(r.Context())
 	locale := localizerFrom(r.Context()).Locale()
-	result, err := a.opts.Queries.Handle(r.Context(), app.DashboardQuery{OwnerID: u.ID, Locale: locale})
+	result, err := a.opts.Queries.Handle(r.Context(), app.DashboardQuery{OwnerID: u.ID, Locale: locale, Today: userToday(r)})
 	if err != nil {
 		a.fail(w, r, "Error building the dashboard", err)
 		return

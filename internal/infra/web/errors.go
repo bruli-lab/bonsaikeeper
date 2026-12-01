@@ -61,6 +61,8 @@ var formErrors = []struct {
 	{err: care.ErrInvalidProduct, key: "error.application.product"},
 	{err: care.ErrDuplicateProduct, key: "error.application.duplicate_product"},
 	{err: care.ErrTooManyProducts, key: "error.application.too_many_products"},
+	{err: care.ErrInvalidRate, key: "error.application.rate"},
+	{err: care.ErrInvalidDosing, key: "error.application.dosing"},
 	{err: care.ErrInvalidAppliedOn, key: "error.application.applied_on"},
 	{err: care.ErrInvalidMethod, key: "error.application.method"},
 	{err: care.ErrInvalidDose, key: "error.application.dose"},
@@ -79,6 +81,14 @@ var formErrors = []struct {
 func formErrorMessage(localizer i18n.Localizer, err error) (string, bool) {
 	if errors.Is(err, user.ErrInvalidPassword) {
 		return passwordError(localizer), true
+	}
+	var tooConcentrated care.TooConcentratedError
+	if errors.As(err, &tooConcentrated) {
+		key := "error.application.too_concentrated"
+		if tooConcentrated.Separately {
+			key = "error.application.too_concentrated_separately"
+		}
+		return localizer.T(key, localizer.Num(tooConcentrated.MaxRate), localizer.Num(tooConcentrated.Rate)), true
 	}
 	for _, known := range formErrors {
 		if errors.Is(err, known.err) {

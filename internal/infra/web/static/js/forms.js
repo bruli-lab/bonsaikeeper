@@ -192,7 +192,8 @@ function syncApplicationProduct(form, row) {
     const option = row.querySelector("select[name=product]")?.selectedOptions[0];
     const method = form.querySelector("select[name=method]");
     const methods = (option?.dataset.methods || "").split(" ").filter(Boolean);
-    if (option?.value && method && methods.length > 0 && !methods.includes(method.value)) {
+    const current = method?.value === "fertigation" ? "watering" : method?.value;
+    if (option?.value && method && methods.length > 0 && !methods.includes(current)) {
         method.value = methods[0];
     }
 }
@@ -378,3 +379,98 @@ document.querySelectorAll("[data-check-all]").forEach(all => {
     sync();
     all.hidden = false;
 });
+
+const ratePattern = /^(\d+(?:[.,]\d+)?)\s*(ml|g)\s*\/\s*l$/i;
+
+const parseQuantity = value => {
+    const number = Number(String(value).trim().replace(",", "."));
+    return Number.isFinite(number) && number > 0 ? number : null;
+};
+
+const formatQuantity = (locale, value) => {
+    const text = String(Math.round(value * 10) / 10);
+    return locale === "en" ? text : text.replace(".", ",");
+};
+
+function recipeItems(form) {
+    const items = [];
+    for (const row of form.querySelectorAll("[data-product-row]")) {
+        const option = row.querySelector("select[name=product]")?.selectedOptions[0];
+        if (!option?.value) {
+            continue;
+        }
+        const match = row.querySelector("input[name=dose]").value.trim().match(ratePattern);
+        if (!match) {
+            return null;
+        }
+        items.push({name: option.textContent.trim(), rate: Number(match[1].replace(",", ".")), unit: match[2].toLowerCase()});
+    }
+    return items.length > 0 ? items : null;
+}
+
+function showRecipe(box, items, water, mix) {
+    const locale = box.dataset.locale;
+    const liquid = items.filter(item => item.unit === "ml");
+    const used = liquid.reduce((sum, item) => sum + item.rate * water, 0);
+    box.classList.remove("text-danger");
+    if (used > mix + 1e-9) {
+        const separately = items.length > 1 && liquid.every(item => item.rate * water <= mix + 1e-9);
+        const rate = liquid.reduce((sum, item) => sum + item.rate, 0);
+        box.classList.add("text-danger");
+        box.textContent = fill(separately ? box.dataset.separately : box.dataset.tooMuch, formatQuantity(locale, mix / water), formatQuantity(locale, rate));
+        return;
+    }
+    const title = document.createElement("p");
+    title.className = "bk-recipe-title";
+    title.textContent = fill(box.dataset.title, formatQuantity(locale, mix), formatQuantity(locale, water));
+    const list = document.createElement("ul");
+    const line = (label, amount, unit) => {
+        const entry = document.createElement("li");
+        const strong = document.createElement("strong");
+        strong.textContent = formatQuantity(locale, amount) + " " + unit;
+        entry.append(label + ": ", strong);
+        list.append(entry);
+    };
+    items.forEach(item => line(item.name, item.rate * water, item.unit));
+    line(box.dataset.water, Math.max(mix - used, 0), "ml");
+    box.replaceChildren(title, list);
+}
+
+function syncDosing(form) {
+    const fieldset = form.querySelector("[data-dosing]");
+    if (!fieldset) {
+        return;
+    }
+    fieldset.hidden = form.querySelector("select[name=method]")?.value !== "fertigation";
+    const box = fieldset.querySelector("[data-recipe]");
+    if (fieldset.hidden || !box) {
+        return;
+    }
+    const water = parseQuantity(fieldset.querySelector("[data-dosing-water]").value);
+    const mix = parseQuantity(fieldset.querySelector("[data-dosing-mix]").value);
+    const items = recipeItems(form);
+    if (!water || !mix || !items) {
+        box.classList.remove("text-danger");
+        box.textContent = box.dataset.pending;
+        return;
+    }
+    showRecipe(box, items, water, mix);
+}
+
+["input", "change"].forEach(type => {
+    document.addEventListener(type, event => {
+        const form = event.target.closest("form[data-application-form]");
+        if (form) {
+            syncDosing(form);
+        }
+    });
+});
+
+document.addEventListener("click", event => {
+    const form = event.target.closest("form[data-application-form]");
+    if (form && event.target.closest("[data-add-product], [data-remove-product]")) {
+        syncDosing(form);
+    }
+});
+
+document.querySelectorAll("form[data-application-form]").forEach(syncDosing);

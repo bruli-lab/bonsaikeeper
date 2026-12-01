@@ -123,6 +123,7 @@ func run() error {
 	commandBus.Subscribe(app.PostponeScheduleCmdName, app.NewPostponeSchedule(users, scheduleRepo, tracer))
 	commandBus.Subscribe(app.PauseScheduleCmdName, app.NewPauseSchedule(scheduleRepo, tracer))
 	commandBus.Subscribe(app.UpdateRemindersCmdName, app.NewUpdateReminders(users, tracer))
+	commandBus.Subscribe(app.UpdateDosingCmdName, app.NewUpdateDosing(users, tracer))
 
 	queryBus := cqs.NewQueryBus()
 	queryBus.Subscribe(app.SetupRequiredQueryName, app.NewSetupRequired(users, tracer))
