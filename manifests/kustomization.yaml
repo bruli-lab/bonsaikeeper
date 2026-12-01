@@ -8,6 +8,8 @@ resources:
   - serviceaccount-default.yaml
   - externalsecret-postgres.yaml
   - externalsecret-ghrc.yaml
+  - externalsecret-storage.yaml
+  - externalsecret-ntfy.yaml
 
 labels:
   - pairs:

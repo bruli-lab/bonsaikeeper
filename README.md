@@ -160,7 +160,7 @@ The GitHub Actions workflow runs on every pull request and on every push to `mai
 
 ## Deployment
 
-`manifests/` contains the Kustomize manifests: namespace, deployment, a `ClusterIP` service for the Cloudflare tunnel, and ExternalSecrets for the database credentials and the registry. The app uses the cluster PostgreSQL. The container runs as a non-root user on a distroless image with a read-only root filesystem.
+`manifests/` contains the Kustomize manifests: namespace, deployment, a `ClusterIP` service for the Cloudflare tunnel, and ExternalSecrets for the database credentials, the photo storage (the cluster SeaweedFS), the ntfy account and the registry. The public address is `https://bonsai.bru-li.me` and the reminders use `https://ntfy.bru-li.me`. Photos are decoded one at a time (`PHOTO_CONCURRENCY=1`) with a 768 MiB memory limit and `GOMEMLIMIT=640MiB`, enough for a 50 MP photo. The app uses the cluster PostgreSQL. The container runs as a non-root user on a distroless image with a read-only root filesystem.
 
 ## License
 

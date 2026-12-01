@@ -85,6 +85,57 @@ spec:
                   name: postgres-secret
                   key: password
 
+            - name: PUBLIC_URL
+              value: https://bonsai.bru-li.me
+
+            - name: STORAGE_ENDPOINT
+              valueFrom:
+                secretKeyRef:
+                  name: storage-secret
+                  key: STORAGE_ENDPOINT
+
+            - name: STORAGE_BUCKET
+              valueFrom:
+                secretKeyRef:
+                  name: storage-secret
+                  key: STORAGE_BUCKET
+
+            - name: STORAGE_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: storage-secret
+                  key: STORAGE_ACCESS_KEY
+
+            - name: STORAGE_SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: storage-secret
+                  key: STORAGE_SECRET_KEY
+
+            - name: PHOTO_CONCURRENCY
+              value: "1"
+
+            - name: GOMEMLIMIT
+              value: 640MiB
+
+            - name: NTFY_URL
+              value: https://ntfy.bru-li.me
+
+            - name: NTFY_ACTIONS_TOPIC
+              value: bonsai-keeper-actions
+
+            - name: NTFY_USER
+              valueFrom:
+                secretKeyRef:
+                  name: ntfy-secret
+                  key: user
+
+            - name: NTFY_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: ntfy-secret
+                  key: password
+
             - name: OTEL_EXPORTER_OTLP_ENDPOINT
               value: http://otel-collector.observability.svc.cluster.local:4318
 
@@ -115,8 +166,8 @@ spec:
 
           resources:
             requests:
-              cpu: 20m
-              memory: 48Mi
+              cpu: 50m
+              memory: 128Mi
             limits:
-              cpu: 300m
-              memory: 192Mi
+              cpu: "1"
+              memory: 768Mi
