@@ -132,6 +132,16 @@ func NewHandler(opts *Options) (http.Handler, error) {
 	mux.Handle("GET /applications/{id}", a.requireUser(http.HandlerFunc(a.applicationPage)))
 	mux.Handle("POST /applications/{id}", a.requireUser(http.HandlerFunc(a.updateApplication)))
 	mux.Handle("POST /applications/{id}/delete", a.requireUser(http.HandlerFunc(a.deleteApplication)))
+	mux.Handle("GET /schedules", a.requireUser(http.HandlerFunc(a.schedulesPage)))
+	mux.Handle("GET /schedules/new", a.requireUser(http.HandlerFunc(a.newScheduleForm)))
+	mux.Handle("POST /schedules/new", a.requireUser(http.HandlerFunc(a.createSchedule)))
+	mux.Handle("GET /schedules/{id}", a.requireUser(http.HandlerFunc(a.schedulePage)))
+	mux.Handle("POST /schedules/{id}", a.requireUser(http.HandlerFunc(a.updateSchedule)))
+	mux.Handle("POST /schedules/{id}/done", a.requireUser(http.HandlerFunc(a.doSchedule)))
+	mux.Handle("POST /schedules/{id}/postpone", a.requireUser(http.HandlerFunc(a.postponeSchedule)))
+	mux.Handle("POST /schedules/{id}/pause", a.requireUser(http.HandlerFunc(a.pauseSchedule)))
+	mux.Handle("POST /schedules/{id}/resume", a.requireUser(http.HandlerFunc(a.resumeSchedule)))
+	mux.Handle("POST /schedules/{id}/delete", a.requireUser(http.HandlerFunc(a.deleteSchedule)))
 	mux.Handle("GET /{$}", a.requireUser(http.HandlerFunc(a.home)))
 	mux.Handle("/", a.optionalUser(http.HandlerFunc(a.notFound)))
 
@@ -168,7 +178,12 @@ func (a *server) readyz(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *server) home(w http.ResponseWriter, r *http.Request) {
-	a.render(w, r, http.StatusOK, &view{Template: "home.html", Page: pageHome, TitleKey: "home.title"})
+	due, err := a.dueSchedules(r)
+	if err != nil {
+		a.fail(w, r, "Error listing schedules", err)
+		return
+	}
+	a.render(w, r, http.StatusOK, &view{Template: "home.html", Page: pageHome, TitleKey: "home.title", Data: homeData{Due: due}})
 }
 
 func (a *server) notFound(w http.ResponseWriter, r *http.Request) {
@@ -295,6 +310,10 @@ func parsePages(funcs template.FuncMap) (map[string]*template.Template, error) {
 		pages[name] = tpl
 	}
 	return pages, nil
+}
+
+type homeData struct {
+	Due int
 }
 
 type view struct {

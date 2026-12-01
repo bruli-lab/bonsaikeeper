@@ -4,12 +4,13 @@
     <h1>{{.T "home.welcome"}}</h1>
     <p class="lead">{{.T "home.intro"}}</p>
 </section>
+{{with .Data}}{{if .Due}}<a class="alert alert-warning bk-due" href="/schedules"><i class="bi bi-bell" aria-hidden="true"></i> {{$.T "home.due" .Due}}</a>{{end}}{{end}}
 <section class="bk-modules">
     {{template "module" (list . "bi-tree" "nav.trees" "home.trees" "/trees")}}
     {{template "module" (list . "bi-flower1" "nav.species" "home.species" "/species")}}
     {{template "module" (list . "bi-droplet-half" "nav.products" "home.products" "/products")}}
+    {{template "module" (list . "bi-calendar2-check" "schedules.tab" "home.schedules" "/schedules")}}
     {{template "module" (list . "bi-journal-text" "nav.applications" "home.applications" "/applications")}}
-    {{template "module" (list . "bi-calendar2-check" "nav.plans" "home.plans")}}
 </section>
 {{end}}
 

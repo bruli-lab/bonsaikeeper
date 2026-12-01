@@ -1,0 +1,84 @@
+package app
+
+import (
+	"context"
+	"time"
+
+	"github.com/bruli-lab/bonsaiKeeper/internal/domain/care"
+	"github.com/bruli-lab/go-core/cqs"
+	"github.com/bruli-lab/go-core/event"
+	"github.com/google/uuid"
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/codes"
+	"go.opentelemetry.io/otel/trace"
+)
+
+const DoScheduleCmdName = "do_schedule"
+
+type DoScheduleCmd struct {
+	ID            uuid.UUID
+	OwnerID       uuid.UUID
+	ApplicationID uuid.UUID
+	DoneOn        string
+	At            time.Time
+}
+
+func (DoScheduleCmd) Name() string {
+	return DoScheduleCmdName
+}
+
+type DoSchedule struct {
+	users     UserRepository
+	trees     TreeRepository
+	schedules ScheduleRepository
+	tracer    trace.Tracer
+}
+
+func (d *DoSchedule) Handle(ctx context.Context, cmd cqs.Command) ([]event.Event, error) {
+	ctx, span := d.tracer.Start(ctx, "DoSchedule")
+	defer span.End()
+	co, ok := cmd.(DoScheduleCmd)
+	if !ok {
+		return nil, recordError(span, cqs.NewInvalidCommandError(DoScheduleCmdName, cmd.Name()))
+	}
+	span.SetAttributes(attribute.String("schedule.id", co.ID.String()), attribute.String("user.id", co.OwnerID.String()))
+	s, err := findOwnSchedule(ctx, d.schedules, co.ID, co.OwnerID)
+	if err != nil {
+		return nil, recordError(span, err)
+	}
+	doneOn, err := care.ParseDate(co.DoneOn)
+	if err != nil {
+		return nil, recordError(span, err)
+	}
+	now, err := ownerNow(ctx, d.users, co.OwnerID, co.At)
+	if err != nil {
+		return nil, recordError(span, err)
+	}
+	trees, err := d.trees.FindByOwner(ctx, co.OwnerID)
+	if err != nil {
+		return nil, recordError(span, err)
+	}
+	treeIDs, speciesIDs := activeTreesOf(trees, s.SpeciesIDs())
+	if len(treeIDs) == 0 {
+		return nil, recordError(span, care.ErrNoTrees)
+	}
+	details := s.Details(doneOn)
+	a, err := care.New(co.ApplicationID, co.OwnerID, &details, speciesIDs, treeIDs, now)
+	if err != nil {
+		return nil, recordError(span, err)
+	}
+	finished, err := s.Do(doneOn, now)
+	if err != nil {
+		return nil, recordError(span, err)
+	}
+	if err = d.schedules.Complete(ctx, s, a, finished); err != nil {
+		return nil, recordError(span, err)
+	}
+	span.SetAttributes(attribute.Int("trees.count", len(treeIDs)), attribute.Bool("schedule.finished", finished))
+	span.SetStatus(codes.Ok, "schedule done")
+	return nil, nil
+}
+
+func NewDoSchedule(users UserRepository, trees TreeRepository, schedules ScheduleRepository, tracer trace.Tracer) *DoSchedule {
+	return &DoSchedule{users: users, trees: trees, schedules: schedules, tracer: tracer}
+}

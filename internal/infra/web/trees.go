@@ -107,6 +107,7 @@ type treeDetailData struct {
 	AcquiredOn        string
 	Applications      []applicationCard
 	ApplicationsTotal int
+	Schedules         []scheduleCard
 	Cover             *photoCard
 	Years             []photoYear
 	Count             int
@@ -162,6 +163,10 @@ func (a *server) renderTreePage(w http.ResponseWriter, r *http.Request, status i
 		return
 	}
 	data.Applications, data.ApplicationsTotal = applications, total
+	if data.Schedules, err = a.treeSchedules(r, v); err != nil {
+		a.fail(w, r, "Error listing schedules", err)
+		return
+	}
 	locale := localizerFrom(r.Context()).Locale()
 	cards := photoCards(locale, views)
 	data.Tree, data.AcquiredOn, data.Limits = *v, formatDate(locale, v.AcquiredOn), limits

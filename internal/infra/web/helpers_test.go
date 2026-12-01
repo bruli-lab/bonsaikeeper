@@ -39,6 +39,7 @@ type envOptions struct {
 	photos        []app.PhotoView
 	files         map[uuid.UUID]string
 	applications  []app.ApplicationView
+	schedules     []app.ScheduleView
 }
 
 type env struct {
@@ -187,6 +188,18 @@ func findView[T any](views []T, id uuid.UUID, idOf func(T) uuid.UUID, notFound e
 	return nil, notFound
 }
 
+func (o *envOptions) answerCare(query cqs.Query) (any, error) {
+	switch q := query.(type) {
+	case app.FindApplicationQuery:
+		return findView(o.applications, q.ID, func(v app.ApplicationView) uuid.UUID { return v.ID }, care.ErrNotFound)
+	case app.ListSchedulesQuery:
+		return o.schedules, nil
+	case app.FindScheduleQuery:
+		return findView(o.schedules, q.ID, func(v app.ScheduleView) uuid.UUID { return v.ID }, care.ErrScheduleNotFound)
+	}
+	return o.applications, nil
+}
+
 func (o *envOptions) answer(query cqs.Query) (any, error) {
 	switch q := query.(type) {
 	case app.ListSpeciesQuery:
@@ -206,10 +219,8 @@ func (o *envOptions) answer(query cqs.Query) (any, error) {
 			return nil, err
 		}
 		return o.photos, nil
-	case app.ListApplicationsQuery:
-		return o.applications, nil
-	case app.FindApplicationQuery:
-		return findView(o.applications, q.ID, func(v app.ApplicationView) uuid.UUID { return v.ID }, care.ErrNotFound)
+	case app.ListApplicationsQuery, app.FindApplicationQuery, app.ListSchedulesQuery, app.FindScheduleQuery:
+		return o.answerCare(query)
 	case app.ReadPhotoQuery:
 		contentType, ok := o.files[q.ID]
 		if !ok || q.Size == "huge" {

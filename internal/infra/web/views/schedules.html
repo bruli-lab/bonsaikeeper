@@ -1,0 +1,20 @@
+{{define "content"}}{{$d := .Data}}
+<section class="bk-page-header bk-page-header-row">
+    <h1>{{.T "applications.title"}}</h1>
+    <a class="btn btn-sm btn-success" href="/schedules/new"><i class="bi bi-plus-lg" aria-hidden="true"></i> {{.T "schedules.new"}}</a>
+</section>
+{{template "care_tabs" (list . "agenda")}}
+<p class="bk-page-intro">{{.T "schedules.intro"}}</p>
+{{with $d.Saved}}<div class="alert alert-success" role="status"><i class="bi bi-check-circle" aria-hidden="true"></i> {{.}}</div>{{end}}
+{{if not $d.Groups}}
+<p class="bk-empty">{{.T "schedules.empty"}}</p>
+{{end}}
+{{range $d.Groups}}
+<section class="bk-application-month bk-schedule-group bk-schedule-group-{{.Key}}" aria-labelledby="group-{{.Key}}">
+    <h2 id="group-{{.Key}}">{{$.T (print "schedules.group." .Key)}} <span class="bk-count">{{len .Schedules}}</span></h2>
+    <ul class="bk-applications">
+        {{range .Schedules}}<li>{{template "schedule_card" (list $ .)}}</li>{{end}}
+    </ul>
+</section>
+{{end}}
+{{end}}

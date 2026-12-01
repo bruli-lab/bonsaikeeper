@@ -69,6 +69,18 @@
 <script src="https://cdn.jsdelivr.net/npm/photoswipe@5.4.4/dist/umd/photoswipe-lightbox.umd.min.js" integrity="sha384-IiBVbUz6+U+Tbm/ijO2P0XRwcVzNfrMzloNLkrqHkbi6w5H0v6ie4fI9BIO4SwdK" crossorigin="anonymous" defer></script>
 <script src="{{asset "js/gallery.js"}}" defer></script>
 {{end}}
+{{if eq $t.Status "active"}}
+<section class="bk-tree-applications bk-tree-schedules" id="schedules" aria-labelledby="schedules-title">
+    <div class="bk-section-header">
+        <h2 id="schedules-title">{{.T "schedules.upcoming"}}</h2>
+        <a class="btn btn-sm btn-outline-secondary" href="/schedules/new?species={{$t.SpeciesID}}"><i class="bi bi-plus-lg" aria-hidden="true"></i> {{.T "schedules.new"}}</a>
+    </div>
+    {{if not $d.Schedules}}<p class="bk-empty">{{.T "schedules.tree_empty"}}</p>{{end}}
+    <ul class="bk-applications">
+        {{range $d.Schedules}}<li>{{template "schedule_card" (list $ .)}}</li>{{end}}
+    </ul>
+</section>
+{{end}}
 <section class="bk-tree-applications" id="applications" aria-labelledby="applications-title">
     <div class="bk-section-header">
         <h2 id="applications-title">{{.T "applications.title"}} <span class="bk-count">{{$d.ApplicationsTotal}}</span></h2>

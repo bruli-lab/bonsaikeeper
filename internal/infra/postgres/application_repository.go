@@ -68,24 +68,7 @@ func (r *ApplicationRepository) FindByOwner(ctx context.Context, ownerID uuid.UU
 func (r *ApplicationRepository) Add(ctx context.Context, a *care.Application) error {
 	ctx, span := r.tracer.Start(ctx, "ApplicationRepository.Add", trace.WithAttributes(attribute.String("application.id", a.ID().String())))
 	defer span.End()
-	d := a.Details()
-	err := pgx.BeginFunc(ctx, r.pool, func(tx pgx.Tx) error {
-		_, err := tx.Exec(ctx,
-			`INSERT INTO care_applications (id, owner_id, product_id, applied_on, method, dose, notes, created_at, updated_at)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
-			a.ID(), a.OwnerID(), d.ProductID, d.AppliedOn.Time(), d.Method.String(), d.Dose.String(), d.Notes.String(), a.CreatedAt(), a.UpdatedAt(),
-		)
-		if err != nil {
-			return err
-		}
-		if _, err = tx.Exec(ctx,
-			"INSERT INTO care_application_species (application_id, species_id) SELECT $1, unnest($2::uuid[])", a.ID(), a.SpeciesIDs(),
-		); err != nil {
-			return err
-		}
-		_, err = tx.Exec(ctx, "INSERT INTO care_application_trees (application_id, tree_id) SELECT $1, unnest($2::uuid[])", a.ID(), a.TreeIDs())
-		return err
-	})
+	err := pgx.BeginFunc(ctx, r.pool, func(tx pgx.Tx) error { return insertApplication(ctx, tx, a) })
 	if err != nil {
 		return recordError(span, applicationWriteError(err))
 	}
@@ -123,6 +106,25 @@ func (r *ApplicationRepository) Delete(ctx context.Context, id uuid.UUID) error 
 	}
 	span.SetStatus(codes.Ok, "application deleted")
 	return nil
+}
+
+func insertApplication(ctx context.Context, tx pgx.Tx, a *care.Application) error {
+	d := a.Details()
+	_, err := tx.Exec(ctx,
+		`INSERT INTO care_applications (id, owner_id, product_id, applied_on, method, dose, notes, created_at, updated_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+		a.ID(), a.OwnerID(), d.ProductID, d.AppliedOn.Time(), d.Method.String(), d.Dose.String(), d.Notes.String(), a.CreatedAt(), a.UpdatedAt(),
+	)
+	if err != nil {
+		return err
+	}
+	if _, err = tx.Exec(ctx,
+		"INSERT INTO care_application_species (application_id, species_id) SELECT $1, unnest($2::uuid[])", a.ID(), a.SpeciesIDs(),
+	); err != nil {
+		return err
+	}
+	_, err = tx.Exec(ctx, "INSERT INTO care_application_trees (application_id, tree_id) SELECT $1, unnest($2::uuid[])", a.ID(), a.TreeIDs())
+	return err
 }
 
 func careDateArg(d care.Date) any {

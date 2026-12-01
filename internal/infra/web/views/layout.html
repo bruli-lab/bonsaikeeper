@@ -158,3 +158,66 @@
     {{with $a.Notes}}<p class="bk-multiline bk-application-notes">{{.}}</p>{{end}}
 </article>
 {{end}}
+
+{{define "care_tabs"}}{{$p := index . 0}}{{$tab := index . 1}}
+<nav class="bk-tabs" aria-label="{{$p.T "applications.title"}}">
+    <a class="bk-tab{{if eq $tab "agenda"}} active{{end}}" href="/schedules"{{if eq $tab "agenda"}} aria-current="page"{{end}}><i class="bi bi-calendar2-check" aria-hidden="true"></i> {{$p.T "schedules.tab"}}</a>
+    <a class="bk-tab{{if eq $tab "history"}} active{{end}}" href="/applications"{{if eq $tab "history"}} aria-current="page"{{end}}><i class="bi bi-journal-text" aria-hidden="true"></i> {{$p.T "applications.tab"}}</a>
+</nav>
+{{end}}
+
+{{define "repeat_fields"}}{{$p := index . 0}}{{$date := index . 1}}{{$unit := index . 2}}{{$every := index . 3}}{{$units := index . 4}}{{$dateField := index . 5}}
+<fieldset class="bk-repeat" data-repeat>
+    <legend class="form-label">{{$p.T "schedules.repeat"}}</legend>
+    <div class="bk-form-row">
+        {{if eq $dateField "next_on"}}<div>
+            <label class="form-label" for="next_on">{{$p.T "field.next_on"}}</label>
+            <input type="date" class="form-control" id="next_on" name="next_on" value="{{$date}}" required>
+        </div>{{end}}
+        <div>
+            <label class="form-label" for="unit">{{$p.T "field.repeat_unit"}}</label>
+            <select class="form-select" id="unit" name="unit" data-repeat-unit>
+                {{range $units}}<option value="{{.}}"{{if eq .String $unit}} selected{{end}}>{{$p.T (print "schedules.unit." .)}}</option>{{end}}
+            </select>
+        </div>
+        <div data-repeat-every>
+            <label class="form-label" for="every">{{$p.T "field.repeat_every"}}</label>
+            <input type="number" class="form-control" id="every" name="every" value="{{$every}}" min="1" max="99" inputmode="numeric">
+        </div>
+    </div>
+    <div class="form-text">{{$p.T "schedules.repeat_hint"}}</div>
+</fieldset>
+{{end}}
+
+{{define "schedule_card"}}{{$p := index . 0}}{{$s := index . 1}}
+<article class="bk-panel bk-application bk-schedule{{if $s.Overdue}} bk-schedule-overdue{{end}}{{if $s.Paused}} bk-schedule-paused{{end}}">
+    <header>
+        <a class="bk-application-title" href="/schedules/{{$s.ID}}">{{$s.Product}}{{with $s.Brand}} <span class="bk-product-meta">{{.}}</span>{{end}}</a>
+        <time datetime="{{$s.DueOn}}">{{$s.Date}}</time>
+    </header>
+    <p class="bk-application-meta">
+        {{with $s.Type}}<span class="badge bk-badge-{{.}}">{{$p.T (print "product.kind." .)}}</span>{{end}}
+        <span>{{$p.T (print "product.method." $s.Method)}}</span>
+        {{with $s.Dose}}<span>· {{.}}</span>{{end}}
+    </p>
+    <p class="bk-schedule-repeat"><i class="bi bi-arrow-repeat" aria-hidden="true"></i> {{$s.Repeat}}{{if $s.PostponedTo}} · <span class="bk-postponed">{{$p.T "schedules.postponed"}}</span>{{end}}{{if $s.Paused}} · {{$p.T "schedules.paused"}}{{end}}</p>
+    <p class="bk-application-species"><i class="bi bi-flower1" aria-hidden="true"></i> {{range $i, $sp := $s.Species}}{{if $i}}, {{end}}{{$sp.Name}}{{end}}</p>
+    <details class="bk-application-trees">
+        <summary>{{$p.T "applications.trees_count" (len $s.Trees)}}</summary>
+        <ul>{{range $s.Trees}}<li><a href="/trees/{{.ID}}">{{.Name}}</a></li>{{end}}</ul>
+    </details>
+    {{if not $s.Paused}}<div class="bk-schedule-buttons">
+        <form method="post" action="/schedules/{{$s.ID}}/done">
+            <input type="hidden" name="back" value="{{$s.Back}}">
+            <input type="hidden" name="done_on" value="{{$s.Today}}">
+            {{if eq $s.Unit "once"}}<input type="hidden" name="once" value="true">{{end}}
+            <button type="submit" class="btn btn-sm btn-success"><i class="bi bi-check2" aria-hidden="true"></i> {{$p.T "schedules.done"}}</button>
+        </form>
+        <form method="post" action="/schedules/{{$s.ID}}/postpone">
+            <input type="hidden" name="back" value="{{$s.Back}}">
+            <input type="hidden" name="to" value="{{$s.Tomorrow}}">
+            <button type="submit" class="btn btn-sm btn-outline-secondary"><i class="bi bi-calendar-plus" aria-hidden="true"></i> {{$p.T "schedules.tomorrow"}}</button>
+        </form>
+    </div>{{end}}
+</article>
+{{end}}

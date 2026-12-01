@@ -76,20 +76,35 @@ func (w applicationWriter) prepare(ctx context.Context, ownerID uuid.UUID, input
 	if err != nil {
 		return care.Details{}, time.Time{}, err
 	}
-	owner, err := w.users.FindByID(ctx, ownerID)
+	now, err := ownerNow(ctx, w.users, ownerID, at)
 	if err != nil {
 		return care.Details{}, time.Time{}, err
 	}
-	p, err := w.products.FindByID(ctx, details.ProductID)
+	if err := checkVisibleProduct(ctx, w.products, ownerID, details.ProductID); err != nil {
+		return care.Details{}, time.Time{}, err
+	}
+	return details, now, nil
+}
+
+func ownerNow(ctx context.Context, users UserRepository, ownerID uuid.UUID, at time.Time) (time.Time, error) {
+	owner, err := users.FindByID(ctx, ownerID)
+	if err != nil {
+		return time.Time{}, err
+	}
+	return at.In(owner.Timezone().Location()), nil
+}
+
+func checkVisibleProduct(ctx context.Context, products ProductRepository, ownerID, productID uuid.UUID) error {
+	p, err := products.FindByID(ctx, productID)
 	switch {
 	case errors.Is(err, product.ErrNotFound):
-		return care.Details{}, time.Time{}, care.ErrInvalidProduct
+		return care.ErrInvalidProduct
 	case err != nil:
-		return care.Details{}, time.Time{}, err
+		return err
 	case !p.VisibleTo(ownerID):
-		return care.Details{}, time.Time{}, care.ErrInvalidProduct
+		return care.ErrInvalidProduct
 	}
-	return details, at.In(owner.Timezone().Location()), nil
+	return nil
 }
 
 func findOwnApplication(ctx context.Context, applications ApplicationRepository, id, ownerID uuid.UUID) (*care.Application, error) {
@@ -107,6 +122,7 @@ type applicationNames struct {
 	products map[uuid.UUID]*product.Product
 	species  map[uuid.UUID]string
 	trees    map[uuid.UUID]string
+	active   map[uuid.UUID][]uuid.UUID
 	collator *collate.Collator
 }
 
@@ -134,6 +150,7 @@ func (r applicationReader) names(ctx context.Context, ownerID uuid.UUID, locale 
 		products: make(map[uuid.UUID]*product.Product, len(products)),
 		species:  make(map[uuid.UUID]string, len(all)),
 		trees:    make(map[uuid.UUID]string, len(trees)),
+		active:   map[uuid.UUID][]uuid.UUID{},
 		collator: collate.New(language.Make(locale), collate.IgnoreCase),
 	}
 	for _, p := range products {
@@ -143,7 +160,11 @@ func (r applicationReader) names(ctx context.Context, ownerID uuid.UUID, locale 
 		names.species[s.ID()] = speciesName(s, locale)
 	}
 	for _, t := range trees {
-		names.trees[t.ID()] = t.Details().Name.String()
+		d := t.Details()
+		names.trees[t.ID()] = d.Name.String()
+		if d.Status == tree.Active {
+			names.active[d.SpeciesID] = append(names.active[d.SpeciesID], t.ID())
+		}
 	}
 	return names, nil
 }

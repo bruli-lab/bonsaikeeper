@@ -1,0 +1,122 @@
+//go:build infra
+
+package postgres_test
+
+import (
+	"testing"
+
+	"github.com/bruli-lab/bonsaiKeeper/internal/domain/care"
+	"github.com/bruli-lab/bonsaiKeeper/internal/domain/product"
+	"github.com/bruli-lab/bonsaiKeeper/internal/domain/species"
+	"github.com/bruli-lab/bonsaiKeeper/internal/fixtures"
+	"github.com/bruli-lab/bonsaiKeeper/internal/infra/postgres"
+	"github.com/google/uuid"
+	"github.com/stretchr/testify/require"
+)
+
+func scheduleIDs(schedules []*care.Schedule) []uuid.UUID {
+	ids := make([]uuid.UUID, 0, len(schedules))
+	for _, s := range schedules {
+		ids = append(ids, s.ID())
+	}
+	return ids
+}
+
+func TestScheduleRepository(t *testing.T) {
+	t.Parallel()
+	t.Run(`Given two products and two species,
+	when schedules are added, listed, postponed, updated, completed and deleted,
+	then every operation sees the stored data`, func(t *testing.T) {
+		t.Parallel()
+		w := newCareWorld(t)
+		repo := postgres.NewScheduleRepository(w.pool, tracer())
+		applications := postgres.NewApplicationRepository(w.pool, tracer())
+		later := fixtures.CreatedAt.AddDate(1, 0, 0)
+		monthly := fixtures.ScheduleBuilder{
+			ID: new(uuid.New()), OwnerID: &w.owner, ProductID: new(w.calcium.ID()), SpeciesIDs: new([]uuid.UUID{w.juniper, w.olive}),
+			Repeat: new(fixtures.MustRepeat("month", 1)), StartOn: new("2026-01-31"), NextOn: new("2026-02-28"), PostponedTo: new("2026-03-02"),
+		}.Build()
+		once := fixtures.ScheduleBuilder{
+			ID: new(uuid.New()), OwnerID: &w.owner, ProductID: new(w.soap.ID()), SpeciesIDs: new([]uuid.UUID{w.olive}),
+			Repeat: new(fixtures.MustRepeat("once", 0)), NextOn: new("2026-02-01"), Paused: new(true),
+		}.Build()
+		foreign := fixtures.ScheduleBuilder{ID: new(uuid.New()), OwnerID: &w.other, ProductID: new(w.calcium.ID()), SpeciesIDs: new([]uuid.UUID{w.olive})}.Build()
+		for _, s := range []*care.Schedule{monthly, once, foreign} {
+			require.NoError(t, repo.Add(t.Context(), s))
+		}
+
+		found, err := repo.FindByID(t.Context(), monthly.ID())
+		require.NoError(t, err)
+		require.Equal(t, monthly.Plan(), found.Plan())
+		require.Equal(t, monthly.Repeat(), found.Repeat())
+		require.Equal(t, sorted(w.juniper, w.olive), found.SpeciesIDs())
+		require.Equal(t, "2026-01-31", found.StartOn().String())
+		require.Equal(t, "2026-02-28", found.NextOn().String())
+		require.Equal(t, "2026-03-02", found.DueOn().String())
+		require.False(t, found.Paused())
+		require.True(t, monthly.CreatedAt().Equal(found.CreatedAt()))
+		listed, err := repo.FindByOwner(t.Context(), w.owner)
+		require.NoError(t, err)
+		require.Equal(t, []uuid.UUID{once.ID(), monthly.ID()}, scheduleIDs(listed))
+		require.True(t, listed[0].Paused())
+		require.True(t, listed[0].PostponedTo().IsZero())
+
+		plan := monthly.Plan()
+		plan.ProductID = w.soap.ID()
+		require.NoError(t, monthly.Update(&plan, []uuid.UUID{w.olive}, monthly.Repeat(), monthly.DueOn(), later))
+		require.NoError(t, repo.Update(t.Context(), monthly))
+		found, err = repo.FindByID(t.Context(), monthly.ID())
+		require.NoError(t, err)
+		require.Equal(t, w.soap.ID(), found.Plan().ProductID)
+		require.Equal(t, []uuid.UUID{w.olive}, found.SpeciesIDs())
+		require.Equal(t, "2026-03-02", found.DueOn().String())
+
+		done := w.application(t, w.owner, w.soap.ID(), "2026-03-02", []uuid.UUID{w.olive}, []uuid.UUID{w.olive1.ID()})
+		finished, err := monthly.Do(care.DateOf(fixtures.CreatedAt.AddDate(0, 3, 0)), later)
+		require.NoError(t, err)
+		require.False(t, finished)
+		require.NoError(t, repo.Complete(t.Context(), monthly, done, false))
+		found, err = repo.FindByID(t.Context(), monthly.ID())
+		require.NoError(t, err)
+		require.Equal(t, monthly.NextOn(), found.NextOn())
+		require.True(t, found.PostponedTo().IsZero())
+		_, err = applications.FindByID(t.Context(), done.ID())
+		require.NoError(t, err)
+
+		last := w.application(t, w.owner, w.soap.ID(), "2026-02-01", []uuid.UUID{w.olive}, []uuid.UUID{w.olive1.ID()})
+		require.NoError(t, repo.Complete(t.Context(), once, last, true))
+		_, err = repo.FindByID(t.Context(), once.ID())
+		require.ErrorIs(t, err, care.ErrScheduleNotFound)
+
+		broken := w.application(t, w.owner, uuid.New(), "2026-02-01", []uuid.UUID{w.olive}, []uuid.UUID{w.olive1.ID()})
+		require.ErrorIs(t, repo.Complete(t.Context(), monthly, broken, false), care.ErrInvalidProduct)
+		_, err = applications.FindByID(t.Context(), broken.ID())
+		require.ErrorIs(t, err, care.ErrNotFound)
+
+		require.NoError(t, repo.Delete(t.Context(), monthly.ID()))
+		require.ErrorIs(t, repo.Delete(t.Context(), monthly.ID()), care.ErrScheduleNotFound)
+		require.ErrorIs(t, repo.Update(t.Context(), monthly), care.ErrScheduleNotFound)
+		require.ErrorIs(t, repo.Complete(t.Context(), monthly, w.application(t, w.owner, w.soap.ID(), "2026-02-01", []uuid.UUID{w.olive}, []uuid.UUID{w.olive1.ID()}), true),
+			care.ErrScheduleNotFound)
+	})
+
+	t.Run(`Given a schedule of a product and a species,
+	when unknown references are stored or the product, the species or the owner are deleted,
+	then it returns the domain errors and the owner takes the schedule away`, func(t *testing.T) {
+		t.Parallel()
+		w := newCareWorld(t)
+		repo := postgres.NewScheduleRepository(w.pool, tracer())
+		require.ErrorIs(t, repo.Add(t.Context(), fixtures.ScheduleBuilder{ID: new(uuid.New()), OwnerID: &w.owner, ProductID: new(uuid.New())}.Build()), care.ErrInvalidProduct)
+		require.ErrorIs(t, repo.Add(t.Context(), fixtures.ScheduleBuilder{ID: new(uuid.New()), OwnerID: &w.owner, ProductID: new(w.soap.ID())}.Build()), care.ErrInvalidSpecies)
+		s := fixtures.ScheduleBuilder{ID: new(uuid.New()), OwnerID: &w.owner, ProductID: new(w.soap.ID()), SpeciesIDs: new([]uuid.UUID{w.juniper})}.Build()
+		require.NoError(t, repo.Add(t.Context(), s))
+
+		require.ErrorIs(t, postgres.NewProductRepository(w.pool, tracer()).Delete(t.Context(), w.soap.ID()), product.ErrInUse)
+		require.ErrorIs(t, postgres.NewSpeciesRepository(w.pool, tracer()).Delete(t.Context(), w.juniper), species.ErrInUse)
+
+		_, err := w.pool.Exec(t.Context(), "DELETE FROM users WHERE id = $1", w.owner)
+		require.NoError(t, err)
+		_, err = repo.FindByID(t.Context(), s.ID())
+		require.ErrorIs(t, err, care.ErrScheduleNotFound)
+	})
+}

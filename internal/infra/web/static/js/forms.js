@@ -193,3 +193,20 @@ document.querySelectorAll("form[data-application-form]").forEach(form => {
         hint.textContent = hint.dataset.doseHint.replace("%s", option.dataset.dose);
     }
 });
+
+function syncRepeat(fieldset) {
+    const unit = fieldset.querySelector("[data-repeat-unit]");
+    const every = fieldset.querySelector("[data-repeat-every]");
+    if (unit && every) {
+        every.hidden = unit.value === "once";
+    }
+}
+
+document.querySelectorAll("[data-repeat]").forEach(syncRepeat);
+
+document.addEventListener("change", event => {
+    const fieldset = event.target.closest("[data-repeat]");
+    if (fieldset && event.target.matches("[data-repeat-unit]")) {
+        syncRepeat(fieldset);
+    }
+});

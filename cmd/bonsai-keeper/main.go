@@ -82,6 +82,7 @@ func run() error {
 	treeRepo := postgres.NewTreeRepository(pool, tracer)
 	photoRepo := postgres.NewPhotoRepository(pool, tracer)
 	applicationRepo := postgres.NewApplicationRepository(pool, tracer)
+	scheduleRepo := postgres.NewScheduleRepository(pool, tracer)
 	hasher := password.NewArgon2Hasher(tracer)
 	images := imaging.NewProcessor(conf.PhotoWorkers, tracer)
 	storage := objectstorage.New(&conf.Storage, tracer)
@@ -115,6 +116,12 @@ func run() error {
 	commandBus.Subscribe(app.LogApplicationCmdName, app.NewLogApplication(users, productRepo, treeRepo, applicationRepo, tracer))
 	commandBus.Subscribe(app.UpdateApplicationCmdName, app.NewUpdateApplication(users, productRepo, applicationRepo, tracer))
 	commandBus.Subscribe(app.DeleteApplicationCmdName, app.NewDeleteApplication(applicationRepo, tracer))
+	commandBus.Subscribe(app.CreateScheduleCmdName, app.NewCreateSchedule(users, productRepo, scheduleRepo, tracer))
+	commandBus.Subscribe(app.UpdateScheduleCmdName, app.NewUpdateSchedule(users, productRepo, scheduleRepo, tracer))
+	commandBus.Subscribe(app.DeleteScheduleCmdName, app.NewDeleteSchedule(scheduleRepo, tracer))
+	commandBus.Subscribe(app.DoScheduleCmdName, app.NewDoSchedule(users, treeRepo, scheduleRepo, tracer))
+	commandBus.Subscribe(app.PostponeScheduleCmdName, app.NewPostponeSchedule(users, scheduleRepo, tracer))
+	commandBus.Subscribe(app.PauseScheduleCmdName, app.NewPauseSchedule(scheduleRepo, tracer))
 
 	queryBus := cqs.NewQueryBus()
 	queryBus.Subscribe(app.SetupRequiredQueryName, app.NewSetupRequired(users, tracer))
@@ -129,6 +136,8 @@ func run() error {
 	queryBus.Subscribe(app.ReadPhotoQueryName, app.NewReadPhoto(productRepo, photoRepo, storage, tracer))
 	queryBus.Subscribe(app.ListApplicationsQueryName, app.NewListApplications(speciesRepo, productRepo, treeRepo, applicationRepo, tracer))
 	queryBus.Subscribe(app.FindApplicationQueryName, app.NewFindApplication(speciesRepo, productRepo, treeRepo, applicationRepo, tracer))
+	queryBus.Subscribe(app.ListSchedulesQueryName, app.NewListSchedules(speciesRepo, productRepo, treeRepo, scheduleRepo, tracer))
+	queryBus.Subscribe(app.FindScheduleQueryName, app.NewFindSchedule(speciesRepo, productRepo, treeRepo, scheduleRepo, tracer))
 
 	handler, err := web.NewHandler(&web.Options{
 		Bundle:              bundle,

@@ -56,11 +56,11 @@ func TestRunMigrations(t *testing.T) {
 		var version int64
 		var dirty bool
 		require.NoError(t, pool.QueryRow(t.Context(), "SELECT version, dirty FROM schema_migrations").Scan(&version, &dirty))
-		require.Equal(t, int64(20261208090000), version)
+		require.Equal(t, int64(20261209090000), version)
 		require.False(t, dirty)
 		tables := []string{
 			"users", "user_sessions", "species", "products", "user_products", "trees", "photos",
-			"care_applications", "care_application_species", "care_application_trees",
+			"care_applications", "care_application_species", "care_application_trees", "care_schedules", "care_schedule_species",
 		}
 		for _, table := range tables {
 			var exists bool

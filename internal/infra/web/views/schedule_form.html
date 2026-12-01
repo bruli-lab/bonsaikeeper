@@ -1,0 +1,92 @@
+{{define "content"}}{{$f := .Data}}{{$in := $f.Input}}
+<a class="bk-back" href="/schedules"><i class="bi bi-arrow-left" aria-hidden="true"></i> {{.T "schedules.back"}}</a>
+<section class="bk-page-header">
+    <h1>{{.Title}}</h1>
+</section>
+{{with $f.Saved}}<div class="alert alert-success" role="status"><i class="bi bi-check-circle" aria-hidden="true"></i> {{.}}</div>{{end}}
+{{with $f.Card}}
+{{template "alert" $f.Error}}
+{{template "schedule_card" (list $ .)}}
+<section class="bk-panel bk-form-panel bk-schedule-actions" aria-labelledby="actions-title">
+    <h2 id="actions-title">{{$.T "schedules.actions"}}</h2>
+    <form method="post" action="/schedules/{{.ID}}/done" class="bk-inline-form">
+        <input type="hidden" name="back" value="schedule">
+        {{if eq .Unit "once"}}<input type="hidden" name="once" value="true">{{end}}
+        <div>
+            <label class="form-label" for="done_on">{{$.T "schedules.done_on"}}</label>
+            <input type="date" class="form-control" id="done_on" name="done_on" value="{{.Today}}" max="{{.Today}}" required>
+        </div>
+        <button type="submit" class="btn btn-success"><i class="bi bi-check2" aria-hidden="true"></i> {{$.T "schedules.do"}}</button>
+    </form>
+    <form method="post" action="/schedules/{{.ID}}/postpone" class="bk-inline-form">
+        <input type="hidden" name="back" value="schedule">
+        <div>
+            <label class="form-label" for="to">{{$.T "schedules.postpone_to"}}</label>
+            <input type="date" class="form-control" id="to" name="to" value="{{.Tomorrow}}" min="{{.Today}}" required>
+        </div>
+        <button type="submit" class="btn btn-outline-secondary"><i class="bi bi-calendar-plus" aria-hidden="true"></i> {{$.T "schedules.postpone"}}</button>
+    </form>
+    <form method="post" action="/schedules/{{.ID}}/{{if .Paused}}resume{{else}}pause{{end}}">
+        <input type="hidden" name="back" value="schedule">
+        <button type="submit" class="btn btn-outline-secondary">{{if .Paused}}<i class="bi bi-play" aria-hidden="true"></i> {{$.T "schedules.resume"}}{{else}}<i class="bi bi-pause" aria-hidden="true"></i> {{$.T "schedules.pause"}}{{end}}</button>
+    </form>
+</section>
+<h2 class="bk-section-title">{{$.T "schedules.edit"}}</h2>
+{{end}}
+<section class="bk-panel bk-form-panel">
+    {{if not $f.Card}}{{template "alert" $f.Error}}{{end}}
+    <form method="post" action="/schedules/{{with $f.ID}}{{.}}{{else}}new{{end}}" class="bk-form" novalidate data-application-form>
+        <div>
+            <label class="form-label" for="product">{{.T "field.product"}}</label>
+            <select class="form-select" id="product" name="product" required aria-describedby="product-dose">
+                <option value=""{{if not $in.ProductID}} selected{{end}} disabled>{{.T "applications.choose_product"}}</option>
+                {{with $f.MyProducts}}<optgroup label="{{$.T "applications.my_products"}}">
+                    {{range .}}<option value="{{.ID}}" data-dose="{{.Dose}}" data-methods="{{.Methods}}"{{if .Selected}} selected{{end}}>{{.Name}}</option>{{end}}
+                </optgroup>{{end}}
+                {{with $f.OtherProducts}}<optgroup label="{{$.T "applications.other_products"}}">
+                    {{range .}}<option value="{{.ID}}" data-dose="{{.Dose}}" data-methods="{{.Methods}}"{{if .Selected}} selected{{end}}>{{.Name}}</option>{{end}}
+                </optgroup>{{end}}
+            </select>
+            <div class="form-text" id="product-dose" data-dose-hint="{{.T "applications.product_dose"}}"></div>
+        </div>
+        <div class="bk-form-row">
+            <div>
+                <label class="form-label" for="method">{{.T "field.method"}}</label>
+                <select class="form-select" id="method" name="method" required>
+                    <option value=""{{if not $in.Method}} selected{{end}} disabled>{{.T "applications.choose_method"}}</option>
+                    {{range $f.Methods}}<option value="{{.}}"{{if eq .String $in.Method}} selected{{end}}>{{$.T (print "product.method." .)}}</option>{{end}}
+                </select>
+            </div>
+            <div>
+                <label class="form-label" for="dose">{{.T "field.dose"}}</label>
+                <input type="text" class="form-control" id="dose" name="dose" value="{{$in.Dose}}" maxlength="80">
+            </div>
+        </div>
+        <fieldset>
+            <legend class="form-label">{{.T "field.species"}}</legend>
+            {{if not $f.Species}}<p class="bk-empty">{{.T "applications.no_active_trees"}}</p>{{end}}
+            <div class="bk-species-checks">
+                {{range $f.Species}}<div class="form-check bk-species-check">
+                    <input class="form-check-input" type="checkbox" name="species" id="species-{{.ID}}" value="{{.ID}}"{{if .Selected}} checked{{end}}>
+                    <label class="form-check-label" for="species-{{.ID}}">
+                        <span class="bk-species-name">{{.Name}}</span>
+                        <span class="bk-product-meta">{{$.T "applications.trees_count" .Count}}{{with .Trees}}: {{.}}{{end}}</span>
+                    </label>
+                </div>{{end}}
+            </div>
+            <div class="form-text">{{.T "schedules.species_hint"}}</div>
+        </fieldset>
+        {{template "repeat_fields" (list . $in.NextOn $in.Unit $in.Every $f.Units "next_on")}}
+        <div>
+            <label class="form-label" for="notes">{{.T "field.notes"}}</label>
+            <textarea class="form-control" id="notes" name="notes" rows="3" maxlength="1000">{{$in.Notes}}</textarea>
+        </div>
+        <button type="submit" class="btn btn-success"><i class="bi bi-check2" aria-hidden="true"></i> {{if $f.ID}}{{.T "applications.save"}}{{else}}{{.T "schedules.create"}}{{end}}</button>
+    </form>
+</section>
+{{if $f.ID}}
+<form method="post" action="/schedules/{{$f.ID}}/delete" class="bk-danger-zone" data-confirm="{{.T "schedules.delete_confirm"}}">
+    <button type="submit" class="btn btn-outline-danger"><i class="bi bi-trash" aria-hidden="true"></i> {{.T "schedules.delete"}}</button>
+</form>
+{{end}}
+{{end}}

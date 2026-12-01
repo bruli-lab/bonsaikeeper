@@ -2680,3 +2680,337 @@ func (mock *ApplicationRepositoryMock) UpdateCalls() []struct {
 	mock.lockUpdate.RUnlock()
 	return calls
 }
+
+// Ensure, that ScheduleRepositoryMock does implement app.ScheduleRepository.
+// If this is not the case, regenerate this file with moq.
+var _ app.ScheduleRepository = &ScheduleRepositoryMock{}
+
+// ScheduleRepositoryMock is a mock implementation of app.ScheduleRepository.
+//
+//	func TestSomethingThatUsesScheduleRepository(t *testing.T) {
+//
+//		// make and configure a mocked app.ScheduleRepository
+//		mockedScheduleRepository := &ScheduleRepositoryMock{
+//			AddFunc: func(ctx context.Context, s *care.Schedule) error {
+//				panic("mock out the Add method")
+//			},
+//			CompleteFunc: func(ctx context.Context, s *care.Schedule, a *care.Application, finished bool) error {
+//				panic("mock out the Complete method")
+//			},
+//			DeleteFunc: func(ctx context.Context, id uuid.UUID) error {
+//				panic("mock out the Delete method")
+//			},
+//			FindByIDFunc: func(ctx context.Context, id uuid.UUID) (*care.Schedule, error) {
+//				panic("mock out the FindByID method")
+//			},
+//			FindByOwnerFunc: func(ctx context.Context, ownerID uuid.UUID) ([]*care.Schedule, error) {
+//				panic("mock out the FindByOwner method")
+//			},
+//			UpdateFunc: func(ctx context.Context, s *care.Schedule) error {
+//				panic("mock out the Update method")
+//			},
+//		}
+//
+//		// use mockedScheduleRepository in code that requires app.ScheduleRepository
+//		// and then make assertions.
+//
+//	}
+type ScheduleRepositoryMock struct {
+	// AddFunc mocks the Add method.
+	AddFunc func(ctx context.Context, s *care.Schedule) error
+
+	// CompleteFunc mocks the Complete method.
+	CompleteFunc func(ctx context.Context, s *care.Schedule, a *care.Application, finished bool) error
+
+	// DeleteFunc mocks the Delete method.
+	DeleteFunc func(ctx context.Context, id uuid.UUID) error
+
+	// FindByIDFunc mocks the FindByID method.
+	FindByIDFunc func(ctx context.Context, id uuid.UUID) (*care.Schedule, error)
+
+	// FindByOwnerFunc mocks the FindByOwner method.
+	FindByOwnerFunc func(ctx context.Context, ownerID uuid.UUID) ([]*care.Schedule, error)
+
+	// UpdateFunc mocks the Update method.
+	UpdateFunc func(ctx context.Context, s *care.Schedule) error
+
+	// calls tracks calls to the methods.
+	calls struct {
+		// Add holds details about calls to the Add method.
+		Add []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// S is the s argument value.
+			S *care.Schedule
+		}
+		// Complete holds details about calls to the Complete method.
+		Complete []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// S is the s argument value.
+			S *care.Schedule
+			// A is the a argument value.
+			A *care.Application
+			// Finished is the finished argument value.
+			Finished bool
+		}
+		// Delete holds details about calls to the Delete method.
+		Delete []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// ID is the id argument value.
+			ID uuid.UUID
+		}
+		// FindByID holds details about calls to the FindByID method.
+		FindByID []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// ID is the id argument value.
+			ID uuid.UUID
+		}
+		// FindByOwner holds details about calls to the FindByOwner method.
+		FindByOwner []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// OwnerID is the ownerID argument value.
+			OwnerID uuid.UUID
+		}
+		// Update holds details about calls to the Update method.
+		Update []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// S is the s argument value.
+			S *care.Schedule
+		}
+	}
+	lockAdd         sync.RWMutex
+	lockComplete    sync.RWMutex
+	lockDelete      sync.RWMutex
+	lockFindByID    sync.RWMutex
+	lockFindByOwner sync.RWMutex
+	lockUpdate      sync.RWMutex
+}
+
+// Add calls AddFunc.
+func (mock *ScheduleRepositoryMock) Add(ctx context.Context, s *care.Schedule) error {
+	if mock.AddFunc == nil {
+		panic("ScheduleRepositoryMock.AddFunc: method is nil but ScheduleRepository.Add was just called")
+	}
+	callInfo := struct {
+		Ctx context.Context
+		S   *care.Schedule
+	}{
+		Ctx: ctx,
+		S:   s,
+	}
+	mock.lockAdd.Lock()
+	mock.calls.Add = append(mock.calls.Add, callInfo)
+	mock.lockAdd.Unlock()
+	return mock.AddFunc(ctx, s)
+}
+
+// AddCalls gets all the calls that were made to Add.
+// Check the length with:
+//
+//	len(mockedScheduleRepository.AddCalls())
+func (mock *ScheduleRepositoryMock) AddCalls() []struct {
+	Ctx context.Context
+	S   *care.Schedule
+} {
+	var calls []struct {
+		Ctx context.Context
+		S   *care.Schedule
+	}
+	mock.lockAdd.RLock()
+	calls = mock.calls.Add
+	mock.lockAdd.RUnlock()
+	return calls
+}
+
+// Complete calls CompleteFunc.
+func (mock *ScheduleRepositoryMock) Complete(ctx context.Context, s *care.Schedule, a *care.Application, finished bool) error {
+	if mock.CompleteFunc == nil {
+		panic("ScheduleRepositoryMock.CompleteFunc: method is nil but ScheduleRepository.Complete was just called")
+	}
+	callInfo := struct {
+		Ctx      context.Context
+		S        *care.Schedule
+		A        *care.Application
+		Finished bool
+	}{
+		Ctx:      ctx,
+		S:        s,
+		A:        a,
+		Finished: finished,
+	}
+	mock.lockComplete.Lock()
+	mock.calls.Complete = append(mock.calls.Complete, callInfo)
+	mock.lockComplete.Unlock()
+	return mock.CompleteFunc(ctx, s, a, finished)
+}
+
+// CompleteCalls gets all the calls that were made to Complete.
+// Check the length with:
+//
+//	len(mockedScheduleRepository.CompleteCalls())
+func (mock *ScheduleRepositoryMock) CompleteCalls() []struct {
+	Ctx      context.Context
+	S        *care.Schedule
+	A        *care.Application
+	Finished bool
+} {
+	var calls []struct {
+		Ctx      context.Context
+		S        *care.Schedule
+		A        *care.Application
+		Finished bool
+	}
+	mock.lockComplete.RLock()
+	calls = mock.calls.Complete
+	mock.lockComplete.RUnlock()
+	return calls
+}
+
+// Delete calls DeleteFunc.
+func (mock *ScheduleRepositoryMock) Delete(ctx context.Context, id uuid.UUID) error {
+	if mock.DeleteFunc == nil {
+		panic("ScheduleRepositoryMock.DeleteFunc: method is nil but ScheduleRepository.Delete was just called")
+	}
+	callInfo := struct {
+		Ctx context.Context
+		ID  uuid.UUID
+	}{
+		Ctx: ctx,
+		ID:  id,
+	}
+	mock.lockDelete.Lock()
+	mock.calls.Delete = append(mock.calls.Delete, callInfo)
+	mock.lockDelete.Unlock()
+	return mock.DeleteFunc(ctx, id)
+}
+
+// DeleteCalls gets all the calls that were made to Delete.
+// Check the length with:
+//
+//	len(mockedScheduleRepository.DeleteCalls())
+func (mock *ScheduleRepositoryMock) DeleteCalls() []struct {
+	Ctx context.Context
+	ID  uuid.UUID
+} {
+	var calls []struct {
+		Ctx context.Context
+		ID  uuid.UUID
+	}
+	mock.lockDelete.RLock()
+	calls = mock.calls.Delete
+	mock.lockDelete.RUnlock()
+	return calls
+}
+
+// FindByID calls FindByIDFunc.
+func (mock *ScheduleRepositoryMock) FindByID(ctx context.Context, id uuid.UUID) (*care.Schedule, error) {
+	if mock.FindByIDFunc == nil {
+		panic("ScheduleRepositoryMock.FindByIDFunc: method is nil but ScheduleRepository.FindByID was just called")
+	}
+	callInfo := struct {
+		Ctx context.Context
+		ID  uuid.UUID
+	}{
+		Ctx: ctx,
+		ID:  id,
+	}
+	mock.lockFindByID.Lock()
+	mock.calls.FindByID = append(mock.calls.FindByID, callInfo)
+	mock.lockFindByID.Unlock()
+	return mock.FindByIDFunc(ctx, id)
+}
+
+// FindByIDCalls gets all the calls that were made to FindByID.
+// Check the length with:
+//
+//	len(mockedScheduleRepository.FindByIDCalls())
+func (mock *ScheduleRepositoryMock) FindByIDCalls() []struct {
+	Ctx context.Context
+	ID  uuid.UUID
+} {
+	var calls []struct {
+		Ctx context.Context
+		ID  uuid.UUID
+	}
+	mock.lockFindByID.RLock()
+	calls = mock.calls.FindByID
+	mock.lockFindByID.RUnlock()
+	return calls
+}
+
+// FindByOwner calls FindByOwnerFunc.
+func (mock *ScheduleRepositoryMock) FindByOwner(ctx context.Context, ownerID uuid.UUID) ([]*care.Schedule, error) {
+	if mock.FindByOwnerFunc == nil {
+		panic("ScheduleRepositoryMock.FindByOwnerFunc: method is nil but ScheduleRepository.FindByOwner was just called")
+	}
+	callInfo := struct {
+		Ctx     context.Context
+		OwnerID uuid.UUID
+	}{
+		Ctx:     ctx,
+		OwnerID: ownerID,
+	}
+	mock.lockFindByOwner.Lock()
+	mock.calls.FindByOwner = append(mock.calls.FindByOwner, callInfo)
+	mock.lockFindByOwner.Unlock()
+	return mock.FindByOwnerFunc(ctx, ownerID)
+}
+
+// FindByOwnerCalls gets all the calls that were made to FindByOwner.
+// Check the length with:
+//
+//	len(mockedScheduleRepository.FindByOwnerCalls())
+func (mock *ScheduleRepositoryMock) FindByOwnerCalls() []struct {
+	Ctx     context.Context
+	OwnerID uuid.UUID
+} {
+	var calls []struct {
+		Ctx     context.Context
+		OwnerID uuid.UUID
+	}
+	mock.lockFindByOwner.RLock()
+	calls = mock.calls.FindByOwner
+	mock.lockFindByOwner.RUnlock()
+	return calls
+}
+
+// Update calls UpdateFunc.
+func (mock *ScheduleRepositoryMock) Update(ctx context.Context, s *care.Schedule) error {
+	if mock.UpdateFunc == nil {
+		panic("ScheduleRepositoryMock.UpdateFunc: method is nil but ScheduleRepository.Update was just called")
+	}
+	callInfo := struct {
+		Ctx context.Context
+		S   *care.Schedule
+	}{
+		Ctx: ctx,
+		S:   s,
+	}
+	mock.lockUpdate.Lock()
+	mock.calls.Update = append(mock.calls.Update, callInfo)
+	mock.lockUpdate.Unlock()
+	return mock.UpdateFunc(ctx, s)
+}
+
+// UpdateCalls gets all the calls that were made to Update.
+// Check the length with:
+//
+//	len(mockedScheduleRepository.UpdateCalls())
+func (mock *ScheduleRepositoryMock) UpdateCalls() []struct {
+	Ctx context.Context
+	S   *care.Schedule
+} {
+	var calls []struct {
+		Ctx context.Context
+		S   *care.Schedule
+	}
+	mock.lockUpdate.RLock()
+	calls = mock.calls.Update
+	mock.lockUpdate.RUnlock()
+	return calls
+}

@@ -15,7 +15,7 @@ import (
 	"github.com/google/uuid"
 )
 
-//go:generate go tool moq -out repositories_mock_test.go -pkg app_test . UserRepository SessionRepository PasswordHasher SpeciesRepository ProductRepository TreeRepository PhotoRepository PhotoStorage ImageProcessor ApplicationRepository
+//go:generate go tool moq -out repositories_mock_test.go -pkg app_test . UserRepository SessionRepository PasswordHasher SpeciesRepository ProductRepository TreeRepository PhotoRepository PhotoStorage ImageProcessor ApplicationRepository ScheduleRepository
 
 type UserRepository interface {
 	Count(ctx context.Context) (int, error)
@@ -106,4 +106,13 @@ type ApplicationRepository interface {
 	Add(ctx context.Context, a *care.Application) error
 	Update(ctx context.Context, a *care.Application) error
 	Delete(ctx context.Context, id uuid.UUID) error
+}
+
+type ScheduleRepository interface {
+	FindByID(ctx context.Context, id uuid.UUID) (*care.Schedule, error)
+	FindByOwner(ctx context.Context, ownerID uuid.UUID) ([]*care.Schedule, error)
+	Add(ctx context.Context, s *care.Schedule) error
+	Update(ctx context.Context, s *care.Schedule) error
+	Delete(ctx context.Context, id uuid.UUID) error
+	Complete(ctx context.Context, s *care.Schedule, a *care.Application, finished bool) error
 }

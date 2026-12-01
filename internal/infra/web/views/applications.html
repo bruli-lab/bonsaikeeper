@@ -3,6 +3,7 @@
     <h1>{{.T "applications.title"}}</h1>
     <a class="btn btn-sm btn-success" href="/applications/new"><i class="bi bi-plus-lg" aria-hidden="true"></i> {{.T "applications.new"}}</a>
 </section>
+{{template "care_tabs" (list . "history")}}
 <p class="bk-page-intro">{{.T "applications.intro"}}</p>
 {{with $d.Saved}}<div class="alert alert-success" role="status"><i class="bi bi-check-circle" aria-hidden="true"></i> {{.}}</div>{{end}}
 <details class="bk-panel bk-filters"{{if $f.Active}} open{{end}}>

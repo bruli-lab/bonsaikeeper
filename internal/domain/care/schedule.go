@@ -1,0 +1,159 @@
+package care
+
+import (
+	"slices"
+	"time"
+
+	"github.com/bruli-lab/bonsaiKeeper/internal/domain/product"
+	"github.com/google/uuid"
+)
+
+type Plan struct {
+	ProductID uuid.UUID
+	Method    product.Method
+	Dose      Dose
+	Notes     Notes
+}
+
+type ScheduleData struct {
+	ID          uuid.UUID
+	OwnerID     uuid.UUID
+	Plan        Plan
+	SpeciesIDs  []uuid.UUID
+	Repeat      Repeat
+	StartOn     Date
+	NextOn      Date
+	PostponedTo Date
+	Paused      bool
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
+}
+
+type Schedule struct {
+	data ScheduleData
+}
+
+func NewSchedule(id, ownerID uuid.UUID, plan *Plan, speciesIDs []uuid.UUID, repeat Repeat, nextOn Date, now time.Time) (*Schedule, error) {
+	if ownerID == uuid.Nil {
+		return nil, ErrInvalidOwner
+	}
+	s := &Schedule{data: ScheduleData{ID: id, OwnerID: ownerID, CreatedAt: now}}
+	if err := s.set(plan, speciesIDs, repeat, nextOn, now); err != nil {
+		return nil, err
+	}
+	return s, nil
+}
+
+func RestoreSchedule(data *ScheduleData) *Schedule {
+	d := *data
+	d.SpeciesIDs = slices.Clone(data.SpeciesIDs)
+	return &Schedule{data: d}
+}
+
+func (s *Schedule) ID() uuid.UUID { return s.data.ID }
+
+func (s *Schedule) OwnerID() uuid.UUID { return s.data.OwnerID }
+
+func (s *Schedule) OwnedBy(userID uuid.UUID) bool { return s.data.OwnerID == userID }
+
+func (s *Schedule) Plan() Plan { return s.data.Plan }
+
+func (s *Schedule) SpeciesIDs() []uuid.UUID { return slices.Clone(s.data.SpeciesIDs) }
+
+func (s *Schedule) Repeat() Repeat { return s.data.Repeat }
+
+func (s *Schedule) StartOn() Date { return s.data.StartOn }
+
+func (s *Schedule) NextOn() Date { return s.data.NextOn }
+
+func (s *Schedule) PostponedTo() Date { return s.data.PostponedTo }
+
+func (s *Schedule) Paused() bool { return s.data.Paused }
+
+func (s *Schedule) CreatedAt() time.Time { return s.data.CreatedAt }
+
+func (s *Schedule) UpdatedAt() time.Time { return s.data.UpdatedAt }
+
+func (s *Schedule) DueOn() Date {
+	if !s.data.PostponedTo.IsZero() {
+		return s.data.PostponedTo
+	}
+	return s.data.NextOn
+}
+
+func (s *Schedule) Update(plan *Plan, speciesIDs []uuid.UUID, repeat Repeat, nextOn Date, now time.Time) error {
+	previous := s.data
+	keep := repeat == previous.Repeat && nextOn == s.DueOn()
+	start := nextOn
+	if keep {
+		start = previous.StartOn
+	}
+	if err := s.set(plan, speciesIDs, repeat, start, now); err != nil {
+		s.data = previous
+		return err
+	}
+	if keep {
+		s.data.NextOn, s.data.PostponedTo = previous.NextOn, previous.PostponedTo
+	}
+	return nil
+}
+
+func (s *Schedule) Do(doneOn Date, now time.Time) (bool, error) {
+	if doneOn.IsZero() || doneOn.After(DateOf(now)) {
+		return false, ErrInvalidAppliedOn
+	}
+	s.data.UpdatedAt = now
+	if s.data.Repeat.IsOnce() {
+		return true, nil
+	}
+	limit := s.data.NextOn
+	if doneOn.After(limit) {
+		limit = doneOn
+	}
+	s.data.NextOn, s.data.PostponedTo = s.data.Repeat.after(s.data.StartOn, limit), Date{}
+	return false, nil
+}
+
+func (s *Schedule) Postpone(to Date, now time.Time) error {
+	if to.IsZero() || to.Before(DateOf(now)) {
+		return ErrInvalidNextOn
+	}
+	s.data.PostponedTo = to
+	if to == s.data.NextOn {
+		s.data.PostponedTo = Date{}
+	}
+	s.data.UpdatedAt = now
+	return nil
+}
+
+func (s *Schedule) SetPaused(paused bool, now time.Time) {
+	s.data.Paused, s.data.UpdatedAt = paused, now
+}
+
+func (s *Schedule) Details(appliedOn Date) Details {
+	p := s.data.Plan
+	return Details{ProductID: p.ProductID, AppliedOn: appliedOn, Method: p.Method, Dose: p.Dose, Notes: p.Notes}
+}
+
+func (s *Schedule) set(plan *Plan, speciesIDs []uuid.UUID, repeat Repeat, nextOn Date, now time.Time) error {
+	if plan.ProductID == uuid.Nil {
+		return ErrInvalidProduct
+	}
+	if _, err := ParseMethod(plan.Method.String()); err != nil {
+		return err
+	}
+	if repeat.unit == "" {
+		return ErrInvalidRepeat
+	}
+	if nextOn.IsZero() {
+		return ErrInvalidNextOn
+	}
+	species := uniqueIDs(speciesIDs)
+	if len(species) == 0 {
+		return ErrInvalidSpecies
+	}
+	s.data.Plan, s.data.SpeciesIDs, s.data.Repeat = *plan, species, repeat
+	s.data.StartOn, s.data.NextOn, s.data.PostponedTo = nextOn, nextOn, Date{}
+	s.data.UpdatedAt = now
+	return nil
+}

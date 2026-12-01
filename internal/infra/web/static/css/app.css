@@ -1103,3 +1103,82 @@ div.bk-species {
     margin-top: .75rem;
     color: var(--bk-moss);
 }
+
+.bk-tabs {
+    display: flex;
+    gap: .25rem;
+    margin-bottom: 1rem;
+    border-bottom: 1px solid var(--bk-border);
+}
+
+.bk-tab {
+    padding: .5rem .85rem;
+    color: var(--bk-text-muted);
+    text-decoration: none;
+    border-bottom: 2px solid transparent;
+    margin-bottom: -1px;
+}
+
+.bk-tab.active {
+    color: var(--bk-moss);
+    border-bottom-color: var(--bk-moss);
+    font-weight: 600;
+}
+
+.bk-schedule-repeat {
+    margin: .35rem 0 0;
+    font-size: .9rem;
+    color: var(--bk-text-muted);
+}
+
+.bk-postponed {
+    color: var(--bk-bark);
+}
+
+.bk-schedule-overdue {
+    border-left: 4px solid var(--bk-bark);
+}
+
+.bk-schedule-paused {
+    opacity: .7;
+}
+
+.bk-schedule-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem;
+    margin-top: .75rem;
+}
+
+.bk-schedule-actions {
+    display: grid;
+    gap: 1rem;
+    margin-top: 1rem;
+}
+
+.bk-schedule-actions h2,
+.bk-section-title {
+    font-size: 1.1rem;
+    margin: 0;
+}
+
+.bk-section-title {
+    margin: 1.5rem 0 .75rem;
+}
+
+.bk-inline-form {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    gap: .5rem;
+}
+
+.bk-repeat {
+    display: grid;
+    gap: .5rem;
+}
+
+.bk-due {
+    display: block;
+    text-decoration: none;
+}
