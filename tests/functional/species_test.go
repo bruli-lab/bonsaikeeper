@@ -29,7 +29,7 @@ func isChecked(body, id string) bool {
 
 func speciesOption(t *testing.T, body, name string) string {
 	t.Helper()
-	match := regexp.MustCompile(`<option value="([0-9a-f-]{36})"[^>]*>` + regexp.QuoteMeta(html.EscapeString(name)) + `</option>`).FindStringSubmatch(body)
+	match := regexp.MustCompile(`<option value="([0-9a-f-]{36})"[^>]*>` + regexp.QuoteMeta(html.EscapeString(name)) + `(?: \([^<]*\))?</option>`).FindStringSubmatch(body)
 	require.NotNil(t, match, name)
 	return match[1]
 }
