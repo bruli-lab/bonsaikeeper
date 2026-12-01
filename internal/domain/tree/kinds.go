@@ -7,6 +7,8 @@ type Source string
 const (
 	UnknownSource Source = ""
 	Nursery       Source = "nursery"
+	Hobbyist      Source = "hobbyist"
+	Online        Source = "online"
 	Yamadori      Source = "yamadori"
 	Cutting       Source = "cutting"
 	Seed          Source = "seed"
@@ -14,7 +16,7 @@ const (
 	OtherSource   Source = "other"
 )
 
-var Sources = []Source{Nursery, Yamadori, Cutting, Seed, Gift, OtherSource}
+var Sources = []Source{Nursery, Hobbyist, Online, Yamadori, Cutting, Seed, Gift, OtherSource}
 
 func ParseSource(value string) (Source, error) {
 	s := Source(value)

@@ -102,7 +102,7 @@ func TestParseDate(t *testing.T) {
 
 func TestParseKinds(t *testing.T) {
 	t.Parallel()
-	for _, s := range []string{"", "nursery", "yamadori", "cutting", "seed", "gift", "other"} {
+	for _, s := range []string{"", "nursery", "hobbyist", "online", "yamadori", "cutting", "seed", "gift", "other"} {
 		t.Run(`Given the source "`+s+`",
 		when ParseSource function is called,
 		then it is accepted`, func(t *testing.T) {

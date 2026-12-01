@@ -164,6 +164,8 @@ func TestHandler_TreeForm(t *testing.T) {
 		require.Contains(t, resp.Body, `<option value="`+nejikan.ID.String()+`" selected>`)
 		require.Contains(t, resp.Body, `value="2024-03-15"`)
 		require.Contains(t, resp.Body, `<option value="nursery" selected>Viver</option>`)
+		require.Contains(t, resp.Body, `<option value="hobbyist">Aficionat o company</option>`)
+		require.Contains(t, resp.Body, `<option value="online">Internet (Wallapop, Facebook…)</option>`)
 		require.Contains(t, resp.Body, `action="/trees/`+balconyPomegranate.ID.String()+`/edit"`)
 	})
 }
