@@ -20,14 +20,24 @@ const (
 )
 
 var treeSavedMessages = map[string]string{
-	"created": "trees.saved.created",
-	"updated": "trees.saved.updated",
-	"deleted": "trees.saved.deleted",
+	"created":       "trees.saved.created",
+	"updated":       "trees.saved.updated",
+	"deleted":       "trees.saved.deleted",
+	"photos":        "photos.saved.uploaded",
+	"photo_deleted": "photos.saved.deleted",
 }
 
 type treeCard struct {
 	app.TreeView
-	Year string
+	Year  string
+	Cover string
+}
+
+func idOrEmpty(id uuid.UUID) string {
+	if id == uuid.Nil {
+		return ""
+	}
+	return id.String()
 }
 
 type speciesOption struct {
@@ -59,7 +69,7 @@ func (a *server) treesPage(w http.ResponseWriter, r *http.Request) {
 	data := &treesPageData{Statuses: tree.Statuses, Trees: make([]treeCard, 0, len(views))}
 	seen := map[uuid.UUID]bool{}
 	for i := range views {
-		data.Trees = append(data.Trees, treeCard{TreeView: views[i], Year: yearOf(views[i].AcquiredOn)})
+		data.Trees = append(data.Trees, treeCard{TreeView: views[i], Year: yearOf(views[i].AcquiredOn), Cover: idOrEmpty(views[i].CoverID)})
 		if views[i].Status == tree.Active.String() {
 			data.Active++
 		}
@@ -95,7 +105,12 @@ func formatDate(locale, value string) string {
 type treeDetailData struct {
 	Tree       app.TreeView
 	AcquiredOn string
+	Cover      *photoCard
+	Years      []photoYear
+	Count      int
+	Limits     uploadLimits
 	Saved      string
+	Error      string
 }
 
 func (a *server) findTree(w http.ResponseWriter, r *http.Request) (app.TreeView, bool) {
@@ -127,11 +142,28 @@ func (a *server) treePage(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	data := &treeDetailData{Tree: v, AcquiredOn: formatDate(localizerFrom(r.Context()).Locale(), v.AcquiredOn)}
+	data := &treeDetailData{}
 	if key, found := treeSavedMessages[r.URL.Query().Get("saved")]; found {
 		data.Saved = localizerFrom(r.Context()).T(key)
 	}
-	a.render(w, r, http.StatusOK, &view{Template: "tree.html", Page: pageTrees, TitleKey: "trees.details", Data: data})
+	a.renderTreePage(w, r, http.StatusOK, &v, data)
+}
+
+func (a *server) renderTreePage(w http.ResponseWriter, r *http.Request, status int, v *app.TreeView, data *treeDetailData) {
+	views, ok := a.listTreePhotos(w, r, v.ID)
+	if !ok {
+		return
+	}
+	locale := localizerFrom(r.Context()).Locale()
+	cards := photoCards(locale, views)
+	data.Tree, data.AcquiredOn, data.Limits = *v, formatDate(locale, v.AcquiredOn), limits
+	data.Years, data.Count = groupPhotos(cards), len(cards)
+	for i := range cards {
+		if cards[i].Cover {
+			data.Cover = &cards[i]
+		}
+	}
+	a.render(w, r, status, &view{Template: "tree.html", Page: pageTrees, TitleKey: "trees.details", Data: data})
 }
 
 type speciesChoice struct {
@@ -196,12 +228,7 @@ func (a *server) renderTreeForm(w http.ResponseWriter, r *http.Request, status i
 		form.OtherSpecies = append(form.OtherSpecies, choice)
 	}
 	form.Sources, form.Statuses = tree.Sources, tree.Statuses
-	u, _ := currentUser(r.Context())
-	loc, err := time.LoadLocation(u.Timezone)
-	if err != nil {
-		loc = time.UTC
-	}
-	form.Today = time.Now().In(loc).Format(time.DateOnly)
+	form.Today = userToday(r)
 	titleKey := "trees.new"
 	if form.ID != "" {
 		titleKey = "trees.edit_title"

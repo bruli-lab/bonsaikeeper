@@ -1,0 +1,37 @@
+{{define "content"}}{{$d := .Data}}{{$t := $d.Tree}}
+<a class="bk-back" href="/trees/{{$t.ID}}#photos"><i class="bi bi-arrow-left" aria-hidden="true"></i> {{.T "photos.back" $t.Name}}</a>
+<section class="bk-page-header">
+    <h1>{{.T "photos.compare_title"}}</h1>
+    <p class="bk-product-brand">{{$t.Name}}</p>
+</section>
+{{if lt (len $d.Photos) 2}}
+<p class="bk-empty">{{.T "photos.compare_need_two"}}</p>
+{{else}}
+<form method="get" action="/trees/{{$t.ID}}/compare" class="bk-compare-form" data-autosubmit>
+    <div>
+        <label class="form-label" for="before">{{.T "photos.before"}}</label>
+        <select class="form-select" id="before" name="before">
+            {{range $d.Photos}}<option value="{{.ID}}"{{if eq .ID.String $d.Before.ID.String}} selected{{end}}>{{.Date}}{{with .Caption}} · {{.}}{{end}}</option>{{end}}
+        </select>
+    </div>
+    <div>
+        <label class="form-label" for="after">{{.T "photos.after"}}</label>
+        <select class="form-select" id="after" name="after">
+            {{range $d.Photos}}<option value="{{.ID}}"{{if eq .ID.String $d.After.ID.String}} selected{{end}}>{{.Date}}{{with .Caption}} · {{.}}{{end}}</option>{{end}}
+        </select>
+    </div>
+    <div><button type="submit" class="btn btn-outline-secondary" data-autosubmit-button>{{.T "photos.show"}}</button></div>
+</form>
+<div class="bk-compare">
+    {{template "compare_photo" list $ $d.Before "photos.before"}}
+    {{template "compare_photo" list $ $d.After "photos.after"}}
+</div>
+{{end}}
+{{end}}
+
+{{define "compare_photo"}}{{$root := index . 0}}{{$p := index . 1}}
+<figure class="bk-compare-photo">
+    <a href="/trees/{{$root.Data.Tree.ID}}/photos/{{$p.ID}}"><img src="/photos/{{$p.ID}}/medium" width="{{$p.MediumWidth}}" height="{{$p.MediumHeight}}" alt="{{$root.T "photos.alt" $root.Data.Tree.Name $p.Date}}"></a>
+    <figcaption><strong>{{$root.T (index . 2)}}</strong> {{$p.Date}}{{with $p.Caption}} · {{.}}{{end}}</figcaption>
+</figure>
+{{end}}

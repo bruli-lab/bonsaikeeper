@@ -25,6 +25,7 @@ func (FindTreeQuery) Name() string {
 type FindTree struct {
 	species SpeciesRepository
 	trees   TreeRepository
+	photos  PhotoRepository
 	tracer  trace.Tracer
 }
 
@@ -44,10 +45,14 @@ func (f FindTree) Handle(ctx context.Context, query cqs.Query) (any, error) {
 	if err != nil {
 		return nil, recordError(span, err)
 	}
+	covers, err := f.photos.Covers(ctx, q.OwnerID)
+	if err != nil {
+		return nil, recordError(span, err)
+	}
 	span.SetStatus(codes.Ok, "tree found")
-	return newTreeView(t, s, q.Locale), nil
+	return newTreeView(t, s, covers[t.ID()], q.Locale), nil
 }
 
-func NewFindTree(speciesRepo SpeciesRepository, trees TreeRepository, tracer trace.Tracer) *FindTree {
-	return &FindTree{species: speciesRepo, trees: trees, tracer: tracer}
+func NewFindTree(speciesRepo SpeciesRepository, trees TreeRepository, photos PhotoRepository, tracer trace.Tracer) *FindTree {
+	return &FindTree{species: speciesRepo, trees: trees, photos: photos, tracer: tracer}
 }

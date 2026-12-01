@@ -25,10 +25,11 @@ func (DeleteProductCmd) Name() string {
 type DeleteProduct struct {
 	users    UserRepository
 	products ProductRepository
+	store    photoStore
 	tracer   trace.Tracer
 }
 
-func (d DeleteProduct) Handle(ctx context.Context, cmd cqs.Command) ([]event.Event, error) {
+func (d *DeleteProduct) Handle(ctx context.Context, cmd cqs.Command) ([]event.Event, error) {
 	ctx, span := d.tracer.Start(ctx, "DeleteProduct")
 	defer span.End()
 	co, ok := cmd.(DeleteProductCmd)
@@ -39,13 +40,20 @@ func (d DeleteProduct) Handle(ctx context.Context, cmd cqs.Command) ([]event.Eve
 	if _, err := findEditableProduct(ctx, d.users, d.products, co.ID, co.ActorID); err != nil {
 		return nil, recordError(span, err)
 	}
-	if err := d.products.Delete(ctx, co.ID); err != nil {
+	labelID, err := findLabelID(ctx, d.store.photos, co.ID)
+	if err != nil {
 		return nil, recordError(span, err)
+	}
+	if err = d.products.Delete(ctx, co.ID); err != nil {
+		return nil, recordError(span, err)
+	}
+	if labelID != uuid.Nil {
+		d.store.discard(ctx, labelID)
 	}
 	span.SetStatus(codes.Ok, "product deleted")
 	return nil, nil
 }
 
-func NewDeleteProduct(users UserRepository, products ProductRepository, tracer trace.Tracer) *DeleteProduct {
-	return &DeleteProduct{users: users, products: products, tracer: tracer}
+func NewDeleteProduct(users UserRepository, products ProductRepository, photos PhotoRepository, storage PhotoStorage, tracer trace.Tracer) *DeleteProduct {
+	return &DeleteProduct{users: users, products: products, store: photoStore{photos: photos, storage: storage}, tracer: tracer}
 }

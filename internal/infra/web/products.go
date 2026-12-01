@@ -22,10 +22,12 @@ const (
 )
 
 var productSavedMessages = map[string]string{
-	"selection": "products.saved.selection",
-	"created":   "products.saved.created",
-	"updated":   "products.saved.updated",
-	"deleted":   "products.saved.deleted",
+	"selection":     "products.saved.selection",
+	"created":       "products.saved.created",
+	"updated":       "products.saved.updated",
+	"deleted":       "products.saved.deleted",
+	"label":         "products.saved.label",
+	"label_deleted": "products.saved.label_deleted",
 }
 
 type productGroup struct {
@@ -115,6 +117,8 @@ func (a *server) selectProducts(w http.ResponseWriter, r *http.Request) {
 
 type productDetailData struct {
 	Product app.ProductView
+	Label   string
+	Limits  uploadLimits
 	Saved   string
 	Error   string
 }
@@ -156,6 +160,7 @@ func (a *server) productPage(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *server) renderProductDetail(w http.ResponseWriter, r *http.Request, status int, data *productDetailData) {
+	data.Limits, data.Label = limits, idOrEmpty(data.Product.LabelID)
 	a.render(w, r, status, &view{Template: "product.html", Page: pageProducts, TitleKey: "products.details", Data: data})
 }
 

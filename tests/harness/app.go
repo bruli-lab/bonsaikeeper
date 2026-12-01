@@ -86,6 +86,7 @@ func Start(t *testing.T, opts *Options) *App {
 		"OTEL_TRACES_EXPORTER=none",
 		"REGISTRATION_ENABLED="+strconv.FormatBool(opts.Registration),
 	)
+	cmd.Env = append(cmd.Env, storageEnv()...)
 	logs := &syncBuffer{}
 	cmd.Stdout = logs
 	cmd.Stderr = logs

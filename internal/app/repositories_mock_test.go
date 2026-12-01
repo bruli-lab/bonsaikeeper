@@ -6,12 +6,14 @@ package app_test
 import (
 	"context"
 	"github.com/bruli-lab/bonsaiKeeper/internal/app"
+	"github.com/bruli-lab/bonsaiKeeper/internal/domain/photo"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/product"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/session"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/species"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/tree"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/user"
 	"github.com/google/uuid"
+	"io"
 	"sync"
 	"time"
 )
@@ -1707,5 +1709,695 @@ func (mock *TreeRepositoryMock) UpdateCalls() []struct {
 	mock.lockUpdate.RLock()
 	calls = mock.calls.Update
 	mock.lockUpdate.RUnlock()
+	return calls
+}
+
+// Ensure, that PhotoRepositoryMock does implement app.PhotoRepository.
+// If this is not the case, regenerate this file with moq.
+var _ app.PhotoRepository = &PhotoRepositoryMock{}
+
+// PhotoRepositoryMock is a mock implementation of app.PhotoRepository.
+//
+//	func TestSomethingThatUsesPhotoRepository(t *testing.T) {
+//
+//		// make and configure a mocked app.PhotoRepository
+//		mockedPhotoRepository := &PhotoRepositoryMock{
+//			AddFunc: func(ctx context.Context, p *photo.Photo) error {
+//				panic("mock out the Add method")
+//			},
+//			CoversFunc: func(ctx context.Context, ownerID uuid.UUID) (map[uuid.UUID]uuid.UUID, error) {
+//				panic("mock out the Covers method")
+//			},
+//			DeleteFunc: func(ctx context.Context, id uuid.UUID) error {
+//				panic("mock out the Delete method")
+//			},
+//			FindByIDFunc: func(ctx context.Context, id uuid.UUID) (*photo.Photo, error) {
+//				panic("mock out the FindByID method")
+//			},
+//			FindByTreeFunc: func(ctx context.Context, treeID uuid.UUID) ([]*photo.Photo, error) {
+//				panic("mock out the FindByTree method")
+//			},
+//			FindLabelFunc: func(ctx context.Context, productID uuid.UUID) (*photo.Photo, error) {
+//				panic("mock out the FindLabel method")
+//			},
+//			ReplaceLabelFunc: func(ctx context.Context, p *photo.Photo) (uuid.UUID, error) {
+//				panic("mock out the ReplaceLabel method")
+//			},
+//			UpdateFunc: func(ctx context.Context, p *photo.Photo) error {
+//				panic("mock out the Update method")
+//			},
+//		}
+//
+//		// use mockedPhotoRepository in code that requires app.PhotoRepository
+//		// and then make assertions.
+//
+//	}
+type PhotoRepositoryMock struct {
+	// AddFunc mocks the Add method.
+	AddFunc func(ctx context.Context, p *photo.Photo) error
+
+	// CoversFunc mocks the Covers method.
+	CoversFunc func(ctx context.Context, ownerID uuid.UUID) (map[uuid.UUID]uuid.UUID, error)
+
+	// DeleteFunc mocks the Delete method.
+	DeleteFunc func(ctx context.Context, id uuid.UUID) error
+
+	// FindByIDFunc mocks the FindByID method.
+	FindByIDFunc func(ctx context.Context, id uuid.UUID) (*photo.Photo, error)
+
+	// FindByTreeFunc mocks the FindByTree method.
+	FindByTreeFunc func(ctx context.Context, treeID uuid.UUID) ([]*photo.Photo, error)
+
+	// FindLabelFunc mocks the FindLabel method.
+	FindLabelFunc func(ctx context.Context, productID uuid.UUID) (*photo.Photo, error)
+
+	// ReplaceLabelFunc mocks the ReplaceLabel method.
+	ReplaceLabelFunc func(ctx context.Context, p *photo.Photo) (uuid.UUID, error)
+
+	// UpdateFunc mocks the Update method.
+	UpdateFunc func(ctx context.Context, p *photo.Photo) error
+
+	// calls tracks calls to the methods.
+	calls struct {
+		// Add holds details about calls to the Add method.
+		Add []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// P is the p argument value.
+			P *photo.Photo
+		}
+		// Covers holds details about calls to the Covers method.
+		Covers []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// OwnerID is the ownerID argument value.
+			OwnerID uuid.UUID
+		}
+		// Delete holds details about calls to the Delete method.
+		Delete []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// ID is the id argument value.
+			ID uuid.UUID
+		}
+		// FindByID holds details about calls to the FindByID method.
+		FindByID []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// ID is the id argument value.
+			ID uuid.UUID
+		}
+		// FindByTree holds details about calls to the FindByTree method.
+		FindByTree []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// TreeID is the treeID argument value.
+			TreeID uuid.UUID
+		}
+		// FindLabel holds details about calls to the FindLabel method.
+		FindLabel []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// ProductID is the productID argument value.
+			ProductID uuid.UUID
+		}
+		// ReplaceLabel holds details about calls to the ReplaceLabel method.
+		ReplaceLabel []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// P is the p argument value.
+			P *photo.Photo
+		}
+		// Update holds details about calls to the Update method.
+		Update []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// P is the p argument value.
+			P *photo.Photo
+		}
+	}
+	lockAdd          sync.RWMutex
+	lockCovers       sync.RWMutex
+	lockDelete       sync.RWMutex
+	lockFindByID     sync.RWMutex
+	lockFindByTree   sync.RWMutex
+	lockFindLabel    sync.RWMutex
+	lockReplaceLabel sync.RWMutex
+	lockUpdate       sync.RWMutex
+}
+
+// Add calls AddFunc.
+func (mock *PhotoRepositoryMock) Add(ctx context.Context, p *photo.Photo) error {
+	if mock.AddFunc == nil {
+		panic("PhotoRepositoryMock.AddFunc: method is nil but PhotoRepository.Add was just called")
+	}
+	callInfo := struct {
+		Ctx context.Context
+		P   *photo.Photo
+	}{
+		Ctx: ctx,
+		P:   p,
+	}
+	mock.lockAdd.Lock()
+	mock.calls.Add = append(mock.calls.Add, callInfo)
+	mock.lockAdd.Unlock()
+	return mock.AddFunc(ctx, p)
+}
+
+// AddCalls gets all the calls that were made to Add.
+// Check the length with:
+//
+//	len(mockedPhotoRepository.AddCalls())
+func (mock *PhotoRepositoryMock) AddCalls() []struct {
+	Ctx context.Context
+	P   *photo.Photo
+} {
+	var calls []struct {
+		Ctx context.Context
+		P   *photo.Photo
+	}
+	mock.lockAdd.RLock()
+	calls = mock.calls.Add
+	mock.lockAdd.RUnlock()
+	return calls
+}
+
+// Covers calls CoversFunc.
+func (mock *PhotoRepositoryMock) Covers(ctx context.Context, ownerID uuid.UUID) (map[uuid.UUID]uuid.UUID, error) {
+	if mock.CoversFunc == nil {
+		panic("PhotoRepositoryMock.CoversFunc: method is nil but PhotoRepository.Covers was just called")
+	}
+	callInfo := struct {
+		Ctx     context.Context
+		OwnerID uuid.UUID
+	}{
+		Ctx:     ctx,
+		OwnerID: ownerID,
+	}
+	mock.lockCovers.Lock()
+	mock.calls.Covers = append(mock.calls.Covers, callInfo)
+	mock.lockCovers.Unlock()
+	return mock.CoversFunc(ctx, ownerID)
+}
+
+// CoversCalls gets all the calls that were made to Covers.
+// Check the length with:
+//
+//	len(mockedPhotoRepository.CoversCalls())
+func (mock *PhotoRepositoryMock) CoversCalls() []struct {
+	Ctx     context.Context
+	OwnerID uuid.UUID
+} {
+	var calls []struct {
+		Ctx     context.Context
+		OwnerID uuid.UUID
+	}
+	mock.lockCovers.RLock()
+	calls = mock.calls.Covers
+	mock.lockCovers.RUnlock()
+	return calls
+}
+
+// Delete calls DeleteFunc.
+func (mock *PhotoRepositoryMock) Delete(ctx context.Context, id uuid.UUID) error {
+	if mock.DeleteFunc == nil {
+		panic("PhotoRepositoryMock.DeleteFunc: method is nil but PhotoRepository.Delete was just called")
+	}
+	callInfo := struct {
+		Ctx context.Context
+		ID  uuid.UUID
+	}{
+		Ctx: ctx,
+		ID:  id,
+	}
+	mock.lockDelete.Lock()
+	mock.calls.Delete = append(mock.calls.Delete, callInfo)
+	mock.lockDelete.Unlock()
+	return mock.DeleteFunc(ctx, id)
+}
+
+// DeleteCalls gets all the calls that were made to Delete.
+// Check the length with:
+//
+//	len(mockedPhotoRepository.DeleteCalls())
+func (mock *PhotoRepositoryMock) DeleteCalls() []struct {
+	Ctx context.Context
+	ID  uuid.UUID
+} {
+	var calls []struct {
+		Ctx context.Context
+		ID  uuid.UUID
+	}
+	mock.lockDelete.RLock()
+	calls = mock.calls.Delete
+	mock.lockDelete.RUnlock()
+	return calls
+}
+
+// FindByID calls FindByIDFunc.
+func (mock *PhotoRepositoryMock) FindByID(ctx context.Context, id uuid.UUID) (*photo.Photo, error) {
+	if mock.FindByIDFunc == nil {
+		panic("PhotoRepositoryMock.FindByIDFunc: method is nil but PhotoRepository.FindByID was just called")
+	}
+	callInfo := struct {
+		Ctx context.Context
+		ID  uuid.UUID
+	}{
+		Ctx: ctx,
+		ID:  id,
+	}
+	mock.lockFindByID.Lock()
+	mock.calls.FindByID = append(mock.calls.FindByID, callInfo)
+	mock.lockFindByID.Unlock()
+	return mock.FindByIDFunc(ctx, id)
+}
+
+// FindByIDCalls gets all the calls that were made to FindByID.
+// Check the length with:
+//
+//	len(mockedPhotoRepository.FindByIDCalls())
+func (mock *PhotoRepositoryMock) FindByIDCalls() []struct {
+	Ctx context.Context
+	ID  uuid.UUID
+} {
+	var calls []struct {
+		Ctx context.Context
+		ID  uuid.UUID
+	}
+	mock.lockFindByID.RLock()
+	calls = mock.calls.FindByID
+	mock.lockFindByID.RUnlock()
+	return calls
+}
+
+// FindByTree calls FindByTreeFunc.
+func (mock *PhotoRepositoryMock) FindByTree(ctx context.Context, treeID uuid.UUID) ([]*photo.Photo, error) {
+	if mock.FindByTreeFunc == nil {
+		panic("PhotoRepositoryMock.FindByTreeFunc: method is nil but PhotoRepository.FindByTree was just called")
+	}
+	callInfo := struct {
+		Ctx    context.Context
+		TreeID uuid.UUID
+	}{
+		Ctx:    ctx,
+		TreeID: treeID,
+	}
+	mock.lockFindByTree.Lock()
+	mock.calls.FindByTree = append(mock.calls.FindByTree, callInfo)
+	mock.lockFindByTree.Unlock()
+	return mock.FindByTreeFunc(ctx, treeID)
+}
+
+// FindByTreeCalls gets all the calls that were made to FindByTree.
+// Check the length with:
+//
+//	len(mockedPhotoRepository.FindByTreeCalls())
+func (mock *PhotoRepositoryMock) FindByTreeCalls() []struct {
+	Ctx    context.Context
+	TreeID uuid.UUID
+} {
+	var calls []struct {
+		Ctx    context.Context
+		TreeID uuid.UUID
+	}
+	mock.lockFindByTree.RLock()
+	calls = mock.calls.FindByTree
+	mock.lockFindByTree.RUnlock()
+	return calls
+}
+
+// FindLabel calls FindLabelFunc.
+func (mock *PhotoRepositoryMock) FindLabel(ctx context.Context, productID uuid.UUID) (*photo.Photo, error) {
+	if mock.FindLabelFunc == nil {
+		panic("PhotoRepositoryMock.FindLabelFunc: method is nil but PhotoRepository.FindLabel was just called")
+	}
+	callInfo := struct {
+		Ctx       context.Context
+		ProductID uuid.UUID
+	}{
+		Ctx:       ctx,
+		ProductID: productID,
+	}
+	mock.lockFindLabel.Lock()
+	mock.calls.FindLabel = append(mock.calls.FindLabel, callInfo)
+	mock.lockFindLabel.Unlock()
+	return mock.FindLabelFunc(ctx, productID)
+}
+
+// FindLabelCalls gets all the calls that were made to FindLabel.
+// Check the length with:
+//
+//	len(mockedPhotoRepository.FindLabelCalls())
+func (mock *PhotoRepositoryMock) FindLabelCalls() []struct {
+	Ctx       context.Context
+	ProductID uuid.UUID
+} {
+	var calls []struct {
+		Ctx       context.Context
+		ProductID uuid.UUID
+	}
+	mock.lockFindLabel.RLock()
+	calls = mock.calls.FindLabel
+	mock.lockFindLabel.RUnlock()
+	return calls
+}
+
+// ReplaceLabel calls ReplaceLabelFunc.
+func (mock *PhotoRepositoryMock) ReplaceLabel(ctx context.Context, p *photo.Photo) (uuid.UUID, error) {
+	if mock.ReplaceLabelFunc == nil {
+		panic("PhotoRepositoryMock.ReplaceLabelFunc: method is nil but PhotoRepository.ReplaceLabel was just called")
+	}
+	callInfo := struct {
+		Ctx context.Context
+		P   *photo.Photo
+	}{
+		Ctx: ctx,
+		P:   p,
+	}
+	mock.lockReplaceLabel.Lock()
+	mock.calls.ReplaceLabel = append(mock.calls.ReplaceLabel, callInfo)
+	mock.lockReplaceLabel.Unlock()
+	return mock.ReplaceLabelFunc(ctx, p)
+}
+
+// ReplaceLabelCalls gets all the calls that were made to ReplaceLabel.
+// Check the length with:
+//
+//	len(mockedPhotoRepository.ReplaceLabelCalls())
+func (mock *PhotoRepositoryMock) ReplaceLabelCalls() []struct {
+	Ctx context.Context
+	P   *photo.Photo
+} {
+	var calls []struct {
+		Ctx context.Context
+		P   *photo.Photo
+	}
+	mock.lockReplaceLabel.RLock()
+	calls = mock.calls.ReplaceLabel
+	mock.lockReplaceLabel.RUnlock()
+	return calls
+}
+
+// Update calls UpdateFunc.
+func (mock *PhotoRepositoryMock) Update(ctx context.Context, p *photo.Photo) error {
+	if mock.UpdateFunc == nil {
+		panic("PhotoRepositoryMock.UpdateFunc: method is nil but PhotoRepository.Update was just called")
+	}
+	callInfo := struct {
+		Ctx context.Context
+		P   *photo.Photo
+	}{
+		Ctx: ctx,
+		P:   p,
+	}
+	mock.lockUpdate.Lock()
+	mock.calls.Update = append(mock.calls.Update, callInfo)
+	mock.lockUpdate.Unlock()
+	return mock.UpdateFunc(ctx, p)
+}
+
+// UpdateCalls gets all the calls that were made to Update.
+// Check the length with:
+//
+//	len(mockedPhotoRepository.UpdateCalls())
+func (mock *PhotoRepositoryMock) UpdateCalls() []struct {
+	Ctx context.Context
+	P   *photo.Photo
+} {
+	var calls []struct {
+		Ctx context.Context
+		P   *photo.Photo
+	}
+	mock.lockUpdate.RLock()
+	calls = mock.calls.Update
+	mock.lockUpdate.RUnlock()
+	return calls
+}
+
+// Ensure, that PhotoStorageMock does implement app.PhotoStorage.
+// If this is not the case, regenerate this file with moq.
+var _ app.PhotoStorage = &PhotoStorageMock{}
+
+// PhotoStorageMock is a mock implementation of app.PhotoStorage.
+//
+//	func TestSomethingThatUsesPhotoStorage(t *testing.T) {
+//
+//		// make and configure a mocked app.PhotoStorage
+//		mockedPhotoStorage := &PhotoStorageMock{
+//			DeleteFunc: func(ctx context.Context, id uuid.UUID) error {
+//				panic("mock out the Delete method")
+//			},
+//			GetFunc: func(ctx context.Context, id uuid.UUID, size photo.Size) (io.ReadCloser, error) {
+//				panic("mock out the Get method")
+//			},
+//			PutFunc: func(ctx context.Context, id uuid.UUID, size photo.Size, contentType string, data []byte) error {
+//				panic("mock out the Put method")
+//			},
+//		}
+//
+//		// use mockedPhotoStorage in code that requires app.PhotoStorage
+//		// and then make assertions.
+//
+//	}
+type PhotoStorageMock struct {
+	// DeleteFunc mocks the Delete method.
+	DeleteFunc func(ctx context.Context, id uuid.UUID) error
+
+	// GetFunc mocks the Get method.
+	GetFunc func(ctx context.Context, id uuid.UUID, size photo.Size) (io.ReadCloser, error)
+
+	// PutFunc mocks the Put method.
+	PutFunc func(ctx context.Context, id uuid.UUID, size photo.Size, contentType string, data []byte) error
+
+	// calls tracks calls to the methods.
+	calls struct {
+		// Delete holds details about calls to the Delete method.
+		Delete []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// ID is the id argument value.
+			ID uuid.UUID
+		}
+		// Get holds details about calls to the Get method.
+		Get []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// ID is the id argument value.
+			ID uuid.UUID
+			// Size is the size argument value.
+			Size photo.Size
+		}
+		// Put holds details about calls to the Put method.
+		Put []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// ID is the id argument value.
+			ID uuid.UUID
+			// Size is the size argument value.
+			Size photo.Size
+			// ContentType is the contentType argument value.
+			ContentType string
+			// Data is the data argument value.
+			Data []byte
+		}
+	}
+	lockDelete sync.RWMutex
+	lockGet    sync.RWMutex
+	lockPut    sync.RWMutex
+}
+
+// Delete calls DeleteFunc.
+func (mock *PhotoStorageMock) Delete(ctx context.Context, id uuid.UUID) error {
+	if mock.DeleteFunc == nil {
+		panic("PhotoStorageMock.DeleteFunc: method is nil but PhotoStorage.Delete was just called")
+	}
+	callInfo := struct {
+		Ctx context.Context
+		ID  uuid.UUID
+	}{
+		Ctx: ctx,
+		ID:  id,
+	}
+	mock.lockDelete.Lock()
+	mock.calls.Delete = append(mock.calls.Delete, callInfo)
+	mock.lockDelete.Unlock()
+	return mock.DeleteFunc(ctx, id)
+}
+
+// DeleteCalls gets all the calls that were made to Delete.
+// Check the length with:
+//
+//	len(mockedPhotoStorage.DeleteCalls())
+func (mock *PhotoStorageMock) DeleteCalls() []struct {
+	Ctx context.Context
+	ID  uuid.UUID
+} {
+	var calls []struct {
+		Ctx context.Context
+		ID  uuid.UUID
+	}
+	mock.lockDelete.RLock()
+	calls = mock.calls.Delete
+	mock.lockDelete.RUnlock()
+	return calls
+}
+
+// Get calls GetFunc.
+func (mock *PhotoStorageMock) Get(ctx context.Context, id uuid.UUID, size photo.Size) (io.ReadCloser, error) {
+	if mock.GetFunc == nil {
+		panic("PhotoStorageMock.GetFunc: method is nil but PhotoStorage.Get was just called")
+	}
+	callInfo := struct {
+		Ctx  context.Context
+		ID   uuid.UUID
+		Size photo.Size
+	}{
+		Ctx:  ctx,
+		ID:   id,
+		Size: size,
+	}
+	mock.lockGet.Lock()
+	mock.calls.Get = append(mock.calls.Get, callInfo)
+	mock.lockGet.Unlock()
+	return mock.GetFunc(ctx, id, size)
+}
+
+// GetCalls gets all the calls that were made to Get.
+// Check the length with:
+//
+//	len(mockedPhotoStorage.GetCalls())
+func (mock *PhotoStorageMock) GetCalls() []struct {
+	Ctx  context.Context
+	ID   uuid.UUID
+	Size photo.Size
+} {
+	var calls []struct {
+		Ctx  context.Context
+		ID   uuid.UUID
+		Size photo.Size
+	}
+	mock.lockGet.RLock()
+	calls = mock.calls.Get
+	mock.lockGet.RUnlock()
+	return calls
+}
+
+// Put calls PutFunc.
+func (mock *PhotoStorageMock) Put(ctx context.Context, id uuid.UUID, size photo.Size, contentType string, data []byte) error {
+	if mock.PutFunc == nil {
+		panic("PhotoStorageMock.PutFunc: method is nil but PhotoStorage.Put was just called")
+	}
+	callInfo := struct {
+		Ctx         context.Context
+		ID          uuid.UUID
+		Size        photo.Size
+		ContentType string
+		Data        []byte
+	}{
+		Ctx:         ctx,
+		ID:          id,
+		Size:        size,
+		ContentType: contentType,
+		Data:        data,
+	}
+	mock.lockPut.Lock()
+	mock.calls.Put = append(mock.calls.Put, callInfo)
+	mock.lockPut.Unlock()
+	return mock.PutFunc(ctx, id, size, contentType, data)
+}
+
+// PutCalls gets all the calls that were made to Put.
+// Check the length with:
+//
+//	len(mockedPhotoStorage.PutCalls())
+func (mock *PhotoStorageMock) PutCalls() []struct {
+	Ctx         context.Context
+	ID          uuid.UUID
+	Size        photo.Size
+	ContentType string
+	Data        []byte
+} {
+	var calls []struct {
+		Ctx         context.Context
+		ID          uuid.UUID
+		Size        photo.Size
+		ContentType string
+		Data        []byte
+	}
+	mock.lockPut.RLock()
+	calls = mock.calls.Put
+	mock.lockPut.RUnlock()
+	return calls
+}
+
+// Ensure, that ImageProcessorMock does implement app.ImageProcessor.
+// If this is not the case, regenerate this file with moq.
+var _ app.ImageProcessor = &ImageProcessorMock{}
+
+// ImageProcessorMock is a mock implementation of app.ImageProcessor.
+//
+//	func TestSomethingThatUsesImageProcessor(t *testing.T) {
+//
+//		// make and configure a mocked app.ImageProcessor
+//		mockedImageProcessor := &ImageProcessorMock{
+//			ProcessFunc: func(ctx context.Context, data []byte) (*app.ProcessedImage, error) {
+//				panic("mock out the Process method")
+//			},
+//		}
+//
+//		// use mockedImageProcessor in code that requires app.ImageProcessor
+//		// and then make assertions.
+//
+//	}
+type ImageProcessorMock struct {
+	// ProcessFunc mocks the Process method.
+	ProcessFunc func(ctx context.Context, data []byte) (*app.ProcessedImage, error)
+
+	// calls tracks calls to the methods.
+	calls struct {
+		// Process holds details about calls to the Process method.
+		Process []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// Data is the data argument value.
+			Data []byte
+		}
+	}
+	lockProcess sync.RWMutex
+}
+
+// Process calls ProcessFunc.
+func (mock *ImageProcessorMock) Process(ctx context.Context, data []byte) (*app.ProcessedImage, error) {
+	if mock.ProcessFunc == nil {
+		panic("ImageProcessorMock.ProcessFunc: method is nil but ImageProcessor.Process was just called")
+	}
+	callInfo := struct {
+		Ctx  context.Context
+		Data []byte
+	}{
+		Ctx:  ctx,
+		Data: data,
+	}
+	mock.lockProcess.Lock()
+	mock.calls.Process = append(mock.calls.Process, callInfo)
+	mock.lockProcess.Unlock()
+	return mock.ProcessFunc(ctx, data)
+}
+
+// ProcessCalls gets all the calls that were made to Process.
+// Check the length with:
+//
+//	len(mockedImageProcessor.ProcessCalls())
+func (mock *ImageProcessorMock) ProcessCalls() []struct {
+	Ctx  context.Context
+	Data []byte
+} {
+	var calls []struct {
+		Ctx  context.Context
+		Data []byte
+	}
+	mock.lockProcess.RLock()
+	calls = mock.calls.Process
+	mock.lockProcess.RUnlock()
 	return calls
 }

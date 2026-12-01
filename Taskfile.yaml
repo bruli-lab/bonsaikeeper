@@ -12,11 +12,11 @@ tasks:
       - task --list
 
   docker-up:
-    desc: Start the app (with air), PostgreSQL and LGTM with Docker Compose
+    desc: Start the app (with air), PostgreSQL, SeaweedFS and LGTM with Docker Compose
     cmds:
       - echo "🚀 Starting services with Docker Compose..."
       - '{{.DOCKER_COMPOSE}} up -d --build'
-      - echo "🌳 bonsaiKeeper at http://localhost:8095, Grafana at http://localhost:3004"
+      - echo "🌳 bonsaiKeeper at http://localhost:8095, Grafana at http://localhost:3004, SeaweedFS S3 at http://localhost:8345"
 
   docker-down:
     desc: Stop and remove Docker Compose services
@@ -36,15 +36,15 @@ tasks:
       - '{{.DOCKER_COMPOSE}} ps'
 
   run:
-    desc: Run the app locally with the PostgreSQL and LGTM containers (needs a .env file, see .env.example)
+    desc: Run the app locally with the PostgreSQL, SeaweedFS and LGTM containers (needs a .env file, see .env.example)
     dotenv:
       - .env
     preconditions:
       - sh: test -f .env
         msg: "Create .env from .env.example"
     cmds:
-      - echo "🚀 Starting PostgreSQL and LGTM..."
-      - '{{.DOCKER_COMPOSE}} up -d --wait postgres lgtm'
+      - echo "🚀 Starting PostgreSQL, SeaweedFS and LGTM..."
+      - '{{.DOCKER_COMPOSE}} up -d --wait postgres storage lgtm'
       - echo "🌳 Running bonsaiKeeper at http://localhost:8095..."
       - go run ./cmd/bonsai-keeper
 

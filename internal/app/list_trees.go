@@ -28,6 +28,7 @@ func (ListTreesQuery) Name() string {
 type ListTrees struct {
 	species SpeciesRepository
 	trees   TreeRepository
+	photos  PhotoRepository
 	tracer  trace.Tracer
 }
 
@@ -43,6 +44,10 @@ func (l ListTrees) Handle(ctx context.Context, query cqs.Query) (any, error) {
 	if err != nil {
 		return nil, recordError(span, err)
 	}
+	covers, err := l.photos.Covers(ctx, q.OwnerID)
+	if err != nil {
+		return nil, recordError(span, err)
+	}
 	all, err := l.species.FindAll(ctx)
 	if err != nil {
 		return nil, recordError(span, err)
@@ -53,7 +58,7 @@ func (l ListTrees) Handle(ctx context.Context, query cqs.Query) (any, error) {
 	}
 	views := make([]TreeView, 0, len(trees))
 	for _, t := range trees {
-		views = append(views, newTreeView(t, byID[t.Details().SpeciesID], q.Locale))
+		views = append(views, newTreeView(t, byID[t.Details().SpeciesID], covers[t.ID()], q.Locale))
 	}
 	collator := collate.New(language.Make(q.Locale), collate.IgnoreCase)
 	slices.SortStableFunc(views, func(a, b TreeView) int {
@@ -66,6 +71,6 @@ func (l ListTrees) Handle(ctx context.Context, query cqs.Query) (any, error) {
 	return views, nil
 }
 
-func NewListTrees(speciesRepo SpeciesRepository, trees TreeRepository, tracer trace.Tracer) *ListTrees {
-	return &ListTrees{species: speciesRepo, trees: trees, tracer: tracer}
+func NewListTrees(speciesRepo SpeciesRepository, trees TreeRepository, photos PhotoRepository, tracer trace.Tracer) *ListTrees {
+	return &ListTrees{species: speciesRepo, trees: trees, photos: photos, tracer: tracer}
 }

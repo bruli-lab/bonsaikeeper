@@ -12,12 +12,16 @@ import (
 func setRequiredEnv(t *testing.T) {
 	t.Helper()
 	for key, value := range map[string]string{
-		"SERVER_HOST": ":8080",
-		"LOG_LEVEL":   "debug",
-		"DB_HOST":     "localhost",
-		"DB_NAME":     "bonsai_keeper",
-		"DB_USER":     "bonsai",
-		"DB_PASSWORD": "p@ss:/word",
+		"SERVER_HOST":        ":8080",
+		"LOG_LEVEL":          "debug",
+		"DB_HOST":            "localhost",
+		"DB_NAME":            "bonsai_keeper",
+		"DB_USER":            "bonsai",
+		"DB_PASSWORD":        "p@ss:/word",
+		"STORAGE_ENDPOINT":   "http://localhost:8333",
+		"STORAGE_BUCKET":     "bonsai-photos",
+		"STORAGE_ACCESS_KEY": "bonsai",
+		"STORAGE_SECRET_KEY": "secret",
 	} {
 		t.Setenv(key, value)
 	}
@@ -41,6 +45,9 @@ func TestNew(t *testing.T) {
 		require.False(t, conf.Registration)
 		require.Equal(t, 5432, conf.Database.Port)
 		require.Equal(t, "disable", conf.Database.SSLMode)
+		require.Equal(t, "us-east-1", conf.Storage.Region)
+		require.Equal(t, "http://localhost:8333", conf.Storage.Endpoint)
+		require.Equal(t, 1, conf.PhotoWorkers)
 	})
 
 	t.Run(`Given a database password with reserved characters,
@@ -56,7 +63,10 @@ func TestNew(t *testing.T) {
 		require.Equal(t, "postgres://bonsai:p%40ss%3A%2Fword@localhost:5442/bonsai_keeper?sslmode=require", conf.Database.URL())
 	})
 
-	missing := []string{"SERVER_HOST", "LOG_LEVEL", "DB_HOST", "DB_NAME", "DB_USER", "DB_PASSWORD"}
+	missing := []string{
+		"SERVER_HOST", "LOG_LEVEL", "DB_HOST", "DB_NAME", "DB_USER", "DB_PASSWORD",
+		"STORAGE_ENDPOINT", "STORAGE_BUCKET", "STORAGE_ACCESS_KEY", "STORAGE_SECRET_KEY",
+	}
 	for _, key := range missing {
 		t.Run(`Given the required variable `+key+` is empty,
 		when New function is called,
@@ -78,6 +88,10 @@ func TestNew(t *testing.T) {
 		{name: "an unknown SSL mode", key: "DB_SSLMODE", value: "always", expectedErr: config.ErrInvalidDBSSLMode},
 		{name: "a negative shutdown timeout", key: "SHUTDOWN_TIMEOUT", value: "-1s", expectedErr: config.ErrInvalidShutdownPeriod},
 		{name: "a zero session lifetime", key: "SESSION_TTL", value: "0s", expectedErr: config.ErrInvalidSessionTTL},
+		{name: "a storage endpoint without scheme", key: "STORAGE_ENDPOINT", value: "localhost:8333", expectedErr: config.ErrInvalidStorageURL},
+		{name: "a storage endpoint with a path", key: "STORAGE_ENDPOINT", value: "https://s3.example.com/bucket", expectedErr: config.ErrInvalidStorageURL},
+		{name: "a storage endpoint with credentials", key: "STORAGE_ENDPOINT", value: "https://key:secret@s3.example.com", expectedErr: config.ErrInvalidStorageURL},
+		{name: "no photo workers", key: "PHOTO_CONCURRENCY", value: "0", expectedErr: config.ErrInvalidConcurrency},
 	}
 	for _, tt := range invalid {
 		t.Run(`Given `+tt.name+`,

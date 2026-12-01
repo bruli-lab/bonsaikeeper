@@ -14,6 +14,7 @@ type TreeBuilder struct {
 	Source     *tree.Source
 	Status     *tree.Status
 	Notes      *string
+	Cover      *uuid.UUID
 }
 
 func (b TreeBuilder) Details() tree.Details {
@@ -33,6 +34,7 @@ func (b TreeBuilder) Build() *tree.Tree {
 		setData(uuid.MustParse("5d1e3f5a-7b9c-4d1e-8f2a-4b6c8d0e2f4a"), b.ID),
 		setData(uuid.MustParse("6f1c2d3e-4b5a-4c7d-8e9f-0a1b2c3d4e5f"), b.OwnerID),
 		&details,
+		setData(uuid.Nil, b.Cover),
 		CreatedAt,
 		CreatedAt,
 	)

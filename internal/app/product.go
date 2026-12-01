@@ -31,6 +31,7 @@ type ProductView struct {
 	Catalog     bool
 	Mine        bool
 	Editable    bool
+	LabelID     uuid.UUID
 }
 
 func (in *ProductInput) details() (product.Details, error) {

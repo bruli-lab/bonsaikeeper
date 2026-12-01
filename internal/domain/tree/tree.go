@@ -19,6 +19,7 @@ type Tree struct {
 	id        uuid.UUID
 	ownerID   uuid.UUID
 	details   Details
+	cover     uuid.UUID
 	createdAt time.Time
 	updatedAt time.Time
 }
@@ -33,8 +34,17 @@ func New(id, ownerID uuid.UUID, details *Details, now time.Time) (*Tree, error) 
 	return &Tree{id: id, ownerID: ownerID, details: *details, createdAt: now, updatedAt: now}, nil
 }
 
-func Restore(id, ownerID uuid.UUID, details *Details, createdAt, updatedAt time.Time) *Tree {
-	return &Tree{id: id, ownerID: ownerID, details: *details, createdAt: createdAt, updatedAt: updatedAt}
+func Restore(id, ownerID uuid.UUID, details *Details, cover uuid.UUID, createdAt, updatedAt time.Time) *Tree {
+	return &Tree{id: id, ownerID: ownerID, details: *details, cover: cover, createdAt: createdAt, updatedAt: updatedAt}
+}
+
+func (t *Tree) Cover() uuid.UUID {
+	return t.cover
+}
+
+func (t *Tree) SetCover(photoID uuid.UUID, now time.Time) {
+	t.cover = photoID
+	t.updatedAt = now
 }
 
 func (t *Tree) ID() uuid.UUID {

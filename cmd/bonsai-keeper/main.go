@@ -14,6 +14,8 @@ import (
 
 	"github.com/bruli-lab/bonsaiKeeper/internal/app"
 	"github.com/bruli-lab/bonsaiKeeper/internal/config"
+	"github.com/bruli-lab/bonsaiKeeper/internal/infra/imaging"
+	"github.com/bruli-lab/bonsaiKeeper/internal/infra/objectstorage"
 	"github.com/bruli-lab/bonsaiKeeper/internal/infra/password"
 	"github.com/bruli-lab/bonsaiKeeper/internal/infra/postgres"
 	"github.com/bruli-lab/bonsaiKeeper/internal/infra/tracing"
@@ -78,7 +80,14 @@ func run() error {
 	speciesRepo := postgres.NewSpeciesRepository(pool, tracer)
 	productRepo := postgres.NewProductRepository(pool, tracer)
 	treeRepo := postgres.NewTreeRepository(pool, tracer)
+	photoRepo := postgres.NewPhotoRepository(pool, tracer)
 	hasher := password.NewArgon2Hasher(tracer)
+	images := imaging.NewProcessor(conf.PhotoWorkers, tracer)
+	storage := objectstorage.New(&conf.Storage, tracer)
+	if err = storage.EnsureBucket(ctx); err != nil {
+		log.ErrorContext(ctx, "Error preparing the photo storage", "err", err)
+		return err
+	}
 
 	commandBus := cqs.NewCommandBus()
 	commandBus.Subscribe(app.CreateUserCmdName, app.NewCreateUser(users, hasher, conf.Registration, tracer))
@@ -91,11 +100,17 @@ func run() error {
 	commandBus.Subscribe(app.DeleteSpeciesCmdName, app.NewDeleteSpecies(users, speciesRepo, tracer))
 	commandBus.Subscribe(app.CreateProductCmdName, app.NewCreateProduct(users, productRepo, tracer))
 	commandBus.Subscribe(app.UpdateProductCmdName, app.NewUpdateProduct(users, productRepo, tracer))
-	commandBus.Subscribe(app.DeleteProductCmdName, app.NewDeleteProduct(users, productRepo, tracer))
+	commandBus.Subscribe(app.DeleteProductCmdName, app.NewDeleteProduct(users, productRepo, photoRepo, storage, tracer))
 	commandBus.Subscribe(app.SelectProductsCmdName, app.NewSelectProducts(productRepo, tracer))
 	commandBus.Subscribe(app.CreateTreeCmdName, app.NewCreateTree(users, speciesRepo, treeRepo, tracer))
 	commandBus.Subscribe(app.UpdateTreeCmdName, app.NewUpdateTree(users, speciesRepo, treeRepo, tracer))
-	commandBus.Subscribe(app.DeleteTreeCmdName, app.NewDeleteTree(treeRepo, tracer))
+	commandBus.Subscribe(app.DeleteTreeCmdName, app.NewDeleteTree(treeRepo, photoRepo, storage, tracer))
+	commandBus.Subscribe(app.UploadTreePhotoCmdName, app.NewUploadTreePhoto(users, treeRepo, photoRepo, storage, images, tracer))
+	commandBus.Subscribe(app.DescribePhotoCmdName, app.NewDescribePhoto(users, photoRepo, tracer))
+	commandBus.Subscribe(app.DeletePhotoCmdName, app.NewDeletePhoto(photoRepo, storage, tracer))
+	commandBus.Subscribe(app.SetTreeCoverCmdName, app.NewSetTreeCover(treeRepo, photoRepo, tracer))
+	commandBus.Subscribe(app.UploadLabelCmdName, app.NewUploadLabel(users, productRepo, photoRepo, storage, images, tracer))
+	commandBus.Subscribe(app.DeleteLabelCmdName, app.NewDeleteLabel(users, productRepo, photoRepo, storage, tracer))
 
 	queryBus := cqs.NewQueryBus()
 	queryBus.Subscribe(app.SetupRequiredQueryName, app.NewSetupRequired(users, tracer))
@@ -103,9 +118,11 @@ func run() error {
 	queryBus.Subscribe(app.ListSpeciesQueryName, app.NewListSpecies(speciesRepo, treeRepo, tracer))
 	queryBus.Subscribe(app.FindSpeciesQueryName, app.NewFindSpecies(speciesRepo, tracer))
 	queryBus.Subscribe(app.ListProductsQueryName, app.NewListProducts(users, productRepo, tracer))
-	queryBus.Subscribe(app.FindProductQueryName, app.NewFindProduct(users, productRepo, tracer))
-	queryBus.Subscribe(app.ListTreesQueryName, app.NewListTrees(speciesRepo, treeRepo, tracer))
-	queryBus.Subscribe(app.FindTreeQueryName, app.NewFindTree(speciesRepo, treeRepo, tracer))
+	queryBus.Subscribe(app.FindProductQueryName, app.NewFindProduct(users, productRepo, photoRepo, tracer))
+	queryBus.Subscribe(app.ListTreesQueryName, app.NewListTrees(speciesRepo, treeRepo, photoRepo, tracer))
+	queryBus.Subscribe(app.FindTreeQueryName, app.NewFindTree(speciesRepo, treeRepo, photoRepo, tracer))
+	queryBus.Subscribe(app.ListTreePhotosQueryName, app.NewListTreePhotos(treeRepo, photoRepo, tracer))
+	queryBus.Subscribe(app.ReadPhotoQueryName, app.NewReadPhoto(productRepo, photoRepo, storage, tracer))
 
 	handler, err := web.NewHandler(&web.Options{
 		Bundle:              bundle,

@@ -21,6 +21,26 @@
         {{with $p.Description}}<dt>{{$.T "field.description"}}</dt><dd class="bk-multiline">{{.}}</dd>{{end}}
     </dl>
 </section>
+{{if or $d.Label $p.Editable}}
+<section class="bk-panel bk-form-panel bk-label" aria-labelledby="label-title">
+    <h2 id="label-title">{{.T "products.label.title"}}</h2>
+    {{with $d.Label}}<a class="bk-label-photo" href="/photos/{{.}}/original"><img src="/photos/{{.}}/medium" alt="{{$.T "products.label.alt" $p.Name}}"></a>
+    {{else}}<p class="bk-empty">{{.T "products.label.empty"}}</p>{{end}}
+    {{if $p.Editable}}
+    <form method="post" action="/products/{{$p.ID}}/label" enctype="multipart/form-data" class="bk-form">
+        <label class="form-label" for="label-input">{{if $d.Label}}{{.T "products.label.replace"}}{{else}}{{.T "products.label.upload"}}{{end}}</label>
+        <div class="bk-upload-row">
+            <input class="form-control" type="file" id="label-input" name="label" accept="image/jpeg,image/png,image/webp" required aria-describedby="label-hint">
+            <button type="submit" class="btn btn-success"><i class="bi bi-cloud-arrow-up" aria-hidden="true"></i> {{.T "photos.upload"}}</button>
+        </div>
+        <div class="form-text" id="label-hint">{{.T "products.label.hint" $d.Limits.MaxMB}}</div>
+    </form>
+    {{if $d.Label}}<form method="post" action="/products/{{$p.ID}}/label/delete" class="bk-label-delete" data-confirm="{{.T "products.label.delete_confirm"}}">
+        <button type="submit" class="btn btn-sm btn-outline-danger"><i class="bi bi-trash" aria-hidden="true"></i> {{.T "products.label.delete"}}</button>
+    </form>{{end}}
+    {{end}}
+</section>
+{{end}}
 {{if $p.Editable}}
 <form method="post" action="/products/{{$p.ID}}/delete" class="bk-danger-zone" data-confirm="{{.T "products.delete_confirm"}}">
     <button type="submit" class="btn btn-outline-danger"><i class="bi bi-trash" aria-hidden="true"></i> {{.T "products.delete"}}</button>

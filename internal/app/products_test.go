@@ -198,8 +198,12 @@ func TestDeleteProduct_Handle(t *testing.T) {
 				FindByIDFunc: func(context.Context, uuid.UUID) (*product.Product, error) { return p, tt.findErr },
 				DeleteFunc:   func(context.Context, uuid.UUID) error { return tt.writeErr },
 			}
+			labelID := uuid.New()
+			photos := photosWith(fixtures.PhotoBuilder{ID: &labelID, ProductID: new(p.ID())}.Build())
+			storage := storageWith(nil)
 
-			_, err := app.NewDeleteProduct(usersWithRole(tt.role, nil), repo, tracer()).Handle(t.Context(), app.DeleteProductCmd{ID: p.ID(), ActorID: actorID})
+			_, err := app.NewDeleteProduct(usersWithRole(tt.role, nil), repo, photos, storage, tracer()).
+				Handle(t.Context(), app.DeleteProductCmd{ID: p.ID(), ActorID: actorID})
 
 			if tt.expectedErr != nil {
 				requireError(t, tt.expectedErr, err)
@@ -210,6 +214,7 @@ func TestDeleteProduct_Handle(t *testing.T) {
 			}
 			require.NoError(t, err)
 			require.Equal(t, p.ID(), repo.DeleteCalls()[0].ID)
+			require.Equal(t, labelID, storage.DeleteCalls()[0].ID)
 		})
 	}
 
@@ -218,7 +223,7 @@ func TestDeleteProduct_Handle(t *testing.T) {
 	then it returns an invalid command error`, func(t *testing.T) {
 		t.Parallel()
 
-		_, err := app.NewDeleteProduct(usersWithRole(user.RoleAdmin, nil), &ProductRepositoryMock{}, tracer()).Handle(t.Context(), otherCmd{})
+		_, err := app.NewDeleteProduct(usersWithRole(user.RoleAdmin, nil), &ProductRepositoryMock{}, photosWith(), storageWith(nil), tracer()).Handle(t.Context(), otherCmd{})
 
 		requireError(t, cqs.InvalidCommandError{}, err)
 	})
@@ -345,7 +350,10 @@ func TestFindProduct_Handle(t *testing.T) {
 				FindSelectedFunc: func(context.Context, uuid.UUID) ([]uuid.UUID, error) { return nil, nil },
 			}
 
-			result, err := app.NewFindProduct(usersWithRole(user.RoleMember, nil), repo, tracer()).Handle(t.Context(), tt.query)
+			labelID := uuid.New()
+			photos := photosWith(fixtures.PhotoBuilder{ID: &labelID, ProductID: new(uuid.MustParse("8c2d4e6f-1a3b-4c5d-9e7f-2b4c6d8e0f1a"))}.Build())
+
+			result, err := app.NewFindProduct(usersWithRole(user.RoleMember, nil), repo, photos, tracer()).Handle(t.Context(), tt.query)
 
 			if tt.expectedErr != nil {
 				requireError(t, tt.expectedErr, err)
@@ -363,6 +371,7 @@ func TestFindProduct_Handle(t *testing.T) {
 			require.True(t, view.Mine)
 			require.True(t, view.Editable)
 			require.False(t, view.Catalog)
+			require.Equal(t, labelID, view.LabelID)
 		})
 	}
 }

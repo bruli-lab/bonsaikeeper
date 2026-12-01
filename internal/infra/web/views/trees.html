@@ -30,7 +30,7 @@
         <div class="bk-species-grid">
             {{range $d.Trees}}
             <a class="bk-species bk-tree" href="/trees/{{.ID}}" data-filter-item data-filter-text="{{.Name}} {{.Species}} {{.ScientificName}}" data-filter-species="{{.SpeciesID}}" data-filter-status="{{.Status}}">
-                <i class="bi bi-tree bk-tree-icon" aria-hidden="true"></i>
+                {{with .Cover}}<img class="bk-tree-thumb" src="/photos/{{.}}/thumb" alt="" loading="lazy">{{else}}<i class="bi bi-tree bk-tree-icon" aria-hidden="true"></i>{{end}}
                 <span class="bk-species-text">
                     <span class="bk-species-name">{{.Name}}</span>
                     <span class="bk-species-scientific">{{.Species}}</span>

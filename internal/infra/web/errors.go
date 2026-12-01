@@ -4,6 +4,7 @@ import (
 	"errors"
 	"net/http"
 
+	"github.com/bruli-lab/bonsaiKeeper/internal/domain/photo"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/product"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/species"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/tree"
@@ -54,6 +55,10 @@ var formErrors = []struct {
 	{err: tree.ErrInvalidSource, key: "error.tree.source"},
 	{err: tree.ErrInvalidStatus, key: "error.tree.status"},
 	{err: tree.ErrInvalidNotes, key: "error.tree.notes"},
+	{err: photo.ErrInvalidImage, key: "error.photo.invalid"},
+	{err: photo.ErrUnsupportedFormat, key: "error.photo.format"},
+	{err: photo.ErrInvalidCaption, key: "error.photo.caption"},
+	{err: photo.ErrInvalidTakenOn, key: "error.photo.taken_on"},
 }
 
 func formErrorMessage(localizer i18n.Localizer, err error) (string, bool) {

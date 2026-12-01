@@ -229,9 +229,11 @@ func TestDeleteTree_Handle(t *testing.T) {
 		then it returns the expected result`, func(t *testing.T) {
 			t.Parallel()
 			deps := newTreeDeps(&tt.errs)
-			id := uuid.New()
+			id, photoID := uuid.New(), uuid.New()
+			photos := photosWith(fixtures.PhotoBuilder{ID: &photoID, TreeID: &id}.Build())
+			storage := storageWith(errTest)
 
-			_, err := app.NewDeleteTree(deps.trees, tracer()).Handle(t.Context(), app.DeleteTreeCmd{ID: id, OwnerID: ownerID})
+			_, err := app.NewDeleteTree(deps.trees, photos, storage, tracer()).Handle(t.Context(), app.DeleteTreeCmd{ID: id, OwnerID: ownerID})
 
 			if tt.expectedErr != nil {
 				require.ErrorIs(t, err, tt.expectedErr)
@@ -239,6 +241,7 @@ func TestDeleteTree_Handle(t *testing.T) {
 			}
 			require.NoError(t, err)
 			require.Equal(t, id, deps.trees.DeleteCalls()[0].ID)
+			require.Equal(t, photoID, storage.DeleteCalls()[0].ID)
 		})
 	}
 
@@ -247,7 +250,7 @@ func TestDeleteTree_Handle(t *testing.T) {
 	then it returns an invalid command error`, func(t *testing.T) {
 		t.Parallel()
 
-		_, err := app.NewDeleteTree(&TreeRepositoryMock{}, tracer()).Handle(t.Context(), otherCmd{})
+		_, err := app.NewDeleteTree(&TreeRepositoryMock{}, photosWith(), storageWith(nil), tracer()).Handle(t.Context(), otherCmd{})
 
 		require.IsType(t, cqs.InvalidCommandError{}, err)
 	})
@@ -296,7 +299,13 @@ func TestListTrees_Handle(t *testing.T) {
 				return []*species.Species{pine, nejikan}, nil
 			}}
 
-			result, err := app.NewListTrees(spp, repo, tracer()).Handle(t.Context(), tt.query)
+			coverID := uuid.New()
+			photos := photosWith()
+			photos.CoversFunc = func(context.Context, uuid.UUID) (map[uuid.UUID]uuid.UUID, error) {
+				return map[uuid.UUID]uuid.UUID{trees[1].ID(): coverID}, nil
+			}
+
+			result, err := app.NewListTrees(spp, repo, photos, tracer()).Handle(t.Context(), tt.query)
 
 			if tt.expectedErr != nil {
 				requireError(t, tt.expectedErr, err)
@@ -315,6 +324,8 @@ func TestListTrees_Handle(t *testing.T) {
 			require.Equal(t, "dead", views[0].Status)
 			require.Equal(t, "Pinus sylvestris", views[0].ScientificName)
 			require.Empty(t, views[1].AcquiredOn)
+			require.Equal(t, coverID, views[0].CoverID)
+			require.Equal(t, uuid.Nil, views[1].CoverID)
 		})
 	}
 }
@@ -342,7 +353,13 @@ func TestFindTree_Handle(t *testing.T) {
 			errs.tree = func() *tree.Tree { return fixtures.TreeBuilder{OwnerID: &ownerID}.Build() }
 			deps := newTreeDeps(&errs)
 
-			result, err := app.NewFindTree(deps.species, deps.trees, tracer()).Handle(t.Context(), tt.query)
+			coverID := uuid.New()
+			photos := photosWith()
+			photos.CoversFunc = func(context.Context, uuid.UUID) (map[uuid.UUID]uuid.UUID, error) {
+				return map[uuid.UUID]uuid.UUID{uuid.MustParse("5d1e3f5a-7b9c-4d1e-8f2a-4b6c8d0e2f4a"): coverID}, nil
+			}
+
+			result, err := app.NewFindTree(deps.species, deps.trees, photos, tracer()).Handle(t.Context(), tt.query)
 
 			if tt.expectedErr != nil {
 				requireError(t, tt.expectedErr, err)
@@ -354,7 +371,7 @@ func TestFindTree_Handle(t *testing.T) {
 			require.Equal(t, app.TreeView{
 				ID: uuid.MustParse("5d1e3f5a-7b9c-4d1e-8f2a-4b6c8d0e2f4a"), Name: "Magraner del balcó", SpeciesID: nejikanID,
 				Species: "Pomegranate 'Nejikan'", ScientificName: "Punica granatum 'Nejikan'", AcquiredOn: "2024-03-15",
-				Source: "nursery", Status: "active", Notes: "Bought as prebonsai.",
+				Source: "nursery", Status: "active", Notes: "Bought as prebonsai.", CoverID: coverID,
 			}, view)
 		})
 	}

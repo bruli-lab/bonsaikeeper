@@ -31,6 +31,12 @@ func run(m *testing.M) int {
 		return 1
 	}
 	defer terminate()
+	stopStorage, err := harness.StartStorage(ctx)
+	if err != nil {
+		_, _ = fmt.Fprintln(os.Stderr, err)
+		return 1
+	}
+	defer stopStorage()
 	adminURL = dsn
 	return m.Run()
 }

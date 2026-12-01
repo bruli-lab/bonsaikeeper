@@ -1,0 +1,45 @@
+{{define "content"}}{{$d := .Data}}{{$t := $d.Tree}}{{$p := $d.Photo}}
+<a class="bk-back" href="/trees/{{$t.ID}}#photos"><i class="bi bi-arrow-left" aria-hidden="true"></i> {{.T "photos.back" $t.Name}}</a>
+<section class="bk-page-header bk-page-header-row">
+    <div>
+        <h1>{{$p.Date}}</h1>
+        <p class="bk-product-brand">{{$t.Name}} · {{.T "photos.position" $d.Position $d.Total}}</p>
+    </div>
+    <nav class="bk-photo-nav" aria-label="{{.T "photos.navigation"}}">
+        {{with $d.Newer}}<a class="btn btn-sm btn-outline-secondary" href="/trees/{{$t.ID}}/photos/{{.}}" rel="prev"><i class="bi bi-chevron-left" aria-hidden="true"></i> {{$.T "photos.newer"}}</a>{{end}}
+        {{with $d.Older}}<a class="btn btn-sm btn-outline-secondary" href="/trees/{{$t.ID}}/photos/{{.}}" rel="next">{{$.T "photos.older"}} <i class="bi bi-chevron-right" aria-hidden="true"></i></a>{{end}}
+    </nav>
+</section>
+{{with $d.Saved}}<div class="alert alert-success" role="status"><i class="bi bi-check-circle" aria-hidden="true"></i> {{.}}</div>{{end}}
+{{template "alert" $d.Error}}
+<figure class="bk-photo-full">
+    <a href="/photos/{{$p.ID}}/original"><img src="/photos/{{$p.ID}}/medium" width="{{$p.MediumWidth}}" height="{{$p.MediumHeight}}" alt="{{.T "photos.alt" $t.Name $p.Date}}"></a>
+    <figcaption>
+        {{with $p.Caption}}<span>{{.}}</span>{{end}}
+        <a href="/photos/{{$p.ID}}/original"><i class="bi bi-arrows-fullscreen" aria-hidden="true"></i> {{.T "photos.original" $p.Width $p.Height}}</a>
+    </figcaption>
+</figure>
+<section class="bk-panel bk-form-panel">
+    <form method="post" action="/trees/{{$t.ID}}/photos/{{$p.ID}}" class="bk-form" novalidate>
+        <div>
+            <label class="form-label" for="taken_on">{{.T "field.taken_on"}}</label>
+            <input type="date" class="form-control bk-date-input" id="taken_on" name="taken_on" value="{{$d.TakenOn}}" max="{{$d.Today}}" required>
+        </div>
+        <div>
+            <label class="form-label" for="caption">{{.T "field.caption"}}</label>
+            <input type="text" class="form-control" id="caption" name="caption" value="{{$d.Caption}}" maxlength="300" aria-describedby="caption-hint">
+            <div class="form-text" id="caption-hint">{{.T "field.caption_hint"}}</div>
+        </div>
+        <div><button type="submit" class="btn btn-success">{{.T "photos.save"}}</button></div>
+    </form>
+</section>
+<div class="bk-photo-actions">
+    {{if $p.Cover}}<span class="bk-photo-cover"><i class="bi bi-star-fill" aria-hidden="true"></i> {{.T "photos.is_cover"}}</span>{{else}}
+    <form method="post" action="/trees/{{$t.ID}}/photos/{{$p.ID}}/cover">
+        <button type="submit" class="btn btn-outline-secondary"><i class="bi bi-star" aria-hidden="true"></i> {{.T "photos.set_cover"}}</button>
+    </form>{{end}}
+    <form method="post" action="/trees/{{$t.ID}}/photos/{{$p.ID}}/delete" data-confirm="{{.T "photos.delete_confirm"}}">
+        <button type="submit" class="btn btn-outline-danger"><i class="bi bi-trash" aria-hidden="true"></i> {{.T "photos.delete"}}</button>
+    </form>
+</div>
+{{end}}

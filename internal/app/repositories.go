@@ -2,8 +2,10 @@ package app
 
 import (
 	"context"
+	"io"
 	"time"
 
+	"github.com/bruli-lab/bonsaiKeeper/internal/domain/photo"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/product"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/session"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/species"
@@ -12,7 +14,7 @@ import (
 	"github.com/google/uuid"
 )
 
-//go:generate go tool moq -out repositories_mock_test.go -pkg app_test . UserRepository SessionRepository PasswordHasher SpeciesRepository ProductRepository TreeRepository
+//go:generate go tool moq -out repositories_mock_test.go -pkg app_test . UserRepository SessionRepository PasswordHasher SpeciesRepository ProductRepository TreeRepository PhotoRepository PhotoStorage ImageProcessor
 
 type UserRepository interface {
 	Count(ctx context.Context) (int, error)
@@ -61,4 +63,32 @@ type TreeRepository interface {
 	Add(ctx context.Context, t *tree.Tree) error
 	Update(ctx context.Context, t *tree.Tree) error
 	Delete(ctx context.Context, id uuid.UUID) error
+}
+
+type PhotoRepository interface {
+	FindByID(ctx context.Context, id uuid.UUID) (*photo.Photo, error)
+	FindByTree(ctx context.Context, treeID uuid.UUID) ([]*photo.Photo, error)
+	FindLabel(ctx context.Context, productID uuid.UUID) (*photo.Photo, error)
+	Covers(ctx context.Context, ownerID uuid.UUID) (map[uuid.UUID]uuid.UUID, error)
+	Add(ctx context.Context, p *photo.Photo) error
+	ReplaceLabel(ctx context.Context, p *photo.Photo) (uuid.UUID, error)
+	Update(ctx context.Context, p *photo.Photo) error
+	Delete(ctx context.Context, id uuid.UUID) error
+}
+
+type PhotoStorage interface {
+	Put(ctx context.Context, id uuid.UUID, size photo.Size, contentType string, data []byte) error
+	Get(ctx context.Context, id uuid.UUID, size photo.Size) (io.ReadCloser, error)
+	Delete(ctx context.Context, id uuid.UUID) error
+}
+
+type ProcessedImage struct {
+	File    photo.File
+	TakenAt time.Time
+	Medium  []byte
+	Thumb   []byte
+}
+
+type ImageProcessor interface {
+	Process(ctx context.Context, data []byte) (*ProcessedImage, error)
 }

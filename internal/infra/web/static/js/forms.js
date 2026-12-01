@@ -83,3 +83,84 @@ document.addEventListener("change", event => {
 });
 
 applyFilters();
+
+const uploadMessage = async (response, fallback) => {
+    try {
+        const body = await response.json();
+        return body.error || fallback;
+    } catch {
+        return fallback;
+    }
+};
+
+async function uploadOneByOne(form) {
+    const input = form.querySelector("input[type=file]");
+    const button = form.querySelector("button[type=submit]");
+    const status = form.querySelector("[data-upload-status]");
+    const files = [...input.files];
+    const errors = [];
+    status.classList.remove("text-danger");
+    input.disabled = true;
+    button.disabled = true;
+    for (const [index, file] of files.entries()) {
+        status.textContent = form.dataset.progress.replace("{n}", String(index + 1)).replace("{total}", String(files.length));
+        errors.push(...await uploadFile(form, input, file));
+    }
+    if (errors.length === 0) {
+        window.location.assign(form.dataset.done);
+        return;
+    }
+    status.classList.add("text-danger");
+    status.replaceChildren(...errors.map(message => {
+        const line = document.createElement("span");
+        line.className = "d-block";
+        line.textContent = message;
+        return line;
+    }));
+    if (errors.length < files.length) {
+        const link = document.createElement("a");
+        link.href = form.dataset.done;
+        link.textContent = form.dataset.showSaved;
+        status.append(form.dataset.partial + " ", link);
+    }
+    input.disabled = false;
+    button.disabled = false;
+}
+
+async function uploadFile(form, input, file) {
+    if (file.size > Number(form.dataset.maxBytes)) {
+        return ["«" + file.name + "»: " + form.dataset.tooLarge];
+    }
+    const body = new FormData();
+    body.append(input.name, file, file.name);
+    try {
+        const response = await fetch(form.action, {method: "POST", body, headers: {"X-Requested-With": "fetch"}, credentials: "same-origin"});
+        return response.ok ? [] : [await uploadMessage(response, "«" + file.name + "»: " + form.dataset.failed)];
+    } catch {
+        return ["«" + file.name + "»: " + form.dataset.failed];
+    }
+}
+
+document.addEventListener("submit", event => {
+    const form = event.target;
+    if (event.defaultPrevented || !form.matches("[data-upload]") || !window.fetch) {
+        return;
+    }
+    const input = form.querySelector("input[type=file]");
+    if (!input || input.files.length === 0) {
+        return;
+    }
+    event.preventDefault();
+    uploadOneByOne(form);
+});
+
+document.addEventListener("change", event => {
+    const form = event.target.closest("form[data-autosubmit]");
+    if (form && event.target.matches("select")) {
+        form.requestSubmit();
+    }
+});
+
+document.querySelectorAll("[data-autosubmit-button]").forEach(button => {
+    button.hidden = true;
+});

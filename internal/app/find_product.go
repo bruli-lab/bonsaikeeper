@@ -25,6 +25,7 @@ func (FindProductQuery) Name() string {
 type FindProduct struct {
 	users    UserRepository
 	products ProductRepository
+	photos   PhotoRepository
 	tracer   trace.Tracer
 }
 
@@ -51,10 +52,16 @@ func (f FindProduct) Handle(ctx context.Context, query cqs.Query) (any, error) {
 	if err != nil {
 		return nil, recordError(span, err)
 	}
+	labelID, err := findLabelID(ctx, f.photos, p.ID())
+	if err != nil {
+		return nil, recordError(span, err)
+	}
+	view := newProductView(p, q.UserID, admin, selected)
+	view.LabelID = labelID
 	span.SetStatus(codes.Ok, "product found")
-	return newProductView(p, q.UserID, admin, selected), nil
+	return view, nil
 }
 
-func NewFindProduct(users UserRepository, products ProductRepository, tracer trace.Tracer) *FindProduct {
-	return &FindProduct{users: users, products: products, tracer: tracer}
+func NewFindProduct(users UserRepository, products ProductRepository, photos PhotoRepository, tracer trace.Tracer) *FindProduct {
+	return &FindProduct{users: users, products: products, photos: photos, tracer: tracer}
 }

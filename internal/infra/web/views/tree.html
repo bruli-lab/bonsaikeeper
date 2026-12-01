@@ -8,18 +8,59 @@
     <a class="btn btn-sm btn-outline-secondary" href="/trees/{{$t.ID}}/edit"><i class="bi bi-pencil" aria-hidden="true"></i> {{.T "trees.edit"}}</a>
 </section>
 {{with $d.Saved}}<div class="alert alert-success" role="status"><i class="bi bi-check-circle" aria-hidden="true"></i> {{.}}</div>{{end}}
-<section class="bk-panel bk-form-panel">
-    <dl class="bk-facts">
-        <dt>{{.T "field.status"}}</dt>
-        <dd><span class="bk-status bk-status-{{$t.Status}}">{{.T (print "tree.status." $t.Status)}}</span></dd>
-        <dt>{{.T "field.acquired_on"}}</dt>
-        <dd>{{with $d.AcquiredOn}}{{.}}{{else}}{{$.T "trees.unknown"}}{{end}}</dd>
-        <dt>{{.T "field.source"}}</dt>
-        <dd>{{with $t.Source}}{{$.T (print "tree.source." .)}}{{else}}{{$.T "trees.unknown"}}{{end}}</dd>
-        {{with $t.Notes}}<dt>{{$.T "field.notes"}}</dt><dd class="bk-multiline">{{.}}</dd>{{end}}
-    </dl>
+{{template "alert" $d.Error}}
+<div class="bk-tree-layout">
+    {{with $d.Cover}}<a class="bk-cover" href="/trees/{{$t.ID}}/photos/{{.ID}}">
+        <img src="/photos/{{.ID}}/medium" width="{{.MediumWidth}}" height="{{.MediumHeight}}" alt="{{$.T "photos.alt" $t.Name .Date}}">
+    </a>{{end}}
+    <section class="bk-panel bk-form-panel">
+        <dl class="bk-facts">
+            <dt>{{.T "field.status"}}</dt>
+            <dd><span class="bk-status bk-status-{{$t.Status}}">{{.T (print "tree.status." $t.Status)}}</span></dd>
+            <dt>{{.T "field.acquired_on"}}</dt>
+            <dd>{{with $d.AcquiredOn}}{{.}}{{else}}{{$.T "trees.unknown"}}{{end}}</dd>
+            <dt>{{.T "field.source"}}</dt>
+            <dd>{{with $t.Source}}{{$.T (print "tree.source." .)}}{{else}}{{$.T "trees.unknown"}}{{end}}</dd>
+            {{with $t.Notes}}<dt>{{$.T "field.notes"}}</dt><dd class="bk-multiline">{{.}}</dd>{{end}}
+        </dl>
+    </section>
+</div>
+<section class="bk-photos" id="photos" aria-labelledby="photos-title">
+    <div class="bk-section-header">
+        <h2 id="photos-title">{{.T "photos.title"}} <span class="bk-count">{{$d.Count}}</span></h2>
+        {{if ge $d.Count 2}}<a class="btn btn-sm btn-outline-secondary" href="/trees/{{$t.ID}}/compare"><i class="bi bi-layout-split" aria-hidden="true"></i> {{.T "photos.compare"}}</a>{{end}}
+    </div>
+    <form method="post" action="/trees/{{$t.ID}}/photos" enctype="multipart/form-data" class="bk-panel bk-upload" data-upload
+          data-progress="{{.T "photos.uploading"}}" data-failed="{{.T "photos.upload_failed"}}" data-partial="{{.T "photos.partial"}}" data-show-saved="{{.T "photos.show_saved"}}"
+          data-too-large="{{.T "error.photo.too_large" $d.Limits.MaxMB}}" data-max-bytes="{{$d.Limits.MaxBytes}}" data-done="/trees/{{$t.ID}}?saved=photos#photos">
+        <label class="form-label" for="photos-input">{{.T "photos.add"}}</label>
+        <div class="bk-upload-row">
+            <input class="form-control" type="file" id="photos-input" name="photos" accept="image/jpeg,image/png,image/webp" multiple required aria-describedby="photos-hint">
+            <button type="submit" class="btn btn-success"><i class="bi bi-cloud-arrow-up" aria-hidden="true"></i> {{.T "photos.upload"}}</button>
+        </div>
+        <div class="form-text" id="photos-hint">{{.T "photos.hint" $d.Limits.MaxMB $d.Limits.MaxFiles}}</div>
+        <p class="bk-upload-status" data-upload-status role="status" aria-live="polite"></p>
+    </form>
+    {{if not $d.Years}}<p class="bk-empty">{{.T "photos.empty"}}</p>{{end}}
+    {{range $d.Years}}
+    <section class="bk-photo-year" aria-labelledby="year-{{.Year}}">
+        <h3 id="year-{{.Year}}">{{.Year}}</h3>
+        <ul class="bk-photo-grid">
+            {{range .Photos}}<li>
+                <a class="bk-photo" href="/trees/{{$t.ID}}/photos/{{.ID}}">
+                    <img src="/photos/{{.ID}}/thumb" width="{{.ThumbWidth}}" height="{{.ThumbHeight}}" loading="lazy" alt="{{$.T "photos.alt" $t.Name .Date}}">
+                    <span class="bk-photo-meta">
+                        <span>{{.Date}}</span>
+                        {{if .Cover}}<span class="bk-photo-cover"><i class="bi bi-star-fill" aria-hidden="true"></i> {{$.T "photos.cover"}}</span>{{end}}
+                    </span>
+                    {{with .Caption}}<span class="bk-photo-caption">{{.}}</span>{{end}}
+                </a>
+            </li>{{end}}
+        </ul>
+    </section>
+    {{end}}
 </section>
-<p class="bk-page-intro bk-coming"><i class="bi bi-images" aria-hidden="true"></i> {{.T "trees.coming"}}</p>
+<p class="bk-page-intro bk-coming"><i class="bi bi-journal-text" aria-hidden="true"></i> {{.T "trees.coming"}}</p>
 <form method="post" action="/trees/{{$t.ID}}/delete" class="bk-danger-zone" data-confirm="{{.T "trees.delete_confirm"}}">
     <button type="submit" class="btn btn-outline-danger"><i class="bi bi-trash" aria-hidden="true"></i> {{.T "trees.delete"}}</button>
 </form>

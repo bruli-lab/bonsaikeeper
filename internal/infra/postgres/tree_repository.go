@@ -6,16 +6,18 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/bruli-lab/bonsaiKeeper/internal/domain/photo"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/tree"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
 	"go.opentelemetry.io/otel/trace"
 )
 
-const treeColumns = "id, owner_id, species_id, name, acquired_on, source, status, notes, created_at, updated_at"
+const treeColumns = "id, owner_id, species_id, name, acquired_on, source, status, notes, cover_photo_id, created_at, updated_at"
 
 type TreeRepository struct {
 	pool   *pgxpool.Pool
@@ -81,9 +83,9 @@ func (r *TreeRepository) Add(ctx context.Context, t *tree.Tree) error {
 	defer span.End()
 	d := t.Details()
 	_, err := r.pool.Exec(ctx,
-		"INSERT INTO trees ("+treeColumns+") VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)",
+		"INSERT INTO trees ("+treeColumns+") VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)",
 		t.ID(), t.OwnerID(), d.SpeciesID, d.Name.String(), dateArg(d.AcquiredOn), d.Source.String(), d.Status.String(), d.Notes.String(),
-		t.CreatedAt(), t.UpdatedAt(),
+		nullableID(t.Cover()), t.CreatedAt(), t.UpdatedAt(),
 	)
 	if err != nil {
 		return recordError(span, treeWriteError(err))
@@ -97,9 +99,10 @@ func (r *TreeRepository) Update(ctx context.Context, t *tree.Tree) error {
 	defer span.End()
 	d := t.Details()
 	tag, err := r.pool.Exec(ctx,
-		`UPDATE trees SET species_id = $2, name = $3, acquired_on = $4, source = $5, status = $6, notes = $7, updated_at = $8
+		`UPDATE trees SET species_id = $2, name = $3, acquired_on = $4, source = $5, status = $6, notes = $7, cover_photo_id = $8, updated_at = $9
 		WHERE id = $1`,
-		t.ID(), d.SpeciesID, d.Name.String(), dateArg(d.AcquiredOn), d.Source.String(), d.Status.String(), d.Notes.String(), t.UpdatedAt(),
+		t.ID(), d.SpeciesID, d.Name.String(), dateArg(d.AcquiredOn), d.Source.String(), d.Status.String(), d.Notes.String(), nullableID(t.Cover()),
+		t.UpdatedAt(),
 	)
 	if err != nil {
 		return recordError(span, treeWriteError(err))
@@ -133,6 +136,10 @@ func dateArg(d tree.Date) any {
 }
 
 func treeWriteError(err error) error {
+	var pgErr *pgconn.PgError
+	if errors.As(err, &pgErr) && pgErr.ConstraintName == "trees_cover_photo_id_fkey" {
+		return photo.ErrNotFound
+	}
 	if isReferenced(err) {
 		return tree.ErrInvalidSpecies
 	}
@@ -144,9 +151,10 @@ func scanTree(row pgx.Row) (*tree.Tree, error) {
 		id, ownerID, speciesID     uuid.UUID
 		name, source, status, note string
 		acquiredOn                 *time.Time
+		cover                      *uuid.UUID
 		createdAt, updatedAt       time.Time
 	)
-	err := row.Scan(&id, &ownerID, &speciesID, &name, &acquiredOn, &source, &status, &note, &createdAt, &updatedAt)
+	err := row.Scan(&id, &ownerID, &speciesID, &name, &acquiredOn, &source, &status, &note, &cover, &createdAt, &updatedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, tree.ErrNotFound
 	}
@@ -157,7 +165,11 @@ func scanTree(row pgx.Row) (*tree.Tree, error) {
 	if err != nil {
 		return nil, fmt.Errorf("invalid stored tree %s: %w", id, err)
 	}
-	return tree.Restore(id, ownerID, &details, createdAt, updatedAt), nil
+	coverID := uuid.Nil
+	if cover != nil {
+		coverID = *cover
+	}
+	return tree.Restore(id, ownerID, &details, coverID, createdAt, updatedAt), nil
 }
 
 func treeDetails(name string, speciesID uuid.UUID, acquiredOn *time.Time, source, status, notes string) (tree.Details, error) {

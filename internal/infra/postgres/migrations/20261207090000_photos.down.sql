@@ -1,0 +1,2 @@
+ALTER TABLE trees DROP COLUMN IF EXISTS cover_photo_id;
+DROP TABLE IF EXISTS photos;

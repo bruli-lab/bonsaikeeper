@@ -29,6 +29,7 @@ type TreeView struct {
 	Source         string
 	Status         string
 	Notes          string
+	CoverID        uuid.UUID
 }
 
 func (in *TreeInput) details() (tree.Details, error) {
@@ -58,7 +59,7 @@ func (in *TreeInput) details() (tree.Details, error) {
 	return tree.Details{Name: name, SpeciesID: in.SpeciesID, AcquiredOn: acquiredOn, Source: source, Status: status, Notes: notes}, nil
 }
 
-func newTreeView(t *tree.Tree, s *species.Species, locale string) TreeView {
+func newTreeView(t *tree.Tree, s *species.Species, cover uuid.UUID, locale string) TreeView {
 	d := t.Details()
 	view := TreeView{
 		ID:         t.ID(),
@@ -68,6 +69,7 @@ func newTreeView(t *tree.Tree, s *species.Species, locale string) TreeView {
 		Source:     d.Source.String(),
 		Status:     d.Status.String(),
 		Notes:      d.Notes.String(),
+		CoverID:    cover,
 	}
 	if s != nil {
 		sv := newSpeciesView(s, locale)

@@ -6,6 +6,8 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      storage:
+        condition: service_healthy
     init: true
     ports:
       - "127.0.0.1:8095:8080"
@@ -19,6 +21,10 @@ services:
       DB_NAME: bonsai_keeper
       DB_USER: bonsai
       DB_PASSWORD: bonsai_dev
+      STORAGE_ENDPOINT: http://storage:8333
+      STORAGE_BUCKET: bonsai-photos
+      STORAGE_ACCESS_KEY: bonsai
+      STORAGE_SECRET_KEY: bonsai_dev_secret
       OTEL_EXPORTER_OTLP_ENDPOINT: http://lgtm:4318
       OTEL_SERVICE_NAME: bonsai-keeper
     volumes:
@@ -42,6 +48,23 @@ services:
       retries: 10
       start_period: 10s
 
+  storage:
+    image: chrislusf/seaweedfs:4.52
+    command: ["mini", "-dir=/data", "-s3.port=8333"]
+    environment:
+      AWS_ACCESS_KEY_ID: bonsai
+      AWS_SECRET_ACCESS_KEY: bonsai_dev_secret
+    ports:
+      - "127.0.0.1:8345:8333"
+    volumes:
+      - storage-data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8333/healthz"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+
   lgtm:
     image: grafana/otel-lgtm:0.41.2
     ports:
@@ -53,5 +76,6 @@ services:
 
 volumes:
   postgres-data:
+  storage-data:
   lgtm-data:
   go-mod-cache:

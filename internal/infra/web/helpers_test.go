@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/bruli-lab/bonsaiKeeper/internal/app"
+	"github.com/bruli-lab/bonsaiKeeper/internal/domain/photo"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/product"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/session"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/species"
@@ -34,6 +35,8 @@ type envOptions struct {
 	species       []app.SpeciesView
 	products      []app.ProductView
 	trees         []app.TreeView
+	photos        []app.PhotoView
+	files         map[uuid.UUID]string
 }
 
 type env struct {
@@ -196,6 +199,17 @@ func (o *envOptions) answer(query cqs.Query) (any, error) {
 		return o.trees, nil
 	case app.FindTreeQuery:
 		return findView(o.trees, q.ID, func(v app.TreeView) uuid.UUID { return v.ID }, tree.ErrNotFound)
+	case app.ListTreePhotosQuery:
+		if _, err := findView(o.trees, q.TreeID, func(v app.TreeView) uuid.UUID { return v.ID }, tree.ErrNotFound); err != nil {
+			return nil, err
+		}
+		return o.photos, nil
+	case app.ReadPhotoQuery:
+		contentType, ok := o.files[q.ID]
+		if !ok || q.Size == "huge" {
+			return nil, photo.ErrNotFound
+		}
+		return app.PhotoFile{Body: io.NopCloser(strings.NewReader(q.Size + " bytes")), ContentType: contentType}, nil
 	}
 	return nil, cqs.NewInvalidQueryError("known", query.Name())
 }

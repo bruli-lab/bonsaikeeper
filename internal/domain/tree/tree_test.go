@@ -122,3 +122,21 @@ func TestTree_Update(t *testing.T) {
 		})
 	}
 }
+
+func TestTree_SetCover(t *testing.T) {
+	t.Parallel()
+	t.Run(`Given a tree without cover,
+	when a photo is set as its cover,
+	then it keeps the photo and the update time`, func(t *testing.T) {
+		t.Parallel()
+		tr := fixtures.TreeBuilder{}.Build()
+		photoID := uuid.New()
+		require.Equal(t, uuid.Nil, tr.Cover())
+
+		tr.SetCover(photoID, now)
+
+		require.Equal(t, photoID, tr.Cover())
+		require.Equal(t, now, tr.UpdatedAt())
+		require.Equal(t, fixtures.TreeBuilder{}.Details(), tr.Details())
+	})
+}

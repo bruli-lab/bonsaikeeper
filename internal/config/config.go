@@ -17,6 +17,8 @@ var (
 	ErrInvalidDBSSLMode      = errors.New("DB_SSLMODE must be disable, allow, prefer, require, verify-ca or verify-full")
 	ErrInvalidShutdownPeriod = errors.New("SHUTDOWN_TIMEOUT must be positive")
 	ErrInvalidSessionTTL     = errors.New("SESSION_TTL must be positive")
+	ErrInvalidStorageURL     = errors.New("STORAGE_ENDPOINT must be an HTTP(S) origin")
+	ErrInvalidConcurrency    = errors.New("PHOTO_CONCURRENCY must be positive")
 )
 
 type Config struct {
@@ -29,6 +31,25 @@ type Config struct {
 	DefaultTimezone string        `env:"DEFAULT_TIMEZONE" envDefault:"Europe/Madrid"`
 	Registration    bool          `env:"REGISTRATION_ENABLED" envDefault:"false"`
 	Database        Database      `envPrefix:"DB_"`
+	Storage         Storage       `envPrefix:"STORAGE_"`
+	PhotoWorkers    int           `env:"PHOTO_CONCURRENCY" envDefault:"1"`
+}
+
+type Storage struct {
+	Endpoint  string `env:"ENDPOINT,required,notEmpty"`
+	Region    string `env:"REGION" envDefault:"us-east-1"`
+	Bucket    string `env:"BUCKET,required,notEmpty"`
+	AccessKey string `env:"ACCESS_KEY,required,notEmpty"`
+	SecretKey string `env:"SECRET_KEY,required,notEmpty"`
+}
+
+func (s *Storage) validate() error {
+	u, err := url.Parse(s.Endpoint)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" ||
+		(u.Path != "" && u.Path != "/") {
+		return ErrInvalidStorageURL
+	}
+	return nil
 }
 
 type Database struct {
@@ -71,11 +92,16 @@ func New() (*Config, error) {
 	if err := cfg.Database.validate(); err != nil {
 		return nil, err
 	}
+	if err := cfg.Storage.validate(); err != nil {
+		return nil, err
+	}
 	switch {
 	case cfg.ShutdownTimeout <= 0:
 		return nil, ErrInvalidShutdownPeriod
 	case cfg.SessionTTL <= 0:
 		return nil, ErrInvalidSessionTTL
+	case cfg.PhotoWorkers <= 0:
+		return nil, ErrInvalidConcurrency
 	}
 	if _, err := time.LoadLocation(cfg.DefaultTimezone); err != nil || cfg.DefaultTimezone == "Local" {
 		return nil, fmt.Errorf("invalid DEFAULT_TIMEZONE %q", cfg.DefaultTimezone)

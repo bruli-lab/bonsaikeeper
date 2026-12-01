@@ -24,10 +24,11 @@ func (DeleteTreeCmd) Name() string {
 
 type DeleteTree struct {
 	trees  TreeRepository
+	store  photoStore
 	tracer trace.Tracer
 }
 
-func (d DeleteTree) Handle(ctx context.Context, cmd cqs.Command) ([]event.Event, error) {
+func (d *DeleteTree) Handle(ctx context.Context, cmd cqs.Command) ([]event.Event, error) {
 	ctx, span := d.tracer.Start(ctx, "DeleteTree")
 	defer span.End()
 	co, ok := cmd.(DeleteTreeCmd)
@@ -38,13 +39,20 @@ func (d DeleteTree) Handle(ctx context.Context, cmd cqs.Command) ([]event.Event,
 	if _, err := findOwnTree(ctx, d.trees, co.ID, co.OwnerID); err != nil {
 		return nil, recordError(span, err)
 	}
-	if err := d.trees.Delete(ctx, co.ID); err != nil {
+	photos, err := d.store.photos.FindByTree(ctx, co.ID)
+	if err != nil {
 		return nil, recordError(span, err)
+	}
+	if err = d.trees.Delete(ctx, co.ID); err != nil {
+		return nil, recordError(span, err)
+	}
+	for _, p := range photos {
+		d.store.discard(ctx, p.ID())
 	}
 	span.SetStatus(codes.Ok, "tree deleted")
 	return nil, nil
 }
 
-func NewDeleteTree(trees TreeRepository, tracer trace.Tracer) *DeleteTree {
-	return &DeleteTree{trees: trees, tracer: tracer}
+func NewDeleteTree(trees TreeRepository, photos PhotoRepository, storage PhotoStorage, tracer trace.Tracer) *DeleteTree {
+	return &DeleteTree{trees: trees, store: photoStore{photos: photos, storage: storage}, tracer: tracer}
 }

@@ -2,7 +2,7 @@
 
 bonsaiKeeper is a web application to manage a bonsai collection: the trees and their species, the products used on them, recurring care plans, and the history of everything done to each tree, with photos of its evolution.
 
-It is being built in phases. This version contains the foundations (the web skeleton in Catalan and English, PostgreSQL with migrations, health checks, observability and deployment) user accounts, the species catalog, the products and the tree inventory.
+It is being built in phases. This version contains the foundations (the web skeleton in Catalan and English, PostgreSQL with migrations, health checks, observability and deployment) user accounts, the species catalog, the products, the tree inventory and the photos.
 
 ## Features
 
@@ -19,6 +19,10 @@ It is being built in phases. This version contains the foundations (the web skel
 - Products (fungicides, insecticides, acaricides, fertilizers, biostimulants and others) with name, brand, type, composition, description, dose and application methods (spray, watering, granules, other). It is not an inventory: there is no stock, price or purchase date.
 - The administrator keeps a shared product catalog, and every user ticks the catalog products they use. Any user can also add own products, which only they can see, edit or delete. A catalog product that some user has ticked cannot be deleted. The catalog starts with 10 products: the fungicides and biostimulant of the spray routine (Sulfatodyo, Re-cobre, Bio-Rend, Duaxo, Aliette) and the complements of the fertilizer bottle (Fosfit, Calci, humic acids, micronutrients, Epsom salt).
 - Tree inventory per user: name, species of the catalog, acquisition date, source (nursery, yamadori, cutting, seed, gift, other), status (active, sold, given away, dead) and notes. Trees are private to their owner. Adding an active tree is what makes its species one of the user's species; sold, given away or dead trees do not count. The list has search and filters by species and status, and shows only active trees by default.
+- Photos of each tree, private to its owner. Several photos can be uploaded at once in JPEG, PNG or WebP, up to 20 MB and 50 megapixels each; HEIC is rejected with a message that explains how to change the iPhone camera format. The date comes from the EXIF data (or today) and can be changed, together with a caption. The EXIF orientation is applied. Every photo is stored three times in an S3-compatible object storage: the original, a medium size (1600 px edge) and a thumbnail (480 px edge), both in JPEG.
+- The tree page shows the cover photo and a timeline of photos grouped by year; any photo can be chosen as the cover (by default, the newest one) and it is also the thumbnail of the tree list. A compare page shows two photos side by side, by default the oldest and the newest.
+- With JavaScript, the browser uploads the photos one by one, shows the progress and keeps going after a failed photo; without JavaScript, the form sends up to 10 photos in one request.
+- Every catalog or own product can have a photo of its label, which only who can edit the product can change. Deleting a tree, a product or an account deletes its photos.
 - Rate limits on login (per email) and on every authentication form.
 - PostgreSQL with embedded SQL migrations, applied on startup.
 - Static files embedded in the binary, with content-hashed URLs and long-lived cache.
@@ -36,11 +40,14 @@ Hexagonal architecture with DDD, CQS and an internal event bus, built on [go-cor
 | `internal/domain/user` | `User` aggregate and its value objects (email, name, password, timezone, role). |
 | `internal/domain/species` | `Species` of the shared catalog and its value objects (scientific name, names, family, group, foliage). |
 | `internal/domain/product` | `Product` (catalog or own) and its value objects (name, brand, type, composition, description, dose, methods). |
-| `internal/domain/tree` | `Tree` of a user and its value objects (name, acquisition date, source, status, notes). |
+| `internal/domain/tree` | `Tree` of a user and its value objects (name, acquisition date, source, status, notes) and its cover photo. |
+| `internal/domain/photo` | `Photo` of a tree or label of a product, and its value objects (file, format, size, date, caption). |
 | `internal/domain/session` | Session tokens and sessions. |
 | `internal/app` | Commands and queries (one file per handler) and the ports they use (`repositories.go`). |
 | `internal/infra/password` | Argon2id password hasher. |
-| `internal/infra/postgres` | Connection pool, embedded migrations (`migrations/`) and the user, session, species, product and tree repositories. |
+| `internal/infra/postgres` | Connection pool, embedded migrations (`migrations/`) and the user, session, species, product, tree and photo repositories. |
+| `internal/infra/imaging` | Image validation and processing: format detection, EXIF orientation and date, resizing and JPEG encoding, with a concurrency limit. |
+| `internal/infra/objectstorage` | S3 client for the photo files (`photos/<id>/<size>`). |
 | `internal/infra/web` | HTTP handler: pages, authentication, profile, species, catalog administration, products, trees, static files, health checks, language switch, rate limits and security headers. Templates in `views/`, assets in `static/`. |
 | `internal/infra/web/i18n` | Translation catalogs (`locales/*.json`) and language negotiation. |
 | `internal/infra/tracing` | OpenTelemetry setup. |
@@ -72,6 +79,12 @@ All configuration comes from environment variables.
 | `DEFAULT_TIMEZONE` | no | `Europe/Madrid` | Timezone of new accounts (IANA name) |
 | `REGISTRATION_ENABLED` | no | `false` | Let anyone create an account at `/register`. The first account is always created from the setup page |
 | `SHUTDOWN_TIMEOUT` | no | `10s` | Grace period to finish requests on shutdown |
+| `STORAGE_ENDPOINT` | yes | | URL of the S3-compatible object storage, e.g. `http://seaweedfs:8333` |
+| `STORAGE_REGION` | no | `us-east-1` | S3 region |
+| `STORAGE_BUCKET` | yes | | Bucket of the photos. It is created on startup if it does not exist |
+| `STORAGE_ACCESS_KEY` | yes | | S3 access key |
+| `STORAGE_SECRET_KEY` | yes | | S3 secret key |
+| `PHOTO_CONCURRENCY` | no | `1` | How many photos are decoded at the same time. Each one can take a few hundred MB of memory |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | no | | OpenTelemetry collector endpoint (standard `OTEL_*` variables apply) |
 
 ## Running locally
@@ -82,7 +95,7 @@ The whole stack in containers, with [air](https://github.com/air-verse/air) rebu
 task docker-up
 ```
 
-Or only PostgreSQL and Grafana LGTM in containers, and the app with `go run`:
+Or only PostgreSQL, SeaweedFS and Grafana LGTM in containers, and the app with `go run`:
 
 ```bash
 cp .env.example .env
@@ -92,15 +105,15 @@ cp .env.example .env
 task run
 ```
 
-The app is at http://localhost:8095, PostgreSQL at `localhost:5442` and Grafana at http://localhost:3004.
+The app is at http://localhost:8095, PostgreSQL at `localhost:5442`, the SeaweedFS S3 API at http://localhost:8345 and Grafana at http://localhost:3004.
 
 ## Development
 
 | Task | Description |
 |---|---|
 | `task test` | Unit tests with race detector and coverage |
-| `task test-infra` | Infrastructure tests against PostgreSQL in testcontainers (Docker) |
-| `task test-functional` | Builds the app and runs it end to end against PostgreSQL (Docker) |
+| `task test-infra` | Infrastructure tests against PostgreSQL and SeaweedFS in testcontainers (Docker) |
+| `task test-functional` | Builds the app and runs it end to end against PostgreSQL and SeaweedFS (Docker) |
 | `task coverage` | Opens the coverage report |
 | `task generate` | Regenerates the moq mocks |
 | `task fmt` / `task fmt-check` | Formats with gofumpt / fails if something is not formatted |
