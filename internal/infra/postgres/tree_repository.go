@@ -42,6 +42,29 @@ func (r *TreeRepository) FindByOwner(ctx context.Context, ownerID uuid.UUID) ([]
 	return found, nil
 }
 
+func (r *TreeRepository) CountActiveBySpecies(ctx context.Context, ownerID uuid.UUID) (map[uuid.UUID]int, error) {
+	ctx, span := r.tracer.Start(ctx, "TreeRepository.CountActiveBySpecies", trace.WithAttributes(attribute.String("user.id", ownerID.String())))
+	defer span.End()
+	rows, err := r.pool.Query(ctx, "SELECT species_id, count(*) FROM trees WHERE owner_id = $1 AND status = $2 GROUP BY species_id", ownerID, tree.Active.String())
+	if err != nil {
+		return nil, recordError(span, fmt.Errorf("failed to count active trees: %w", err))
+	}
+	counts := map[uuid.UUID]int{}
+	var (
+		speciesID uuid.UUID
+		count     int
+	)
+	_, err = pgx.ForEachRow(rows, []any{&speciesID, &count}, func() error {
+		counts[speciesID] = count
+		return nil
+	})
+	if err != nil {
+		return nil, recordError(span, fmt.Errorf("failed to read active trees: %w", err))
+	}
+	span.SetStatus(codes.Ok, "active trees counted")
+	return counts, nil
+}
+
 func (r *TreeRepository) FindByID(ctx context.Context, id uuid.UUID) (*tree.Tree, error) {
 	ctx, span := r.tracer.Start(ctx, "TreeRepository.FindByID", trace.WithAttributes(attribute.String("tree.id", id.String())))
 	defer span.End()

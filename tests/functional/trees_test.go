@@ -26,10 +26,8 @@ func TestTrees(t *testing.T) {
 		anna := harness.NewBrowser(t)
 		anna.Post(t, app.BaseURL+"/register", url.Values{"name": {"Anna"}, "email": {"anna@example.com"}, "password": {ownerPassword}})
 
-		page := owner.Get(t, app.BaseURL+"/species")
-		nejikan := speciesID(t, page.Body, "Magraner 'Nejikan'")
-		require.False(t, isChecked(page.Body, nejikan))
-		page = owner.Get(t, app.BaseURL+"/trees")
+		nejikan := speciesOption(t, owner.Get(t, app.BaseURL+"/trees/new").Body, "Magraner 'Nejikan'")
+		page := owner.Get(t, app.BaseURL+"/trees")
 		require.Contains(t, page.Body, "Encara no hi ha cap arbre.")
 
 		tomorrow := time.Now().AddDate(0, 0, 2).Format(time.DateOnly)
@@ -50,7 +48,8 @@ func TestTrees(t *testing.T) {
 		require.Contains(t, page.Body, "Viver")
 
 		page = owner.Get(t, app.BaseURL+"/species")
-		require.True(t, isChecked(page.Body, nejikan))
+		require.True(t, isMine(page.Body, "Magraner 'Nejikan'"))
+		require.Contains(t, page.Body, "1 arbre actiu")
 		page = owner.Get(t, app.BaseURL+"/trees")
 		require.Contains(t, page.Body, `href="/trees/`+id+`"`)
 		require.Contains(t, page.Body, "Des de 2024")
@@ -69,6 +68,9 @@ func TestTrees(t *testing.T) {
 		require.Equal(t, "/trees/"+id+"?saved=updated", page.Path)
 		require.Contains(t, page.Body, "Mort")
 		require.NotContains(t, page.Body, "15/03/2024")
+		page = owner.Get(t, app.BaseURL+"/species")
+		require.False(t, isMine(page.Body, "Magraner 'Nejikan'"))
+		require.NotContains(t, page.Body, "1 arbre actiu")
 
 		page = owner.Post(t, app.BaseURL+"/trees/"+id+"/delete", url.Values{})
 		require.Equal(t, "/trees?saved=deleted", page.Path)

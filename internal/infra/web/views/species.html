@@ -4,8 +4,6 @@
     {{if .User.IsAdmin}}<a class="btn btn-sm btn-outline-secondary" href="/admin/species"><i class="bi bi-gear" aria-hidden="true"></i> {{.T "species.manage"}}</a>{{end}}
 </section>
 <p class="bk-page-intro">{{.T "species.intro"}}</p>
-{{with $d.Saved}}<div class="alert alert-success" role="status"><i class="bi bi-check-circle" aria-hidden="true"></i> {{.}}</div>{{end}}
-{{template "alert" $d.Error}}
 <div class="bk-toolbar">
     <label class="visually-hidden" for="species-search">{{.T "species.search"}}</label>
     <div class="input-group">
@@ -13,32 +11,28 @@
         <input type="search" class="form-control" id="species-search" placeholder="{{.T "species.search_placeholder"}}" autocomplete="off" data-filter-search>
     </div>
     <div class="form-check form-switch">
-        <input class="form-check-input" type="checkbox" role="switch" id="species-only-selected" data-filter-selected>
-        <label class="form-check-label" for="species-only-selected">{{.T "species.only_selected"}}</label>
+        <input class="form-check-input" type="checkbox" role="switch" id="species-only-mine" data-filter-selected>
+        <label class="form-check-label" for="species-only-mine">{{.T "species.only_selected"}} ({{$d.Mine}})</label>
     </div>
 </div>
-<form method="post" action="/species" data-filter-scope>
+<div data-filter-scope>
     {{range $d.Groups}}
     <section class="bk-species-group" data-filter-group>
         <h2>{{$.T (print "species.group." .Key)}}</h2>
         <div class="bk-species-grid">
             {{range .Items}}
-            <label class="bk-species" data-filter-item data-filter-text="{{.Name}} {{.ScientificName}}">
-                <input class="form-check-input" type="checkbox" name="species" value="{{.ID}}"{{if .Selected}} checked{{end}}>
+            <div class="bk-species{{if .Mine}} bk-species-mine{{end}}" data-filter-item data-filter-text="{{.Name}} {{.ScientificName}}" data-mine="{{.Mine}}">
                 <span class="bk-species-text">
                     <span class="bk-species-name">{{.Name}}</span>
                     <span class="bk-species-scientific">{{.ScientificName}}</span>
+                    {{with .ActiveTrees}}<span class="bk-species-trees"><i class="bi bi-tree" aria-hidden="true"></i> {{if eq . 1}}{{$.T "species.active_tree"}}{{else}}{{$.T "species.active_trees" .}}{{end}}</span>{{end}}
                 </span>
                 <span class="bk-foliage bk-foliage-{{.Foliage}}">{{$.T (print "species.foliage." .Foliage)}}</span>
-            </label>
+            </div>
             {{end}}
         </div>
     </section>
     {{end}}
     <p class="bk-empty" data-filter-empty hidden>{{.T "species.none_found"}}</p>
-    <div class="bk-savebar">
-        <span>{{.T "species.selected"}} <strong data-selected-count>{{$d.Selected}}</strong></span>
-        <button type="submit" class="btn btn-success"><i class="bi bi-check2" aria-hidden="true"></i> {{.T "species.save"}}</button>
-    </div>
-</form>
+</div>
 {{end}}

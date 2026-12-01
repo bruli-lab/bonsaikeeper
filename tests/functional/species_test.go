@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"strings"
 	"testing"
 
 	"github.com/bruli-lab/bonsaiKeeper/tests/harness"
@@ -26,45 +27,75 @@ func isChecked(body, id string) bool {
 	return regexp.MustCompile(`value="` + id + `" checked`).MatchString(body)
 }
 
-func TestSpeciesSelection(t *testing.T) {
+func speciesOption(t *testing.T, body, name string) string {
+	t.Helper()
+	match := regexp.MustCompile(`<option value="([0-9a-f-]{36})"[^>]*>` + regexp.QuoteMeta(html.EscapeString(name)) + `</option>`).FindStringSubmatch(body)
+	require.NotNil(t, match, name)
+	return match[1]
+}
+
+func isMine(body, name string) bool {
+	return strings.Contains(body, `class="bk-species bk-species-mine" data-filter-item data-filter-text="`+html.EscapeString(name)+` `)
+}
+
+func addTree(t *testing.T, b *harness.Browser, app *harness.App, name, speciesID, status string) string {
+	t.Helper()
+	page := b.Post(t, app.BaseURL+"/trees/new", url.Values{"name": {name}, "species": {speciesID}, "status": {status}})
+	match := createdTree.FindStringSubmatch(page.Path)
+	require.NotNil(t, match, page.Path)
+	return match[1]
+}
+
+func TestMySpecies(t *testing.T) {
 	t.Parallel()
 	t.Run(`Given the owner and a member,
-	when each one ticks the species of the collection,
-	then every user keeps an own selection of the shared catalog`, func(t *testing.T) {
+	when each one adds trees,
+	then the species of each user are the species of their active trees and there is nothing to tick`, func(t *testing.T) {
 		t.Parallel()
 		app := harness.Start(t, &harness.Options{DatabaseURL: harness.NewDatabase(t, adminURL), Registration: true})
 		owner := setUpOwner(t, app)
-
-		page := owner.Get(t, app.BaseURL+"/species")
-		require.Equal(t, http.StatusOK, page.Status)
-		nejikan := speciesID(t, page.Body, "Magraner 'Nejikan'")
-		kotobuki := speciesID(t, page.Body, "Pi negre japonès 'Kotobuki'")
-		elm := speciesID(t, page.Body, "Om")
-		require.False(t, isChecked(page.Body, nejikan))
-
-		page = owner.Post(t, app.BaseURL+"/species", url.Values{"species": {nejikan, kotobuki}})
-		require.Equal(t, "/species?saved=1", page.Path)
-		require.True(t, isChecked(page.Body, nejikan))
-		require.True(t, isChecked(page.Body, kotobuki))
-		require.False(t, isChecked(page.Body, elm))
-
 		anna := harness.NewBrowser(t)
-		page = anna.Post(t, app.BaseURL+"/register", url.Values{"name": {"Anna"}, "email": {"anna@example.com"}, "password": {ownerPassword}})
+		page := anna.Post(t, app.BaseURL+"/register", url.Values{"name": {"Anna"}, "email": {"anna@example.com"}, "password": {ownerPassword}})
 		require.Equal(t, "/", page.Path)
-		page = anna.Get(t, app.BaseURL+"/species")
-		require.False(t, isChecked(page.Body, nejikan))
-		require.NotContains(t, page.Body, `href="/admin/species"`)
-		page = anna.Post(t, app.BaseURL+"/species", url.Values{"species": {elm}})
-		require.True(t, isChecked(page.Body, elm))
-		require.False(t, isChecked(page.Body, nejikan))
 
 		page = owner.Get(t, app.BaseURL+"/species")
-		require.True(t, isChecked(page.Body, nejikan))
-		require.False(t, isChecked(page.Body, elm))
+		require.Equal(t, http.StatusOK, page.Status)
+		require.NotContains(t, page.Body, `name="species"`)
+		require.NotContains(t, page.Body, "bk-species-mine")
+		require.Equal(t, http.StatusNotFound, owner.Post(t, app.BaseURL+"/species", url.Values{}).Status)
+
+		form := owner.Get(t, app.BaseURL+"/trees/new").Body
+		nejikan := speciesOption(t, form, "Magraner 'Nejikan'")
+		kotobuki := speciesOption(t, form, "Pi negre japonès 'Kotobuki'")
+		elm := speciesOption(t, form, "Om")
+		addTree(t, owner, app, "Magraner del balcó", nejikan, "active")
+		addTree(t, owner, app, "Kotobuki", kotobuki, "active")
+		addTree(t, owner, app, "Kotobuki petit", kotobuki, "active")
+		deadElm := addTree(t, owner, app, "Om antic", elm, "dead")
+
+		page = owner.Get(t, app.BaseURL+"/species")
+		require.True(t, isMine(page.Body, "Magraner 'Nejikan'"))
+		require.True(t, isMine(page.Body, "Pi negre japonès 'Kotobuki'"))
+		require.False(t, isMine(page.Body, "Om"))
+		require.Contains(t, page.Body, "2 arbres actius")
+		require.Contains(t, page.Body, "Només les meves (2)")
+		ownFirst := `(?s)label="Les meves espècies">\s*<option value="` + nejikan + `">[^<]*</option>\s*<option value="` + kotobuki + `">`
+		require.Regexp(t, ownFirst, owner.Get(t, app.BaseURL+"/trees/new").Body)
+
+		page = owner.Post(t, app.BaseURL+"/trees/"+deadElm+"/edit", url.Values{"name": {"Om antic"}, "species": {elm}, "status": {"active"}})
+		require.Equal(t, "/trees/"+deadElm+"?saved=updated", page.Path)
+		require.True(t, isMine(owner.Get(t, app.BaseURL+"/species").Body, "Om"))
+
+		page = anna.Get(t, app.BaseURL+"/species")
+		require.NotContains(t, page.Body, "bk-species-mine")
+		addTree(t, anna, app, "Om del pati", elm, "active")
+		page = anna.Get(t, app.BaseURL+"/species")
+		require.True(t, isMine(page.Body, "Om"))
+		require.False(t, isMine(page.Body, "Magraner 'Nejikan'"))
 
 		page = anna.Post(t, app.BaseURL+"/locale", url.Values{"locale": {"en"}, "redirect": {"/species"}})
-		require.Contains(t, page.Body, "Pomegranate &#39;Nejikan&#39;")
-		require.True(t, isChecked(page.Body, speciesID(t, page.Body, "Field elm")))
+		require.True(t, isMine(page.Body, "Field elm"))
+		require.Contains(t, page.Body, "1 active tree")
 	})
 }
 
@@ -112,14 +143,14 @@ func TestSpeciesCatalog(t *testing.T) {
 
 		page = anna.Get(t, app.BaseURL+"/species")
 		require.Contains(t, page.Body, "Pi pentafil &#39;Kokonoe&#39;")
-		anna.Post(t, app.BaseURL+"/species", url.Values{"species": {kokonoe}})
+		annaTree := addTree(t, anna, app, "Kokonoe", kokonoe, "active")
 		require.Equal(t, http.StatusNotFound, anna.Post(t, app.BaseURL+"/admin/species/"+kokonoe+"/delete", url.Values{}).Status)
 
 		page = owner.Post(t, app.BaseURL+"/admin/species/"+kokonoe+"/delete", url.Values{})
 		require.Equal(t, http.StatusConflict, page.Status)
 		require.Contains(t, page.Body, "algun usuari la té a la col·lecció")
 
-		anna.Post(t, app.BaseURL+"/species", url.Values{})
+		anna.Post(t, app.BaseURL+"/trees/"+annaTree+"/delete", url.Values{})
 		page = owner.Post(t, app.BaseURL+"/admin/species/"+kokonoe+"/delete", url.Values{})
 		require.Equal(t, "/admin/species?saved=deleted", page.Path)
 		require.Contains(t, page.Body, "125 espècies")

@@ -26,6 +26,7 @@ func (ListSpeciesQuery) Name() string {
 
 type ListSpecies struct {
 	species SpeciesRepository
+	trees   TreeRepository
 	tracer  trace.Tracer
 }
 
@@ -41,14 +42,15 @@ func (l ListSpecies) Handle(ctx context.Context, query cqs.Query) (any, error) {
 	if err != nil {
 		return nil, recordError(span, err)
 	}
-	selected, err := l.species.FindSelected(ctx, q.UserID)
+	active, err := l.trees.CountActiveBySpecies(ctx, q.UserID)
 	if err != nil {
 		return nil, recordError(span, err)
 	}
 	views := make([]SpeciesView, 0, len(all))
 	for _, s := range all {
 		view := newSpeciesView(s, q.Locale)
-		view.Selected = slices.Contains(selected, s.ID())
+		view.ActiveTrees = active[s.ID()]
+		view.Mine = view.ActiveTrees > 0
 		views = append(views, view)
 	}
 	collator := collate.New(language.Make(q.Locale), collate.IgnoreCase)
@@ -62,6 +64,6 @@ func (l ListSpecies) Handle(ctx context.Context, query cqs.Query) (any, error) {
 	return views, nil
 }
 
-func NewListSpecies(repo SpeciesRepository, tracer trace.Tracer) *ListSpecies {
-	return &ListSpecies{species: repo, tracer: tracer}
+func NewListSpecies(repo SpeciesRepository, trees TreeRepository, tracer trace.Tracer) *ListSpecies {
+	return &ListSpecies{species: repo, trees: trees, tracer: tracer}
 }

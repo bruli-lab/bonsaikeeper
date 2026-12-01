@@ -751,9 +751,6 @@ var _ app.SpeciesRepository = &SpeciesRepositoryMock{}
 //			AddFunc: func(ctx context.Context, s *species.Species) error {
 //				panic("mock out the Add method")
 //			},
-//			AddToSelectionFunc: func(ctx context.Context, userID uuid.UUID, speciesID uuid.UUID, at time.Time) error {
-//				panic("mock out the AddToSelection method")
-//			},
 //			DeleteFunc: func(ctx context.Context, id uuid.UUID) error {
 //				panic("mock out the Delete method")
 //			},
@@ -762,12 +759,6 @@ var _ app.SpeciesRepository = &SpeciesRepositoryMock{}
 //			},
 //			FindByIDFunc: func(ctx context.Context, id uuid.UUID) (*species.Species, error) {
 //				panic("mock out the FindByID method")
-//			},
-//			FindSelectedFunc: func(ctx context.Context, userID uuid.UUID) ([]uuid.UUID, error) {
-//				panic("mock out the FindSelected method")
-//			},
-//			ReplaceSelectionFunc: func(ctx context.Context, userID uuid.UUID, speciesIDs []uuid.UUID, at time.Time) error {
-//				panic("mock out the ReplaceSelection method")
 //			},
 //			UpdateFunc: func(ctx context.Context, s *species.Species) error {
 //				panic("mock out the Update method")
@@ -782,9 +773,6 @@ type SpeciesRepositoryMock struct {
 	// AddFunc mocks the Add method.
 	AddFunc func(ctx context.Context, s *species.Species) error
 
-	// AddToSelectionFunc mocks the AddToSelection method.
-	AddToSelectionFunc func(ctx context.Context, userID uuid.UUID, speciesID uuid.UUID, at time.Time) error
-
 	// DeleteFunc mocks the Delete method.
 	DeleteFunc func(ctx context.Context, id uuid.UUID) error
 
@@ -793,12 +781,6 @@ type SpeciesRepositoryMock struct {
 
 	// FindByIDFunc mocks the FindByID method.
 	FindByIDFunc func(ctx context.Context, id uuid.UUID) (*species.Species, error)
-
-	// FindSelectedFunc mocks the FindSelected method.
-	FindSelectedFunc func(ctx context.Context, userID uuid.UUID) ([]uuid.UUID, error)
-
-	// ReplaceSelectionFunc mocks the ReplaceSelection method.
-	ReplaceSelectionFunc func(ctx context.Context, userID uuid.UUID, speciesIDs []uuid.UUID, at time.Time) error
 
 	// UpdateFunc mocks the Update method.
 	UpdateFunc func(ctx context.Context, s *species.Species) error
@@ -811,17 +793,6 @@ type SpeciesRepositoryMock struct {
 			Ctx context.Context
 			// S is the s argument value.
 			S *species.Species
-		}
-		// AddToSelection holds details about calls to the AddToSelection method.
-		AddToSelection []struct {
-			// Ctx is the ctx argument value.
-			Ctx context.Context
-			// UserID is the userID argument value.
-			UserID uuid.UUID
-			// SpeciesID is the speciesID argument value.
-			SpeciesID uuid.UUID
-			// At is the at argument value.
-			At time.Time
 		}
 		// Delete holds details about calls to the Delete method.
 		Delete []struct {
@@ -842,24 +813,6 @@ type SpeciesRepositoryMock struct {
 			// ID is the id argument value.
 			ID uuid.UUID
 		}
-		// FindSelected holds details about calls to the FindSelected method.
-		FindSelected []struct {
-			// Ctx is the ctx argument value.
-			Ctx context.Context
-			// UserID is the userID argument value.
-			UserID uuid.UUID
-		}
-		// ReplaceSelection holds details about calls to the ReplaceSelection method.
-		ReplaceSelection []struct {
-			// Ctx is the ctx argument value.
-			Ctx context.Context
-			// UserID is the userID argument value.
-			UserID uuid.UUID
-			// SpeciesIDs is the speciesIDs argument value.
-			SpeciesIDs []uuid.UUID
-			// At is the at argument value.
-			At time.Time
-		}
 		// Update holds details about calls to the Update method.
 		Update []struct {
 			// Ctx is the ctx argument value.
@@ -868,14 +821,11 @@ type SpeciesRepositoryMock struct {
 			S *species.Species
 		}
 	}
-	lockAdd              sync.RWMutex
-	lockAddToSelection   sync.RWMutex
-	lockDelete           sync.RWMutex
-	lockFindAll          sync.RWMutex
-	lockFindByID         sync.RWMutex
-	lockFindSelected     sync.RWMutex
-	lockReplaceSelection sync.RWMutex
-	lockUpdate           sync.RWMutex
+	lockAdd      sync.RWMutex
+	lockDelete   sync.RWMutex
+	lockFindAll  sync.RWMutex
+	lockFindByID sync.RWMutex
+	lockUpdate   sync.RWMutex
 }
 
 // Add calls AddFunc.
@@ -911,50 +861,6 @@ func (mock *SpeciesRepositoryMock) AddCalls() []struct {
 	mock.lockAdd.RLock()
 	calls = mock.calls.Add
 	mock.lockAdd.RUnlock()
-	return calls
-}
-
-// AddToSelection calls AddToSelectionFunc.
-func (mock *SpeciesRepositoryMock) AddToSelection(ctx context.Context, userID uuid.UUID, speciesID uuid.UUID, at time.Time) error {
-	if mock.AddToSelectionFunc == nil {
-		panic("SpeciesRepositoryMock.AddToSelectionFunc: method is nil but SpeciesRepository.AddToSelection was just called")
-	}
-	callInfo := struct {
-		Ctx       context.Context
-		UserID    uuid.UUID
-		SpeciesID uuid.UUID
-		At        time.Time
-	}{
-		Ctx:       ctx,
-		UserID:    userID,
-		SpeciesID: speciesID,
-		At:        at,
-	}
-	mock.lockAddToSelection.Lock()
-	mock.calls.AddToSelection = append(mock.calls.AddToSelection, callInfo)
-	mock.lockAddToSelection.Unlock()
-	return mock.AddToSelectionFunc(ctx, userID, speciesID, at)
-}
-
-// AddToSelectionCalls gets all the calls that were made to AddToSelection.
-// Check the length with:
-//
-//	len(mockedSpeciesRepository.AddToSelectionCalls())
-func (mock *SpeciesRepositoryMock) AddToSelectionCalls() []struct {
-	Ctx       context.Context
-	UserID    uuid.UUID
-	SpeciesID uuid.UUID
-	At        time.Time
-} {
-	var calls []struct {
-		Ctx       context.Context
-		UserID    uuid.UUID
-		SpeciesID uuid.UUID
-		At        time.Time
-	}
-	mock.lockAddToSelection.RLock()
-	calls = mock.calls.AddToSelection
-	mock.lockAddToSelection.RUnlock()
 	return calls
 }
 
@@ -1059,86 +965,6 @@ func (mock *SpeciesRepositoryMock) FindByIDCalls() []struct {
 	mock.lockFindByID.RLock()
 	calls = mock.calls.FindByID
 	mock.lockFindByID.RUnlock()
-	return calls
-}
-
-// FindSelected calls FindSelectedFunc.
-func (mock *SpeciesRepositoryMock) FindSelected(ctx context.Context, userID uuid.UUID) ([]uuid.UUID, error) {
-	if mock.FindSelectedFunc == nil {
-		panic("SpeciesRepositoryMock.FindSelectedFunc: method is nil but SpeciesRepository.FindSelected was just called")
-	}
-	callInfo := struct {
-		Ctx    context.Context
-		UserID uuid.UUID
-	}{
-		Ctx:    ctx,
-		UserID: userID,
-	}
-	mock.lockFindSelected.Lock()
-	mock.calls.FindSelected = append(mock.calls.FindSelected, callInfo)
-	mock.lockFindSelected.Unlock()
-	return mock.FindSelectedFunc(ctx, userID)
-}
-
-// FindSelectedCalls gets all the calls that were made to FindSelected.
-// Check the length with:
-//
-//	len(mockedSpeciesRepository.FindSelectedCalls())
-func (mock *SpeciesRepositoryMock) FindSelectedCalls() []struct {
-	Ctx    context.Context
-	UserID uuid.UUID
-} {
-	var calls []struct {
-		Ctx    context.Context
-		UserID uuid.UUID
-	}
-	mock.lockFindSelected.RLock()
-	calls = mock.calls.FindSelected
-	mock.lockFindSelected.RUnlock()
-	return calls
-}
-
-// ReplaceSelection calls ReplaceSelectionFunc.
-func (mock *SpeciesRepositoryMock) ReplaceSelection(ctx context.Context, userID uuid.UUID, speciesIDs []uuid.UUID, at time.Time) error {
-	if mock.ReplaceSelectionFunc == nil {
-		panic("SpeciesRepositoryMock.ReplaceSelectionFunc: method is nil but SpeciesRepository.ReplaceSelection was just called")
-	}
-	callInfo := struct {
-		Ctx        context.Context
-		UserID     uuid.UUID
-		SpeciesIDs []uuid.UUID
-		At         time.Time
-	}{
-		Ctx:        ctx,
-		UserID:     userID,
-		SpeciesIDs: speciesIDs,
-		At:         at,
-	}
-	mock.lockReplaceSelection.Lock()
-	mock.calls.ReplaceSelection = append(mock.calls.ReplaceSelection, callInfo)
-	mock.lockReplaceSelection.Unlock()
-	return mock.ReplaceSelectionFunc(ctx, userID, speciesIDs, at)
-}
-
-// ReplaceSelectionCalls gets all the calls that were made to ReplaceSelection.
-// Check the length with:
-//
-//	len(mockedSpeciesRepository.ReplaceSelectionCalls())
-func (mock *SpeciesRepositoryMock) ReplaceSelectionCalls() []struct {
-	Ctx        context.Context
-	UserID     uuid.UUID
-	SpeciesIDs []uuid.UUID
-	At         time.Time
-} {
-	var calls []struct {
-		Ctx        context.Context
-		UserID     uuid.UUID
-		SpeciesIDs []uuid.UUID
-		At         time.Time
-	}
-	mock.lockReplaceSelection.RLock()
-	calls = mock.calls.ReplaceSelection
-	mock.lockReplaceSelection.RUnlock()
 	return calls
 }
 
@@ -1575,6 +1401,9 @@ var _ app.TreeRepository = &TreeRepositoryMock{}
 //			AddFunc: func(ctx context.Context, t *tree.Tree) error {
 //				panic("mock out the Add method")
 //			},
+//			CountActiveBySpeciesFunc: func(ctx context.Context, ownerID uuid.UUID) (map[uuid.UUID]int, error) {
+//				panic("mock out the CountActiveBySpecies method")
+//			},
 //			DeleteFunc: func(ctx context.Context, id uuid.UUID) error {
 //				panic("mock out the Delete method")
 //			},
@@ -1597,6 +1426,9 @@ type TreeRepositoryMock struct {
 	// AddFunc mocks the Add method.
 	AddFunc func(ctx context.Context, t *tree.Tree) error
 
+	// CountActiveBySpeciesFunc mocks the CountActiveBySpecies method.
+	CountActiveBySpeciesFunc func(ctx context.Context, ownerID uuid.UUID) (map[uuid.UUID]int, error)
+
 	// DeleteFunc mocks the Delete method.
 	DeleteFunc func(ctx context.Context, id uuid.UUID) error
 
@@ -1617,6 +1449,13 @@ type TreeRepositoryMock struct {
 			Ctx context.Context
 			// T is the t argument value.
 			T *tree.Tree
+		}
+		// CountActiveBySpecies holds details about calls to the CountActiveBySpecies method.
+		CountActiveBySpecies []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// OwnerID is the ownerID argument value.
+			OwnerID uuid.UUID
 		}
 		// Delete holds details about calls to the Delete method.
 		Delete []struct {
@@ -1647,11 +1486,12 @@ type TreeRepositoryMock struct {
 			T *tree.Tree
 		}
 	}
-	lockAdd         sync.RWMutex
-	lockDelete      sync.RWMutex
-	lockFindByID    sync.RWMutex
-	lockFindByOwner sync.RWMutex
-	lockUpdate      sync.RWMutex
+	lockAdd                  sync.RWMutex
+	lockCountActiveBySpecies sync.RWMutex
+	lockDelete               sync.RWMutex
+	lockFindByID             sync.RWMutex
+	lockFindByOwner          sync.RWMutex
+	lockUpdate               sync.RWMutex
 }
 
 // Add calls AddFunc.
@@ -1687,6 +1527,42 @@ func (mock *TreeRepositoryMock) AddCalls() []struct {
 	mock.lockAdd.RLock()
 	calls = mock.calls.Add
 	mock.lockAdd.RUnlock()
+	return calls
+}
+
+// CountActiveBySpecies calls CountActiveBySpeciesFunc.
+func (mock *TreeRepositoryMock) CountActiveBySpecies(ctx context.Context, ownerID uuid.UUID) (map[uuid.UUID]int, error) {
+	if mock.CountActiveBySpeciesFunc == nil {
+		panic("TreeRepositoryMock.CountActiveBySpeciesFunc: method is nil but TreeRepository.CountActiveBySpecies was just called")
+	}
+	callInfo := struct {
+		Ctx     context.Context
+		OwnerID uuid.UUID
+	}{
+		Ctx:     ctx,
+		OwnerID: ownerID,
+	}
+	mock.lockCountActiveBySpecies.Lock()
+	mock.calls.CountActiveBySpecies = append(mock.calls.CountActiveBySpecies, callInfo)
+	mock.lockCountActiveBySpecies.Unlock()
+	return mock.CountActiveBySpeciesFunc(ctx, ownerID)
+}
+
+// CountActiveBySpeciesCalls gets all the calls that were made to CountActiveBySpecies.
+// Check the length with:
+//
+//	len(mockedTreeRepository.CountActiveBySpeciesCalls())
+func (mock *TreeRepositoryMock) CountActiveBySpeciesCalls() []struct {
+	Ctx     context.Context
+	OwnerID uuid.UUID
+} {
+	var calls []struct {
+		Ctx     context.Context
+		OwnerID uuid.UUID
+	}
+	mock.lockCountActiveBySpecies.RLock()
+	calls = mock.calls.CountActiveBySpecies
+	mock.lockCountActiveBySpecies.RUnlock()
 	return calls
 }
 

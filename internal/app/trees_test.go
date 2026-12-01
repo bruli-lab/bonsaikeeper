@@ -35,8 +35,8 @@ type treeDeps struct {
 }
 
 type treeErrs struct {
-	user, species, find, write, selection error
-	tree                                  func() *tree.Tree
+	user, species, find, write error
+	tree                       func() *tree.Tree
 }
 
 func newTreeDeps(errs *treeErrs) treeDeps {
@@ -49,7 +49,6 @@ func newTreeDeps(errs *treeErrs) treeDeps {
 				}
 				return fixtures.SpeciesBuilder{ID: &id}.Build(), nil
 			},
-			AddToSelectionFunc: func(context.Context, uuid.UUID, uuid.UUID, time.Time) error { return errs.selection },
 		},
 		trees: &TreeRepositoryMock{
 			FindByIDFunc: func(context.Context, uuid.UUID) (*tree.Tree, error) {
@@ -103,7 +102,6 @@ func TestCreateTree_Handle(t *testing.T) {
 		{name: "a failing species lookup", cmd: app.CreateTreeCmd{Input: validTreeInput}, errs: treeErrs{species: errTest}, expectedErr: errTest},
 		{name: "an unknown owner", cmd: app.CreateTreeCmd{Input: validTreeInput}, errs: treeErrs{user: user.ErrNotFound}, expectedErr: user.ErrNotFound},
 		{name: "a failing write", cmd: app.CreateTreeCmd{Input: validTreeInput}, errs: treeErrs{write: errTest}, expectedErr: errTest},
-		{name: "a failing species selection", cmd: app.CreateTreeCmd{Input: validTreeInput}, errs: treeErrs{selection: errTest}, expectedErr: errTest},
 		{name: "valid data", cmd: app.CreateTreeCmd{Input: validTreeInput}},
 	}
 	for _, tt := range tests {
@@ -123,7 +121,7 @@ func TestCreateTree_Handle(t *testing.T) {
 
 			if tt.expectedErr != nil {
 				requireError(t, tt.expectedErr, err)
-				if tt.errs.write == nil && tt.errs.selection == nil {
+				if tt.errs.write == nil {
 					require.Empty(t, deps.trees.AddCalls())
 				}
 				return
@@ -133,10 +131,6 @@ func TestCreateTree_Handle(t *testing.T) {
 			require.Equal(t, id, added.ID())
 			requireTreeSaved(t, added, ownerID)
 			require.True(t, now.Equal(added.CreatedAt()))
-			selection := deps.species.AddToSelectionCalls()[0]
-			require.Equal(t, ownerID, selection.UserID)
-			require.Equal(t, nejikanID, selection.SpeciesID)
-			require.Equal(t, now, selection.At)
 		})
 	}
 
@@ -198,7 +192,6 @@ func TestUpdateTree_Handle(t *testing.T) {
 			updated := deps.trees.UpdateCalls()[0].T
 			requireTreeSaved(t, updated, ownerID)
 			require.True(t, later.Equal(updated.UpdatedAt()))
-			require.Equal(t, nejikanID, deps.species.AddToSelectionCalls()[0].SpeciesID)
 		})
 	}
 

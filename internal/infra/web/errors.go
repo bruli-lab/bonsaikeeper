@@ -38,7 +38,6 @@ var formErrors = []struct {
 	{err: species.ErrInvalidFoliage, key: "error.species.foliage"},
 	{err: species.ErrScientificNameInUse, key: "error.species.scientific_name_in_use"},
 	{err: species.ErrInUse, key: "error.species.in_use"},
-	{err: species.ErrNotFound, key: "error.species.unknown"},
 	{err: product.ErrInvalidName, key: "error.product.name"},
 	{err: product.ErrInvalidBrand, key: "error.product.brand"},
 	{err: product.ErrInvalidType, key: "error.product.type"},

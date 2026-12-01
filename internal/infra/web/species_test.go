@@ -18,7 +18,7 @@ import (
 var (
 	kotobuki = app.SpeciesView{
 		ID: uuid.New(), Name: "Pi negre japonès 'Kotobuki'", Catalan: "Pi negre japonès 'Kotobuki'", English: "Japanese black pine 'Kotobuki'",
-		ScientificName: "Pinus thunbergii 'Kotobuki'", Family: "Pinaceae", Group: "conifer", Foliage: "evergreen", Selected: true,
+		ScientificName: "Pinus thunbergii 'Kotobuki'", Family: "Pinaceae", Group: "conifer", Foliage: "evergreen", Mine: true, ActiveTrees: 2,
 	}
 	nejikan = app.SpeciesView{
 		ID: uuid.New(), Name: "Magraner 'Nejikan'", Catalan: "Magraner 'Nejikan'", English: "Pomegranate 'Nejikan'",
@@ -36,22 +36,30 @@ func withCatalog(admin bool) func(o *envOptions) {
 
 func TestHandler_SpeciesPage(t *testing.T) {
 	t.Parallel()
-	t.Run(`Given a member and the catalog,
+	t.Run(`Given a member with active trees of one species,
 	when the species page is requested,
-	then it shows the catalog grouped with the selection of the user and no admin link`, func(t *testing.T) {
+	then it shows the catalog grouped, marks that species as own with its trees and has nothing to tick`, func(t *testing.T) {
 		t.Parallel()
-		e := newEnv(t, withCatalog(false))
+		pomegranate := nejikan
+		pomegranate.Mine, pomegranate.ActiveTrees = true, 1
+		e := newEnv(t, func(o *envOptions) {
+			o.species = []app.SpeciesView{pomegranate, kotobuki, {ID: uuid.New(), Name: "Om", Group: "broadleaf", Foliage: "deciduous"}}
+		})
 
-		resp := e.get(t, "/species?saved=1", true)
+		resp := e.get(t, "/species", true)
 
 		require.Equal(t, http.StatusOK, resp.StatusCode)
 		require.Contains(t, resp.Body, "<h2>Coníferes</h2>")
 		require.Contains(t, resp.Body, "<h2>Frondoses</h2>")
 		require.NotContains(t, resp.Body, "Tropicals i d&#39;interior")
-		require.Regexp(t, `value="`+kotobuki.ID.String()+`" checked`, resp.Body)
-		require.NotContains(t, resp.Body, `value="`+nejikan.ID.String()+`" checked`)
-		require.Contains(t, resp.Body, `<strong data-selected-count>1</strong>`)
-		require.Contains(t, resp.Body, "S&#39;han desat les teves espècies.")
+		require.Contains(t, resp.Body,
+			`class="bk-species bk-species-mine" data-filter-item data-filter-text="Pi negre japonès &#39;Kotobuki&#39; Pinus thunbergii &#39;Kotobuki&#39;" data-mine="true"`)
+		require.Contains(t, resp.Body, `data-mine="false"`)
+		require.Contains(t, resp.Body, "2 arbres actius")
+		require.Contains(t, resp.Body, "1 arbre actiu")
+		require.Contains(t, resp.Body, "Només les meves (2)")
+		require.NotContains(t, resp.Body, `type="checkbox" name="species"`)
+		require.NotContains(t, resp.Body, `<form method="post" action="/species"`)
 		require.Contains(t, resp.Body, `href="/species" aria-current="page"`)
 		require.NotContains(t, resp.Body, "/admin/species")
 		query, ok := e.queriesOf(app.ListSpeciesQueryName)[0].(app.ListSpeciesQuery)
@@ -82,64 +90,18 @@ func TestHandler_SpeciesPage(t *testing.T) {
 
 		require.Equal(t, http.StatusInternalServerError, resp.StatusCode)
 	})
-}
 
-func TestHandler_SelectSpecies(t *testing.T) {
-	t.Parallel()
 	t.Run(`Given a logged in user,
-	when the selection is submitted,
-	then it saves the selected species of that user`, func(t *testing.T) {
+	when the species page is posted,
+	then it answers not found and runs no command`, func(t *testing.T) {
 		t.Parallel()
 		e := newEnv(t, withCatalog(false))
 
-		resp := e.post(t, "/species", url.Values{"species": {kotobuki.ID.String(), nejikan.ID.String()}}, true)
+		resp := e.post(t, "/species", url.Values{"species": {kotobuki.ID.String()}}, true)
 
-		require.Equal(t, http.StatusSeeOther, resp.StatusCode)
-		require.Equal(t, "/species?saved=1", resp.Header.Get("Location"))
-		cmd, ok := e.commandsOf(app.SelectSpeciesCmdName)[0].(app.SelectSpeciesCmd)
-		require.True(t, ok)
-		require.Equal(t, e.user.ID, cmd.UserID)
-		require.Equal(t, []uuid.UUID{kotobuki.ID, nejikan.ID}, cmd.SpeciesIDs)
+		require.Equal(t, http.StatusNotFound, resp.StatusCode)
+		require.Empty(t, e.commands.HandleCalls())
 	})
-
-	t.Run(`Given an empty selection,
-	when it is submitted,
-	then it saves no species`, func(t *testing.T) {
-		t.Parallel()
-		e := newEnv(t, withCatalog(false))
-
-		resp := e.post(t, "/species", url.Values{}, true)
-
-		require.Equal(t, http.StatusSeeOther, resp.StatusCode)
-		cmd, ok := e.commandsOf(app.SelectSpeciesCmdName)[0].(app.SelectSpeciesCmd)
-		require.True(t, ok)
-		require.Empty(t, cmd.SpeciesIDs)
-	})
-
-	tests := []struct {
-		name, value    string
-		err            error
-		expectedStatus int
-	}{
-		{name: "an invalid id", value: "not-an-id", expectedStatus: http.StatusUnprocessableEntity},
-		{name: "a species deleted meanwhile", value: uuid.NewString(), err: species.ErrNotFound, expectedStatus: http.StatusUnprocessableEntity},
-	}
-	for _, tt := range tests {
-		t.Run(`Given `+tt.name+`,
-		when the selection is submitted,
-		then it shows the error`, func(t *testing.T) {
-			t.Parallel()
-			e := newEnv(t, func(o *envOptions) {
-				o.species = catalog
-				o.commandErrs[app.SelectSpeciesCmdName] = tt.err
-			})
-
-			resp := e.post(t, "/species", url.Values{"species": {tt.value}}, true)
-
-			require.Equal(t, tt.expectedStatus, resp.StatusCode)
-			require.Contains(t, resp.Body, "Alguna de les espècies triades ja no existeix.")
-		})
-	}
 }
 
 func TestHandler_AdminSpeciesAccess(t *testing.T) {

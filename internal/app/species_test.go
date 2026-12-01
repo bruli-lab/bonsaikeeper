@@ -215,41 +215,6 @@ func TestDeleteSpecies_Handle(t *testing.T) {
 	}
 }
 
-func TestSelectSpecies_Handle(t *testing.T) {
-	t.Parallel()
-	first, second := uuid.New(), uuid.New()
-	tests := []struct {
-		name        string
-		cmd         cqs.Command
-		replaceErr  error
-		expectedIDs []uuid.UUID
-		expectedErr error
-	}{
-		{name: "an invalid command", cmd: otherCmd{}, expectedErr: cqs.InvalidCommandError{}},
-		{name: "an unknown species", cmd: app.SelectSpeciesCmd{SpeciesIDs: []uuid.UUID{first}}, replaceErr: species.ErrNotFound, expectedErr: species.ErrNotFound},
-		{name: "no species", cmd: app.SelectSpeciesCmd{}, expectedIDs: []uuid.UUID{}},
-		{name: "repeated species", cmd: app.SelectSpeciesCmd{SpeciesIDs: []uuid.UUID{second, first, second}}, expectedIDs: []uuid.UUID{first, second}},
-	}
-	for _, tt := range tests {
-		t.Run(`Given `+tt.name+`,
-		when Handle method is called,
-		then it returns the expected result`, func(t *testing.T) {
-			t.Parallel()
-			repo := &SpeciesRepositoryMock{ReplaceSelectionFunc: func(context.Context, uuid.UUID, []uuid.UUID, time.Time) error { return tt.replaceErr }}
-
-			_, err := app.NewSelectSpecies(repo, tracer()).Handle(t.Context(), tt.cmd)
-
-			if tt.expectedErr != nil {
-				requireError(t, tt.expectedErr, err)
-				return
-			}
-			require.NoError(t, err)
-			require.ElementsMatch(t, tt.expectedIDs, repo.ReplaceSelectionCalls()[0].SpeciesIDs)
-			require.Len(t, repo.ReplaceSelectionCalls()[0].SpeciesIDs, len(tt.expectedIDs))
-		})
-	}
-}
-
 func TestListSpecies_Handle(t *testing.T) {
 	t.Parallel()
 	om := fixtures.SpeciesBuilder{ID: new(uuid.New()), ScientificName: new("Ulmus minor"), Catalan: new("Om"), English: new("Field elm")}.Build()
@@ -260,33 +225,35 @@ func TestListSpecies_Handle(t *testing.T) {
 		name, locale  string
 		query         cqs.Query
 		findErr       error
-		selectedErr   error
+		countErr      error
 		expectedNames []string
 		expectedErr   error
 	}{
 		{name: "an invalid query", query: otherQuery{}, expectedErr: cqs.InvalidQueryError{}},
 		{name: "a failing catalog", query: app.ListSpeciesQuery{Locale: "ca"}, findErr: errTest, expectedErr: errTest},
-		{name: "a failing selection", query: app.ListSpeciesQuery{Locale: "ca"}, selectedErr: errTest, expectedErr: errTest},
+		{name: "a failing tree count", query: app.ListSpeciesQuery{Locale: "ca"}, countErr: errTest, expectedErr: errTest},
 		{name: "the Catalan locale", query: app.ListSpeciesQuery{Locale: "ca"}, expectedNames: []string{"alzina", "Auró japonès", "Om"}},
 		{name: "the English locale", query: app.ListSpeciesQuery{Locale: "en"}, expectedNames: []string{"Field elm", "Holm oak", "Japanese maple"}},
 	}
 	for _, tt := range tests {
 		t.Run(`Given `+tt.name+`,
 		when Handle method is called,
-		then it returns the catalog sorted by name with the user selection`, func(t *testing.T) {
+		then it returns the catalog sorted by name with the species of the active trees of the user`, func(t *testing.T) {
 			t.Parallel()
 			userID := uuid.New()
 			repo := &SpeciesRepositoryMock{
-				FindAllFunc:      func(context.Context) ([]*species.Species, error) { return all, tt.findErr },
-				FindSelectedFunc: func(context.Context, uuid.UUID) ([]uuid.UUID, error) { return []uuid.UUID{auro.ID()}, tt.selectedErr },
+				FindAllFunc: func(context.Context) ([]*species.Species, error) { return all, tt.findErr },
 			}
+			trees := &TreeRepositoryMock{CountActiveBySpeciesFunc: func(context.Context, uuid.UUID) (map[uuid.UUID]int, error) {
+				return map[uuid.UUID]int{om.ID(): 3}, tt.countErr
+			}}
 			query := tt.query
 			if q, ok := query.(app.ListSpeciesQuery); ok {
 				q.UserID = userID
 				query = q
 			}
 
-			result, err := app.NewListSpecies(repo, tracer()).Handle(t.Context(), query)
+			result, err := app.NewListSpecies(repo, trees, tracer()).Handle(t.Context(), query)
 
 			if tt.expectedErr != nil {
 				requireError(t, tt.expectedErr, err)
@@ -298,10 +265,13 @@ func TestListSpecies_Handle(t *testing.T) {
 			names := make([]string, 0, len(views))
 			for _, v := range views {
 				names = append(names, v.Name)
-				require.Equal(t, v.ID == auro.ID(), v.Selected)
+				require.Equal(t, v.ID == om.ID(), v.Mine)
+				if v.ID == om.ID() {
+					require.Equal(t, 3, v.ActiveTrees)
+				}
 			}
 			require.Equal(t, tt.expectedNames, names)
-			require.Equal(t, userID, repo.FindSelectedCalls()[0].UserID)
+			require.Equal(t, userID, trees.CountActiveBySpeciesCalls()[0].OwnerID)
 		})
 	}
 }

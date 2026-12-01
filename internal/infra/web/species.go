@@ -13,8 +13,6 @@ import (
 
 const (
 	pageSpecies   = "species"
-	speciesSaved  = "1"
-	speciesField  = "species"
 	adminBasePath = "/admin/species"
 )
 
@@ -24,13 +22,9 @@ type speciesGroup struct {
 }
 
 type speciesPageData struct {
-	Groups   []speciesGroup
-	Selected int
-	Saved    string
-	Error    string
+	Groups []speciesGroup
+	Mine   int
 }
-
-func (d *speciesPageData) setError(message string) { d.Error = message }
 
 func (a *server) findAllSpecies(r *http.Request) ([]app.SpeciesView, error) {
 	u, _ := currentUser(r.Context())
@@ -45,7 +39,7 @@ func (a *server) findAllSpecies(r *http.Request) ([]app.SpeciesView, error) {
 	return views, nil
 }
 
-func groupSpecies(views []app.SpeciesView) (groups []speciesGroup, selected int) {
+func groupSpecies(views []app.SpeciesView) (groups []speciesGroup, mine int) {
 	groups = make([]speciesGroup, 0, len(species.Groups))
 	for _, g := range species.Groups {
 		group := speciesGroup{Key: g.String()}
@@ -54,57 +48,26 @@ func groupSpecies(views []app.SpeciesView) (groups []speciesGroup, selected int)
 				continue
 			}
 			group.Items = append(group.Items, views[i])
-			if views[i].Selected {
-				selected++
+			if views[i].Mine {
+				mine++
 			}
 		}
 		if len(group.Items) > 0 {
 			groups = append(groups, group)
 		}
 	}
-	return groups, selected
+	return groups, mine
 }
 
 func (a *server) speciesPage(w http.ResponseWriter, r *http.Request) {
-	data := &speciesPageData{}
-	if r.URL.Query().Get("saved") == speciesSaved {
-		data.Saved = localizerFrom(r.Context()).T("species.saved")
-	}
-	a.renderSpecies(w, r, http.StatusOK, data)
-}
-
-func (a *server) renderSpecies(w http.ResponseWriter, r *http.Request, status int, data *speciesPageData) {
 	views, err := a.findAllSpecies(r)
 	if err != nil {
 		a.fail(w, r, "Error listing species", err)
 		return
 	}
-	data.Groups, data.Selected = groupSpecies(views)
-	a.render(w, r, status, &view{Template: "species.html", Page: pageSpecies, TitleKey: "species.title", Data: data})
-}
-
-func (a *server) selectSpecies(w http.ResponseWriter, r *http.Request) {
-	if err := r.ParseForm(); err != nil {
-		http.Error(w, "invalid form", http.StatusBadRequest)
-		return
-	}
-	u, _ := currentUser(r.Context())
-	ids := make([]uuid.UUID, 0, len(r.PostForm[speciesField]))
 	data := &speciesPageData{}
-	for _, value := range r.PostForm[speciesField] {
-		id, err := uuid.Parse(value)
-		if err != nil {
-			data.Error = localizerFrom(r.Context()).T("error.species.unknown")
-			a.renderSpecies(w, r, http.StatusUnprocessableEntity, data)
-			return
-		}
-		ids = append(ids, id)
-	}
-	if _, err := a.opts.Commands.Handle(r.Context(), app.SelectSpeciesCmd{UserID: u.ID, SpeciesIDs: ids, At: time.Now()}); err != nil {
-		a.formError(w, r, err, data, func(status int) { a.renderSpecies(w, r, status, data) })
-		return
-	}
-	http.Redirect(w, r, "/species?saved="+speciesSaved, http.StatusSeeOther)
+	data.Groups, data.Mine = groupSpecies(views)
+	a.render(w, r, http.StatusOK, &view{Template: "species.html", Page: pageSpecies, TitleKey: "species.title", Data: data})
 }
 
 func (a *server) requireAdmin(next http.Handler) http.Handler {

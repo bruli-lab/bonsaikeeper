@@ -189,7 +189,7 @@ func (a *server) renderTreeForm(w http.ResponseWriter, r *http.Request, status i
 	}
 	for i := range speciesViews {
 		choice := speciesChoice{ID: speciesViews[i].ID.String(), Name: speciesViews[i].Name, Selected: speciesViews[i].ID.String() == form.Input.SpeciesID}
-		if speciesViews[i].Selected {
+		if speciesViews[i].Mine {
 			form.MySpecies = append(form.MySpecies, choice)
 			continue
 		}

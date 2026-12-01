@@ -138,7 +138,7 @@ func TestHandler_TreePage(t *testing.T) {
 
 func TestHandler_TreeForm(t *testing.T) {
 	t.Parallel()
-	t.Run(`Given a user with selected species,
+	t.Run(`Given a user with active trees of a species,
 	when the new tree form is requested,
 	then it offers the own species first and active as status`, func(t *testing.T) {
 		t.Parallel()
@@ -147,7 +147,7 @@ func TestHandler_TreeForm(t *testing.T) {
 
 		require.Equal(t, http.StatusOK, resp.StatusCode)
 		require.Regexp(t, `(?s)label="Les meves espècies">\s*<option value="`+kotobuki.ID.String()+`">`, resp.Body)
-		require.Regexp(t, `(?s)label="Altres espècies \(s&#39;afegiran a les teves\)">\s*<option value="`+nejikan.ID.String()+`">`, resp.Body)
+		require.Regexp(t, `(?s)label="Altres espècies">\s*<option value="`+nejikan.ID.String()+`">`, resp.Body)
 		require.Contains(t, resp.Body, `<option value="active" selected>Actiu</option>`)
 		require.Regexp(t, `max="\d{4}-\d{2}-\d{2}"`, resp.Body)
 	})

@@ -17,6 +17,13 @@ document.addEventListener("submit", event => {
     }
 });
 
+const isMine = (item, checkbox) => {
+    if (item.dataset.mine !== undefined) {
+        return item.dataset.mine === "true";
+    }
+    return checkbox ? checkbox.checked : true;
+};
+
 const capitalize = value => value.charAt(0).toUpperCase() + value.slice(1);
 
 const fold = value => value.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
@@ -37,7 +44,7 @@ function applyFilters() {
             const text = item.dataset.foldedText ??= fold(item.dataset.filterText);
             const checkbox = item.querySelector("input[type=checkbox]");
             const show = terms.every(term => text.includes(term))
-                && !(onlySelected?.checked && checkbox && !checkbox.checked)
+                && !(onlySelected?.checked && !isMine(item, checkbox))
                 && selects.every(select => item.dataset["filter" + capitalize(select.dataset.filterSelect)] === select.value);
             item.hidden = !show;
             groupVisible += show ? 1 : 0;

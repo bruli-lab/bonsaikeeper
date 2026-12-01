@@ -23,7 +23,8 @@ type SpeciesView struct {
 	Family         string
 	Group          string
 	Foliage        string
-	Selected       bool
+	Mine           bool
+	ActiveTrees    int
 }
 
 func (in *SpeciesInput) details() (species.Details, error) {

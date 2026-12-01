@@ -52,9 +52,6 @@ func (u UpdateTree) Handle(ctx context.Context, cmd cqs.Command) ([]event.Event,
 	if err = u.writer.trees.Update(ctx, t); err != nil {
 		return nil, recordError(span, err)
 	}
-	if err = u.writer.selectSpecies(ctx, co.OwnerID, details.SpeciesID, co.At); err != nil {
-		return nil, recordError(span, err)
-	}
 	span.SetStatus(codes.Ok, "tree updated")
 	return nil, nil
 }

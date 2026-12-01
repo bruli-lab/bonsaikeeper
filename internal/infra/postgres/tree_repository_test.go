@@ -47,6 +47,15 @@ func TestTreeRepository(t *testing.T) {
 		trees, err = repo.FindByOwner(t.Context(), other)
 		require.NoError(t, err)
 		require.Empty(t, trees)
+		deadPine := fixtures.TreeBuilder{ID: new(uuid.New()), OwnerID: &owner, SpeciesID: &kotobuki, Name: new("Pi mort"), Status: new(tree.Dead)}.Build()
+		require.NoError(t, repo.Add(t.Context(), deadPine))
+		require.NoError(t, repo.Add(t.Context(), fixtures.TreeBuilder{ID: new(uuid.New()), OwnerID: &owner, SpeciesID: &kotobuki, Name: new("Pi petit")}.Build()))
+		counts, err := repo.CountActiveBySpecies(t.Context(), owner)
+		require.NoError(t, err)
+		require.Equal(t, map[uuid.UUID]int{nejikan: 1, kotobuki: 2}, counts)
+		counts, err = repo.CountActiveBySpecies(t.Context(), other)
+		require.NoError(t, err)
+		require.Empty(t, counts)
 
 		later := fixtures.CreatedAt.Add(time.Hour)
 		details := fixtures.TreeBuilder{SpeciesID: &kotobuki, Name: new("Kotobuki"), Status: new(tree.Sold), Source: new(tree.UnknownSource), Notes: new("")}.Details()
@@ -81,28 +90,5 @@ func TestTreeRepository(t *testing.T) {
 		_, err := repo.FindByID(t.Context(), uuid.New())
 		require.ErrorIs(t, err, tree.ErrNotFound)
 		require.ErrorIs(t, speciesRepo.Delete(t.Context(), speciesID), species.ErrInUse)
-	})
-}
-
-func TestSpeciesRepository_AddToSelection(t *testing.T) {
-	t.Parallel()
-	t.Run(`Given a user,
-	when a species is added to the selection twice and an unknown one once,
-	then the selection keeps it once and the unknown one fails`, func(t *testing.T) {
-		t.Parallel()
-		pool := newPool(t)
-		repo := postgres.NewSpeciesRepository(pool, tracer())
-		owner, _ := addUsers(t, pool)
-		all, err := repo.FindAll(t.Context())
-		require.NoError(t, err)
-		nejikan := findByScientificName(t, all, "Punica granatum 'Nejikan'").ID()
-
-		require.NoError(t, repo.AddToSelection(t.Context(), owner, nejikan, fixtures.CreatedAt))
-		require.NoError(t, repo.AddToSelection(t.Context(), owner, nejikan, fixtures.CreatedAt))
-		require.ErrorIs(t, repo.AddToSelection(t.Context(), owner, uuid.New(), fixtures.CreatedAt), species.ErrNotFound)
-
-		selected, err := repo.FindSelected(t.Context(), owner)
-		require.NoError(t, err)
-		require.Equal(t, []uuid.UUID{nejikan}, selected)
 	})
 }

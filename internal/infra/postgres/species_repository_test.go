@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/species"
-	"github.com/bruli-lab/bonsaiKeeper/internal/domain/user"
 	"github.com/bruli-lab/bonsaiKeeper/internal/fixtures"
 	"github.com/bruli-lab/bonsaiKeeper/internal/infra/postgres"
 	"github.com/google/uuid"
@@ -89,44 +88,5 @@ func TestSpeciesRepository(t *testing.T) {
 		require.ErrorIs(t, repo.Update(t.Context(), om), species.ErrScientificNameInUse)
 		require.ErrorIs(t, repo.Update(t.Context(), fixtures.SpeciesBuilder{ID: new(uuid.New())}.Build()), species.ErrNotFound)
 		require.ErrorIs(t, repo.Delete(t.Context(), uuid.New()), species.ErrNotFound)
-	})
-
-	t.Run(`Given a user and the seeded catalog,
-	when the selection of the user is replaced,
-	then it keeps only the selected species and rejects unknown ones`, func(t *testing.T) {
-		t.Parallel()
-		pool := newPool(t)
-		repo := postgres.NewSpeciesRepository(pool, tracer())
-		owner := fixtures.UserBuilder{}.Build()
-		require.NoError(t, postgres.NewUserRepository(pool, tracer()).Add(t.Context(), owner))
-		other := fixtures.UserBuilder{ID: new(uuid.New()), Email: new("anna@example.com"), Role: new(user.RoleMember)}.Build()
-		require.NoError(t, postgres.NewUserRepository(pool, tracer()).Add(t.Context(), other))
-		all, err := repo.FindAll(t.Context())
-		require.NoError(t, err)
-		pine, elm := all[0].ID(), all[1].ID()
-		at := fixtures.CreatedAt
-
-		selected, err := repo.FindSelected(t.Context(), owner.ID())
-		require.NoError(t, err)
-		require.Empty(t, selected)
-
-		require.NoError(t, repo.ReplaceSelection(t.Context(), owner.ID(), []uuid.UUID{pine, elm}, at))
-		require.NoError(t, repo.ReplaceSelection(t.Context(), other.ID(), []uuid.UUID{pine}, at))
-		selected, err = repo.FindSelected(t.Context(), owner.ID())
-		require.NoError(t, err)
-		require.ElementsMatch(t, []uuid.UUID{pine, elm}, selected)
-
-		require.NoError(t, repo.ReplaceSelection(t.Context(), owner.ID(), []uuid.UUID{elm}, at))
-		require.ErrorIs(t, repo.ReplaceSelection(t.Context(), owner.ID(), []uuid.UUID{pine, uuid.New()}, at), species.ErrNotFound)
-		selected, err = repo.FindSelected(t.Context(), owner.ID())
-		require.NoError(t, err)
-		require.Equal(t, []uuid.UUID{elm}, selected)
-
-		require.ErrorIs(t, repo.Delete(t.Context(), pine), species.ErrInUse)
-		require.NoError(t, repo.ReplaceSelection(t.Context(), other.ID(), nil, at))
-		require.NoError(t, repo.Delete(t.Context(), pine))
-		selected, err = repo.FindSelected(t.Context(), other.ID())
-		require.NoError(t, err)
-		require.Empty(t, selected)
 	})
 }

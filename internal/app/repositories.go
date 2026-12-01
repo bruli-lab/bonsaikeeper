@@ -42,9 +42,6 @@ type SpeciesRepository interface {
 	Add(ctx context.Context, s *species.Species) error
 	Update(ctx context.Context, s *species.Species) error
 	Delete(ctx context.Context, id uuid.UUID) error
-	FindSelected(ctx context.Context, userID uuid.UUID) ([]uuid.UUID, error)
-	ReplaceSelection(ctx context.Context, userID uuid.UUID, speciesIDs []uuid.UUID, at time.Time) error
-	AddToSelection(ctx context.Context, userID, speciesID uuid.UUID, at time.Time) error
 }
 
 type ProductRepository interface {
@@ -59,6 +56,7 @@ type ProductRepository interface {
 
 type TreeRepository interface {
 	FindByOwner(ctx context.Context, ownerID uuid.UUID) ([]*tree.Tree, error)
+	CountActiveBySpecies(ctx context.Context, ownerID uuid.UUID) (map[uuid.UUID]int, error)
 	FindByID(ctx context.Context, id uuid.UUID) (*tree.Tree, error)
 	Add(ctx context.Context, t *tree.Tree) error
 	Update(ctx context.Context, t *tree.Tree) error

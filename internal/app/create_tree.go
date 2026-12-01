@@ -50,9 +50,6 @@ func (c CreateTree) Handle(ctx context.Context, cmd cqs.Command) ([]event.Event,
 	if err = c.writer.trees.Add(ctx, t); err != nil {
 		return nil, recordError(span, err)
 	}
-	if err = c.writer.selectSpecies(ctx, co.OwnerID, details.SpeciesID, co.At); err != nil {
-		return nil, recordError(span, err)
-	}
 	span.SetStatus(codes.Ok, "tree created")
 	return nil, nil
 }

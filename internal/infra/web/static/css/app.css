@@ -431,7 +431,8 @@ body {
     height: 1.2rem;
 }
 
-.bk-species:has(input:checked) {
+.bk-species:has(input:checked),
+.bk-species-mine {
     border-color: var(--bk-moss);
     background: var(--bk-moss-soft);
 }
@@ -685,4 +686,13 @@ body {
 .bk-coming {
     margin-top: 1rem;
     font-size: .9rem;
+}
+
+div.bk-species {
+    cursor: default;
+}
+
+.bk-species-trees {
+    font-size: .8rem;
+    color: var(--bk-moss);
 }

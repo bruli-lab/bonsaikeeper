@@ -101,10 +101,6 @@ func (w treeWriter) prepare(ctx context.Context, ownerID uuid.UUID, input *TreeI
 	return details, at.In(owner.Timezone().Location()), nil
 }
 
-func (w treeWriter) selectSpecies(ctx context.Context, ownerID, speciesID uuid.UUID, at time.Time) error {
-	return w.species.AddToSelection(ctx, ownerID, speciesID, at)
-}
-
 func findOwnTree(ctx context.Context, trees TreeRepository, id, ownerID uuid.UUID) (*tree.Tree, error) {
 	t, err := trees.FindByID(ctx, id)
 	if err != nil {
