@@ -10,7 +10,7 @@
 {{with $d.Saved}}<div class="alert alert-success" role="status"><i class="bi bi-check-circle" aria-hidden="true"></i> {{.}}</div>{{end}}
 {{template "alert" $d.Error}}
 <div class="bk-tree-layout">
-    {{with $d.Cover}}<a class="bk-cover" href="/trees/{{$t.ID}}/photos/{{.ID}}">
+    {{with $d.Cover}}<a class="bk-cover" href="/trees/{{$t.ID}}/photos/{{.ID}}" data-gallery-open="{{.ID}}">
         <img src="/photos/{{.ID}}/medium" width="{{.MediumWidth}}" height="{{.MediumHeight}}" alt="{{$.T "photos.alt" $t.Name .Date}}">
     </a>{{end}}
     <section class="bk-panel bk-form-panel">
@@ -25,7 +25,9 @@
         </dl>
     </section>
 </div>
-<section class="bk-photos" id="photos" aria-labelledby="photos-title">
+<section class="bk-photos" id="photos" aria-labelledby="photos-title" data-gallery
+         data-close="{{.T "photos.gallery.close"}}" data-zoom="{{.T "photos.gallery.zoom"}}" data-prev="{{.T "photos.gallery.prev"}}"
+         data-next="{{.T "photos.gallery.next"}}" data-error="{{.T "photos.gallery.error"}}" data-details="{{.T "photos.gallery.details"}}">
     <div class="bk-section-header">
         <h2 id="photos-title">{{.T "photos.title"}} <span class="bk-count">{{$d.Count}}</span></h2>
         {{if ge $d.Count 2}}<a class="btn btn-sm btn-outline-secondary" href="/trees/{{$t.ID}}/compare"><i class="bi bi-layout-split" aria-hidden="true"></i> {{.T "photos.compare"}}</a>{{end}}
@@ -47,7 +49,8 @@
         <h3 id="year-{{.Year}}">{{.Year}}</h3>
         <ul class="bk-photo-grid">
             {{range .Photos}}<li>
-                <a class="bk-photo" href="/trees/{{$t.ID}}/photos/{{.ID}}">
+                <a class="bk-photo" href="/trees/{{$t.ID}}/photos/{{.ID}}" data-photo="{{.ID}}" data-pswp-src="/photos/{{.ID}}/medium"
+                   data-pswp-width="{{.MediumWidth}}" data-pswp-height="{{.MediumHeight}}" data-date="{{.Date}}" data-caption="{{.Caption}}">
                     <img src="/photos/{{.ID}}/thumb" width="{{.ThumbWidth}}" height="{{.ThumbHeight}}" loading="lazy" alt="{{$.T "photos.alt" $t.Name .Date}}">
                     <span class="bk-photo-meta">
                         <span>{{.Date}}</span>
@@ -60,6 +63,12 @@
     </section>
     {{end}}
 </section>
+{{if $d.Years}}
+<link href="https://cdn.jsdelivr.net/npm/photoswipe@5.4.4/dist/photoswipe.css" rel="stylesheet" integrity="sha384-IfxC36XL/toUyJ939C73PcgMuRzAZuIzZxE38drsmO5p6jD7ei+Zx/1oA/0l8ysE" crossorigin="anonymous">
+<script src="https://cdn.jsdelivr.net/npm/photoswipe@5.4.4/dist/umd/photoswipe.umd.min.js" integrity="sha384-k8EKyYcONphQ7zH4cQ0888JapXwrLTXQl/Ue1/jYgjVYahln1NWpnt2S4IC56LNh" crossorigin="anonymous" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/photoswipe@5.4.4/dist/umd/photoswipe-lightbox.umd.min.js" integrity="sha384-IiBVbUz6+U+Tbm/ijO2P0XRwcVzNfrMzloNLkrqHkbi6w5H0v6ie4fI9BIO4SwdK" crossorigin="anonymous" defer></script>
+<script src="{{asset "js/gallery.js"}}" defer></script>
+{{end}}
 <p class="bk-page-intro bk-coming"><i class="bi bi-journal-text" aria-hidden="true"></i> {{.T "trees.coming"}}</p>
 <form method="post" action="/trees/{{$t.ID}}/delete" class="bk-danger-zone" data-confirm="{{.T "trees.delete_confirm"}}">
     <button type="submit" class="btn btn-outline-danger"><i class="bi bi-trash" aria-hidden="true"></i> {{.T "trees.delete"}}</button>

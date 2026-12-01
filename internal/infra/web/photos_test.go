@@ -110,6 +110,14 @@ func TestHandler_TreePagePhotos(t *testing.T) {
 		require.Contains(t, resp.Body, `<img src="/photos/`+middlePhoto.ID.String()+`/thumb" width="360" height="480" loading="lazy"`)
 		require.Contains(t, resp.Body, `href="`+photoURL(olderPhoto.ID)+`"`)
 		require.Contains(t, resp.Body, "Just bought")
+		require.Contains(t, resp.Body, `data-photo="`+middlePhoto.ID.String()+`" data-pswp-src="/photos/`+middlePhoto.ID.String()+`/medium"`)
+		require.Contains(t, resp.Body, `data-pswp-width="1200" data-pswp-height="1600" data-date="10/09/2025" data-caption="">`)
+		require.Contains(t, resp.Body, `data-caption="Just bought"`)
+		require.Contains(t, resp.Body, `href="`+photoURL(newerPhoto.ID)+`" data-gallery-open="`+newerPhoto.ID.String()+`"`)
+		require.Contains(t, resp.Body, `data-gallery`)
+		require.Contains(t, resp.Body, `data-next="Foto següent"`)
+		require.Contains(t, resp.Body, "photoswipe@5.4.4/dist/umd/photoswipe-lightbox.umd.min.js")
+		require.Contains(t, resp.Body, "/static/js/gallery.js?v=")
 		require.Equal(t, 1, strings.Count(resp.Body, "bi-star-fill"))
 		require.Contains(t, resp.Body, `action="`+treePath("/photos")+`" enctype="multipart/form-data"`)
 		require.Contains(t, resp.Body, `data-max-bytes="`+strconv.Itoa(photo.MaxBytes)+`"`)
@@ -132,6 +140,7 @@ func TestHandler_TreePagePhotos(t *testing.T) {
 		require.Contains(t, resp.Body, "Encara no hi ha cap foto d&#39;aquest arbre.")
 		require.NotContains(t, resp.Body, "/compare")
 		require.NotContains(t, resp.Body, "bk-cover")
+		require.NotContains(t, resp.Body, "photoswipe")
 	})
 }
 
