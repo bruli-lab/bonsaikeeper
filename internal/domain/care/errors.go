@@ -16,6 +16,7 @@ var (
 	ErrInvalidNotes     = errors.New("invalid application notes")
 	ErrInvalidSpecies   = errors.New("invalid application species")
 	ErrNoTrees          = errors.New("no active trees for the application")
+	ErrInvalidTrees     = errors.New("the chosen trees are not among the trees of the application")
 	ErrNotFound         = errors.New("application not found")
 	ErrInvalidRepeat    = errors.New("invalid schedule repetition")
 	ErrInvalidRepeatEnd = errors.New("invalid end of the schedule repetition")

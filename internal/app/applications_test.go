@@ -271,12 +271,22 @@ func TestLogApplication_Handle(t *testing.T) {
 func TestUpdateApplication_Handle(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
-		name        string
-		cmd         cqs.Command
-		errs        careErrs
-		expectedErr error
+		name          string
+		cmd           cqs.Command
+		errs          careErrs
+		expectedErr   error
+		expectedTrees []uuid.UUID
 	}{
 		{name: "an invalid command", cmd: otherCmd{}, expectedErr: cqs.InvalidCommandError{}},
+		{
+			name: "some of its trees", cmd: app.UpdateApplicationCmd{Input: validCare, TreeIDs: []uuid.UUID{balconyOlive}},
+			errs: careErrs{stored: fixtures.ApplicationBuilder{
+				ID: &firstApplied, OwnerID: &careOwnerID, TreeIDs: new([]uuid.UUID{bigJuniper, balconyOlive}),
+			}.Build()},
+			expectedTrees: []uuid.UUID{balconyOlive},
+		},
+		{name: "none of its trees", cmd: app.UpdateApplicationCmd{Input: validCare, TreeIDs: []uuid.UUID{}}, expectedErr: care.ErrInvalidTrees},
+		{name: "a tree it does not have", cmd: app.UpdateApplicationCmd{Input: validCare, TreeIDs: []uuid.UUID{bigJuniper}}, expectedErr: care.ErrInvalidTrees},
 		{name: "an unknown application", cmd: app.UpdateApplicationCmd{Input: validCare}, errs: careErrs{find: care.ErrNotFound}, expectedErr: care.ErrNotFound},
 		{
 			name: "an application of another user", cmd: app.UpdateApplicationCmd{Input: validCare},
@@ -318,7 +328,11 @@ func TestUpdateApplication_Handle(t *testing.T) {
 			require.Equal(t, []uuid.UUID{calciumID}, care.ProductIDs(saved.Details().Products))
 			require.Equal(t, "2026-12-01", saved.Details().AppliedOn.String())
 			require.Equal(t, product.Watering, saved.Details().Method)
-			require.Equal(t, []uuid.UUID{uuid.MustParse("5d1e3f5a-7b9c-4d1e-8f2a-4b6c8d0e2f4a")}, saved.TreeIDs())
+			expectedTrees := tt.expectedTrees
+			if expectedTrees == nil {
+				expectedTrees = []uuid.UUID{uuid.MustParse("5d1e3f5a-7b9c-4d1e-8f2a-4b6c8d0e2f4a")}
+			}
+			require.Equal(t, expectedTrees, saved.TreeIDs())
 			require.True(t, now.Equal(saved.UpdatedAt()))
 		})
 	}

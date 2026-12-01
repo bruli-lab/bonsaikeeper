@@ -42,7 +42,7 @@ func TestSchedules(t *testing.T) {
 		anna.Post(t, app.BaseURL+"/register", url.Values{"name": {"Anna"}, "email": {"anna@example.com"}, "password": {ownerPassword}})
 		form := owner.Get(t, app.BaseURL+"/trees/new").Body
 		juniper, olive := speciesOption(t, form, "Savina pudenta"), speciesOption(t, form, "Ullastre")
-		addTree(t, owner, app, "Savina gran", juniper, "active")
+		bigJuniper := addTree(t, owner, app, "Savina gran", juniper, "active")
 		balconyOlive := addTree(t, owner, app, "Ullastre del balcó", olive, "active")
 		day := today(t)
 		date := func(days int) string { return day.AddDate(0, 0, days).Format(time.DateOnly) }
@@ -91,6 +91,17 @@ func TestSchedules(t *testing.T) {
 		require.NotContains(t, page.Body, "bk-postponed")
 		page = owner.Get(t, app.BaseURL+"/trees/"+newJuniper)
 		require.Contains(t, treeApplications(page.Body), "Calci")
+
+		page = owner.Get(t, scheduleURL)
+		require.Contains(t, page.Body, "Arbres que la reben (2)")
+		require.Contains(t, page.Body, `id="done-tree-`+bigJuniper+`" value="`+bigJuniper+`" checked>`)
+		page = owner.Post(t, scheduleURL+"/done", url.Values{"done_on": {date(0)}, "back": {"schedule"}, "trees_listed": {"true"}})
+		require.Equal(t, http.StatusUnprocessableEntity, page.Status)
+		require.Contains(t, page.Body, "Deixa marcat com a mínim un dels arbres de la llista.")
+		page = owner.Post(t, scheduleURL+"/done", url.Values{"done_on": {date(0)}, "back": {"schedule"}, "trees_listed": {"true"}, "trees": {newJuniper}})
+		require.Equal(t, "/schedules/"+calciumSchedule+"?saved=done", page.Path)
+		require.Contains(t, treeApplications(owner.Get(t, app.BaseURL+"/trees/"+bigJuniper).Body), `Aplicacions <span class="bk-count">2</span>`)
+		require.Contains(t, treeApplications(owner.Get(t, app.BaseURL+"/trees/"+newJuniper).Body), `Aplicacions <span class="bk-count">2</span>`)
 
 		page = owner.Post(t, app.BaseURL+"/applications/new", url.Values{
 			"applied_on": {date(0)}, "product": {sulfatodyo}, "method": {"spray"}, "species": {olive}, "repeat": {"monthly_day"},

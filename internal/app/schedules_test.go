@@ -298,8 +298,18 @@ func TestDoSchedule_Handle(t *testing.T) {
 		expectedErr      error
 		expectedFinished bool
 		expectedNextOn   string
+		expectedTrees    []uuid.UUID
 	}{
 		{name: "an invalid command", cmd: app.LogApplicationCmd{}, expectedErr: cqs.InvalidCommandError{}},
+		{
+			name: "some of the trees", cmd: app.DoScheduleCmd{ID: scheduleID, DoneOn: "2026-12-01", TreeIDs: []uuid.UUID{balconyOlive, smallJuniper}},
+			expectedNextOn: "2026-12-12", expectedTrees: []uuid.UUID{smallJuniper, balconyOlive},
+		},
+		{name: "no tree", cmd: app.DoScheduleCmd{ID: scheduleID, DoneOn: "2026-12-01", TreeIDs: []uuid.UUID{}}, expectedErr: care.ErrInvalidTrees},
+		{
+			name: "a tree that is not active", cmd: app.DoScheduleCmd{ID: scheduleID, DoneOn: "2026-12-01", TreeIDs: []uuid.UUID{bigJuniper, uuid.New()}},
+			expectedErr: care.ErrInvalidTrees,
+		},
 		{name: "an unknown schedule", cmd: app.DoScheduleCmd{ID: uuid.New(), DoneOn: "2026-12-01"}, expectedErr: care.ErrScheduleNotFound},
 		{name: "an invalid date", cmd: app.DoScheduleCmd{ID: scheduleID, DoneOn: "1/12/2026"}, expectedErr: care.ErrInvalidAppliedOn},
 		{
@@ -367,7 +377,11 @@ func TestDoSchedule_Handle(t *testing.T) {
 			}
 			require.Equal(t, expectedOn, d.AppliedOn.String())
 			require.Equal(t, []uuid.UUID{juniperID, oliveID}, call.A.SpeciesIDs())
-			require.Equal(t, []uuid.UUID{bigJuniper, smallJuniper, balconyOlive}, call.A.TreeIDs())
+			expectedTrees := tt.expectedTrees
+			if expectedTrees == nil {
+				expectedTrees = []uuid.UUID{bigJuniper, smallJuniper, balconyOlive}
+			}
+			require.Equal(t, expectedTrees, call.A.TreeIDs())
 		})
 	}
 }

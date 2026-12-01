@@ -26,7 +26,14 @@
         <div>
             <p class="form-label">{{.T "applications.applied_to"}}</p>
             <p class="bk-application-species"><i class="bi bi-flower1" aria-hidden="true"></i> {{range $i, $s := $f.View.Species}}{{if $i}}, {{end}}{{$s.Name}}{{end}}</p>
-            <ul class="bk-application-tree-list">{{range $f.View.Trees}}<li><a href="/trees/{{.ID}}">{{.Name}}</a></li>{{else}}<li>{{$.T "applications.no_trees_left"}}</li>{{end}}</ul>
+            {{if $f.Trees}}<input type="hidden" name="trees_listed" value="true">
+            <div class="bk-tree-checks" role="group" aria-label="{{.T "field.trees"}}">
+                {{range $f.Trees}}<div class="form-check">
+                    <input class="form-check-input" type="checkbox" name="trees" id="tree-{{.ID}}" value="{{.ID}}"{{if .Checked}} checked{{end}}>
+                    <label class="form-check-label" for="tree-{{.ID}}">{{.Name}}</label> <a href="/trees/{{.ID}}" class="bk-tree-link" aria-label="{{.Name}}"><i class="bi bi-box-arrow-up-right" aria-hidden="true"></i></a>
+                </div>{{end}}
+            </div>
+            {{else}}<ul class="bk-application-tree-list"><li>{{$.T "applications.no_trees_left"}}</li></ul>{{end}}
             <div class="form-text">{{.T "applications.trees_fixed"}}</div>
         </div>
         {{else}}

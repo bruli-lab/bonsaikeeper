@@ -1352,3 +1352,23 @@ div.bk-species {
 .bk-no-care {
     color: var(--bk-bark);
 }
+
+.bk-tree-checks {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 1.25rem;
+    margin-bottom: 0.25rem;
+}
+
+.bk-tree-link {
+    font-size: 0.8rem;
+}
+
+.bk-done-trees {
+    flex-basis: 100%;
+}
+
+.bk-done-trees summary {
+    cursor: pointer;
+    color: var(--bk-muted, inherit);
+}

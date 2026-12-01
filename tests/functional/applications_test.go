@@ -133,14 +133,26 @@ func TestApplications(t *testing.T) {
 		require.Contains(t, page.Body, `name="dose" value="2 ml/L"`)
 		require.Contains(t, page.Body, `<option value="spray" selected>`)
 		require.Contains(t, page.Body, ">Foliar.</textarea>")
-		require.Contains(t, page.Body, ">Savina gran</a></li>")
-		require.Contains(t, page.Body, ">Ullastre del balcó</a></li>")
+		require.Contains(t, page.Body, ">Savina gran</label>")
+		require.Contains(t, page.Body, ">Ullastre del balcó</label>")
 		tomorrow := day.AddDate(0, 0, 1).Format(time.DateOnly)
 		page = owner.Post(t, app.BaseURL+"/applications/"+calciumApplication, url.Values{
 			"applied_on": {tomorrow}, "product": {calcium}, "method": {"spray"}, "dose": {"2 ml/L"}, "notes": {"Foliar."},
 		})
 		require.Equal(t, "/applications/"+calciumApplication+"?saved=updated", page.Path)
 		require.Contains(t, page.Body, `name="applied_on" value="`+tomorrow+`"`)
+
+		update := url.Values{
+			"applied_on": {todayDate}, "product": {sulfatodyo, bioRend}, "dose": {"2 g/L", "1 ml/L"}, "method": {"spray"}, "trees_listed": {"true"},
+		}
+		page = owner.Post(t, app.BaseURL+"/applications/"+sulfatodyoApplication, update)
+		require.Equal(t, http.StatusUnprocessableEntity, page.Status)
+		require.Contains(t, page.Body, "Deixa marcat com a mínim un dels arbres de la llista.")
+		update["trees"] = []string{bigJuniper}
+		page = owner.Post(t, app.BaseURL+"/applications/"+sulfatodyoApplication, update)
+		require.Equal(t, "/applications/"+sulfatodyoApplication+"?saved=updated", page.Path)
+		require.NotContains(t, page.Body, "Savina nova")
+		require.Contains(t, treeApplications(owner.Get(t, app.BaseURL+"/trees/"+newJuniper).Body), "Encara no hi ha cap aplicació en aquest arbre.")
 
 		require.Equal(t, http.StatusNotFound, anna.Get(t, app.BaseURL+"/applications/"+calciumApplication).Status)
 		require.Equal(t, http.StatusNotFound, anna.Post(t, app.BaseURL+"/applications/"+calciumApplication+"/delete", url.Values{}).Status)
@@ -153,7 +165,7 @@ func TestApplications(t *testing.T) {
 		owner.Post(t, app.BaseURL+"/trees/"+bigJuniper+"/delete", url.Values{})
 		page = owner.Get(t, app.BaseURL+"/applications/"+calciumApplication)
 		require.NotContains(t, page.Body, "Savina gran")
-		require.Contains(t, page.Body, ">Ullastre del balcó</a></li>")
+		require.Contains(t, page.Body, ">Ullastre del balcó</label>")
 
 		page = owner.Post(t, app.BaseURL+"/applications/"+calciumApplication+"/delete", url.Values{})
 		require.Equal(t, "/applications?saved=deleted", page.Path)

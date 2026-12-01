@@ -150,6 +150,42 @@ func TestRestore(t *testing.T) {
 	})
 }
 
+func TestApplication_KeepTrees(t *testing.T) {
+	t.Parallel()
+	first, second, third := uuid.New(), uuid.New(), uuid.New()
+	tests := []struct {
+		name        string
+		keep        []uuid.UUID
+		expected    []uuid.UUID
+		expectedErr error
+	}{
+		{name: "some of its trees in another order", keep: []uuid.UUID{third, first}, expected: []uuid.UUID{first, third}},
+		{name: "all its trees", keep: []uuid.UUID{first, second, third}, expected: []uuid.UUID{first, second, third}},
+		{name: "no tree", keep: []uuid.UUID{}, expectedErr: care.ErrInvalidTrees},
+		{name: "a tree it does not have", keep: []uuid.UUID{first, uuid.New()}, expectedErr: care.ErrInvalidTrees},
+	}
+	for _, tt := range tests {
+		t.Run(`Given an application of three trees and `+tt.name+`,
+		when KeepTrees method is called,
+		then it keeps the expected trees`, func(t *testing.T) {
+			t.Parallel()
+			a := fixtures.ApplicationBuilder{TreeIDs: new([]uuid.UUID{first, second, third})}.Build()
+
+			err := a.KeepTrees(tt.keep, now)
+
+			if tt.expectedErr != nil {
+				require.ErrorIs(t, err, tt.expectedErr)
+				require.Equal(t, []uuid.UUID{first, second, third}, a.TreeIDs())
+				require.Equal(t, fixtures.CreatedAt, a.UpdatedAt())
+				return
+			}
+			require.NoError(t, err)
+			require.Equal(t, tt.expected, a.TreeIDs())
+			require.Equal(t, now, a.UpdatedAt())
+		})
+	}
+}
+
 func TestApplication_Update(t *testing.T) {
 	t.Parallel()
 	t.Run(`Given an application,

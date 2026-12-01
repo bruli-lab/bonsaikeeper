@@ -104,6 +104,25 @@ func (a *Application) CreatedAt() time.Time { return a.createdAt }
 
 func (a *Application) UpdatedAt() time.Time { return a.updatedAt }
 
+func (a *Application) KeepTrees(treeIDs []uuid.UUID, now time.Time) error {
+	kept := make([]uuid.UUID, 0, len(a.treeIDs))
+	for _, id := range a.treeIDs {
+		if slices.Contains(treeIDs, id) {
+			kept = append(kept, id)
+		}
+	}
+	if len(kept) == 0 {
+		return ErrInvalidTrees
+	}
+	for _, id := range treeIDs {
+		if !slices.Contains(a.treeIDs, id) {
+			return ErrInvalidTrees
+		}
+	}
+	a.treeIDs, a.updatedAt = kept, now
+	return nil
+}
+
 func (a *Application) Update(details *Details, now time.Time) error {
 	if err := details.validate(); err != nil {
 		return err

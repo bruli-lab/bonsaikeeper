@@ -94,6 +94,9 @@ func (r *ApplicationRepository) Update(ctx context.Context, a *care.Application)
 		if tag.RowsAffected() == 0 {
 			return care.ErrNotFound
 		}
+		if _, err = tx.Exec(ctx, "DELETE FROM care_application_trees WHERE application_id = $1 AND NOT (tree_id = ANY($2))", a.ID(), a.TreeIDs()); err != nil {
+			return err
+		}
 		if _, err = tx.Exec(ctx, "DELETE FROM care_application_products WHERE application_id = $1", a.ID()); err != nil {
 			return err
 		}

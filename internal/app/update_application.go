@@ -18,6 +18,7 @@ type UpdateApplicationCmd struct {
 	ID      uuid.UUID
 	OwnerID uuid.UUID
 	Input   ApplicationInput
+	TreeIDs []uuid.UUID
 	At      time.Time
 }
 
@@ -48,6 +49,11 @@ func (u *UpdateApplication) Handle(ctx context.Context, cmd cqs.Command) ([]even
 	}
 	if err = a.Update(&details, now); err != nil {
 		return nil, recordError(span, err)
+	}
+	if co.TreeIDs != nil {
+		if err = a.KeepTrees(co.TreeIDs, now); err != nil {
+			return nil, recordError(span, err)
+		}
 	}
 	if err = u.writer.applications.Update(ctx, a); err != nil {
 		return nil, recordError(span, err)

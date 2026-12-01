@@ -288,12 +288,15 @@ type applicationFormInput struct {
 	Notes     string
 	Species   []string
 	Repeat    repeatFormInput
+	Trees     []string
+	Listed    bool
 }
 
 type applicationForm struct {
 	ID       string
 	Input    applicationFormInput
 	View     *app.ApplicationView
+	Trees    []treeChoice
 	Products productRows
 	Species  []speciesTrees
 	Methods  []product.Method
@@ -314,7 +317,44 @@ func applicationFormInputFrom(r *http.Request) applicationFormInput {
 		Notes:     r.PostFormValue("notes"),
 		Species:   r.PostForm["species"],
 		Repeat:    repeatFormInputFrom(r),
+		Trees:     r.PostForm["trees"],
+		Listed:    r.PostFormValue("trees_listed") == "true",
 	}
+}
+
+type treeChoice struct {
+	ID      string
+	Name    string
+	Checked bool
+}
+
+func treeChoices(trees []app.NamedRef, checked []string) []treeChoice {
+	out := make([]treeChoice, 0, len(trees))
+	for _, t := range trees {
+		out = append(out, treeChoice{ID: t.ID.String(), Name: t.Name, Checked: slices.Contains(checked, t.ID.String())})
+	}
+	return out
+}
+
+func treeIDsOf(trees []app.NamedRef) []string {
+	out := make([]string, 0, len(trees))
+	for _, t := range trees {
+		out = append(out, t.ID.String())
+	}
+	return out
+}
+
+func chosenTrees(listed bool, values []string) []uuid.UUID {
+	if !listed {
+		return nil
+	}
+	out := make([]uuid.UUID, 0, len(values))
+	for _, value := range values {
+		if id, err := uuid.Parse(value); err == nil {
+			out = append(out, id)
+		}
+	}
+	return out
 }
 
 func (in *applicationFormInput) appInput() app.ApplicationInput {
@@ -339,6 +379,9 @@ func (a *server) renderApplicationForm(w http.ResponseWriter, r *http.Request, s
 	if err != nil {
 		a.fail(w, r, "Error listing products", err)
 		return
+	}
+	if form.View != nil {
+		form.Trees = treeChoices(form.View.Trees, form.Input.Trees)
 	}
 	if form.ID == "" {
 		trees, err := a.listTreeViews(r)
@@ -489,6 +532,7 @@ func (a *server) applicationPage(w http.ResponseWriter, r *http.Request) {
 	}
 	form := &applicationForm{ID: v.ID.String(), View: v, Input: applicationFormInput{
 		Products: productDoseInputsOf(v.Products), AppliedOn: v.AppliedOn, Method: v.Method, Notes: v.Notes, Dosing: dosingInputOf(r, v.Recipe),
+		Trees: treeIDsOf(v.Trees), Listed: true,
 	}}
 	if key, found := applicationSavedMessages[r.URL.Query().Get("saved")]; found {
 		form.Saved = localizerFrom(r.Context()).T(key)
@@ -503,7 +547,9 @@ func (a *server) updateApplication(w http.ResponseWriter, r *http.Request) {
 	}
 	u, _ := currentUser(r.Context())
 	form := &applicationForm{ID: v.ID.String(), View: v, Input: applicationFormInputFrom(r)}
-	cmd := app.UpdateApplicationCmd{ID: v.ID, OwnerID: u.ID, Input: form.Input.appInput(), At: time.Now()}
+	cmd := app.UpdateApplicationCmd{
+		ID: v.ID, OwnerID: u.ID, Input: form.Input.appInput(), TreeIDs: chosenTrees(form.Input.Listed, form.Input.Trees), At: time.Now(),
+	}
 	if _, err := a.opts.Commands.Handle(r.Context(), cmd); err != nil {
 		a.applicationCommandError(w, r, err, form)
 		return

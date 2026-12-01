@@ -350,7 +350,7 @@ func TestHandler_ApplicationPage(t *testing.T) {
 		require.Contains(t, resp.Body, `name="dose" value="5 ml/L"`)
 		require.Contains(t, resp.Body, "Aplicada a")
 		require.Contains(t, resp.Body, html.EscapeString(nejikan.Name+", "+kotobuki.Name))
-		require.Contains(t, resp.Body, `<li><a href="/trees/`+balconyPomegranate.ID.String()+`">Magraner del balcó</a></li>`)
+		require.Contains(t, resp.Body, `value="`+balconyPomegranate.ID.String()+`" checked>`)
 		require.NotContains(t, resp.Body, `name="species"`)
 		require.Contains(t, resp.Body, `action="`+applicationPath(sprayed.ID, "/delete")+`"`)
 		query, ok := e.queriesOf(app.FindApplicationQueryName)[0].(app.FindApplicationQuery)
@@ -445,6 +445,45 @@ func TestHandler_UpdateApplication(t *testing.T) {
 		require.Equal(t, sprayed.ID, cmd.ID)
 		require.Equal(t, e.user.ID, cmd.OwnerID)
 		require.Equal(t, app.ApplicationInput{Products: formProducts, AppliedOn: "2026-11-29", Method: "spray", Notes: "Evening."}, cmd.Input)
+		require.Nil(t, cmd.TreeIDs)
+	})
+
+	t.Run(`Given a form with some of the trees ticked,
+	when an application is updated,
+	then it sends the ticked trees`, func(t *testing.T) {
+		t.Parallel()
+		e := newEnv(t, withApplications)
+		form := validApplicationForm()
+		form.Set("trees_listed", "true")
+		form["trees"] = []string{balconyPomegranate.ID.String()}
+
+		resp := e.post(t, applicationPath(sprayed.ID, ""), form, true)
+
+		require.Equal(t, http.StatusSeeOther, resp.StatusCode)
+		cmd, ok := e.commandsOf(app.UpdateApplicationCmdName)[0].(app.UpdateApplicationCmd)
+		require.True(t, ok)
+		require.Equal(t, []uuid.UUID{balconyPomegranate.ID}, cmd.TreeIDs)
+	})
+
+	t.Run(`Given a form with no tree ticked,
+	when the command rejects it,
+	then it shows the form with the error and the trees unticked`, func(t *testing.T) {
+		t.Parallel()
+		e := newEnv(t, func(o *envOptions) {
+			withApplications(o)
+			o.commandErrs[app.UpdateApplicationCmdName] = care.ErrInvalidTrees
+		})
+		form := validApplicationForm()
+		form.Set("trees_listed", "true")
+
+		resp := e.post(t, applicationPath(sprayed.ID, ""), form, true)
+
+		require.Equal(t, http.StatusUnprocessableEntity, resp.StatusCode)
+		require.Contains(t, resp.Body, "Deixa marcat com a mínim un dels arbres de la llista.")
+		require.Contains(t, resp.Body, `value="`+balconyPomegranate.ID.String()+`">`)
+		cmd, ok := e.commandsOf(app.UpdateApplicationCmdName)[0].(app.UpdateApplicationCmd)
+		require.True(t, ok)
+		require.Equal(t, []uuid.UUID{}, cmd.TreeIDs)
 	})
 
 	t.Run(`Given an invalid date,

@@ -365,7 +365,10 @@ func (a *server) doSchedule(w http.ResponseWriter, r *http.Request) {
 		if r.PostFormValue("once") == "true" {
 			saved = "finished"
 		}
-		return app.DoScheduleCmd{ID: id, OwnerID: ownerID, ApplicationID: uuid.New(), DoneOn: r.PostFormValue("done_on"), At: time.Now()}, saved
+		return app.DoScheduleCmd{
+			ID: id, OwnerID: ownerID, ApplicationID: uuid.New(), DoneOn: r.PostFormValue("done_on"),
+			TreeIDs: chosenTrees(r.PostFormValue("trees_listed") == "true", r.PostForm["trees"]), At: time.Now(),
+		}, saved
 	})
 }
 

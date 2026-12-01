@@ -141,6 +141,16 @@ func TestApplicationRepository(t *testing.T) {
 		require.NoError(t, err)
 		require.Equal(t, fertigation, found.Details())
 
+		pair := w.application(t, w.owner, w.soap.ID(), "2026-11-25", []uuid.UUID{w.olive, w.juniper}, []uuid.UUID{w.olive1.ID(), w.bigJuniper.ID()})
+		require.NoError(t, repo.Add(t.Context(), pair))
+		require.NoError(t, pair.KeepTrees([]uuid.UUID{w.olive1.ID()}, later))
+		require.NoError(t, repo.Update(t.Context(), pair))
+		found, err = repo.FindByID(t.Context(), pair.ID())
+		require.NoError(t, err)
+		require.Equal(t, []uuid.UUID{w.olive1.ID()}, found.TreeIDs())
+		require.Equal(t, sorted(w.olive, w.juniper), found.SpeciesIDs())
+		require.NoError(t, repo.Delete(t.Context(), pair.ID()))
+
 		require.NoError(t, postgres.NewTreeRepository(w.pool, tracer()).Delete(t.Context(), w.bigJuniper.ID()))
 		found, err = repo.FindByID(t.Context(), both.ID())
 		require.NoError(t, err)

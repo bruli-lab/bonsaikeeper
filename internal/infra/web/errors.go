@@ -69,6 +69,7 @@ var formErrors = []struct {
 	{err: care.ErrInvalidNotes, key: "error.application.notes"},
 	{err: care.ErrInvalidSpecies, key: "error.application.species"},
 	{err: care.ErrNoTrees, key: "error.application.no_trees"},
+	{err: care.ErrInvalidTrees, key: "error.application.trees"},
 	{err: care.ErrInvalidRepeat, key: "error.schedule.repeat"},
 	{err: care.ErrInvalidRepeatEnd, key: "error.schedule.repeat_end"},
 	{err: care.ErrInvalidNextOn, key: "error.schedule.next_on"},

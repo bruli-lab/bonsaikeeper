@@ -248,6 +248,10 @@ func TestHandler_SchedulePage(t *testing.T) {
 		require.Contains(t, resp.Body, `name="done_on" value="`+dayFrom(t, 0)+`" max="`+dayFrom(t, 0)+`"`)
 		require.Contains(t, resp.Body, `name="to" value="`+dayFrom(t, 1)+`" min="`+dayFrom(t, 0)+`"`)
 		require.Contains(t, resp.Body, `action="`+schedulePath(overdue.ID, "/pause")+`"`)
+		require.Contains(t, resp.Body, `<input type="hidden" name="trees_listed" value="true">`)
+		for _, tr := range overdue.Trees {
+			require.Contains(t, resp.Body, `id="done-tree-`+tr.ID.String()+`" value="`+tr.ID.String()+`" checked>`)
+		}
 		require.Contains(t, resp.Body, `name="next_on" value="`+overdue.DueOn+`"`)
 		require.Contains(t, resp.Body, `<option value="biweekly" data-template="Cada 2 setmanes, el %s" selected>Cada 2 setmanes, el `+
 			weekdayNames[weekdayOn(overdue.DueOn)]+`</option>`)
@@ -345,6 +349,15 @@ func TestHandler_ScheduleActions(t *testing.T) {
 			form:    url.Values{"done_on": {"2026-12-01"}, "once": {"true"}, "back": {"tree:" + balconyPomegranate.ID.String()}},
 			command: app.DoScheduleCmdName, expectedStatus: http.StatusSeeOther, expectedLocation: "/schedules?saved=finished",
 			expectedCommand: app.DoScheduleCmd{ID: overdue.ID, DoneOn: "2026-12-01"},
+		},
+		{
+			name: "a schedule done for some of its trees", path: schedulePath(overdue.ID, "/done"),
+			form: url.Values{
+				"done_on": {"2026-12-01"}, "back": {"agenda"}, "trees_listed": {"true"},
+				"trees": {balconyPomegranate.ID.String(), "not-an-id"},
+			},
+			command: app.DoScheduleCmdName, expectedStatus: http.StatusSeeOther, expectedLocation: "/schedules?saved=done",
+			expectedCommand: app.DoScheduleCmd{ID: overdue.ID, DoneOn: "2026-12-01", TreeIDs: []uuid.UUID{balconyPomegranate.ID}},
 		},
 		{
 			name: "a schedule postponed from a tree", path: schedulePath(overdue.ID, "/postpone"),
@@ -616,6 +629,26 @@ func TestHandler_ScheduleRepeatLabels(t *testing.T) {
 			require.Contains(t, resp.Body, tt.expected)
 		})
 	}
+}
+
+func TestHandler_ScheduleNotes(t *testing.T) {
+	t.Parallel()
+	t.Run(`Given a schedule with notes,
+	when the agenda is requested,
+	then its card shows the notes`, func(t *testing.T) {
+		t.Parallel()
+		v := scheduleView(upcomingID, "Re-cobre", dayFrom(t, 20))
+		v.Notes = "Palmatum: only if the buds are closed."
+		e := newEnv(t, func(o *envOptions) {
+			withApplications(o)
+			o.schedules = []app.ScheduleView{v}
+		})
+
+		resp := e.get(t, "/schedules", true)
+
+		require.Equal(t, http.StatusOK, resp.StatusCode)
+		require.Contains(t, resp.Body, `<p class="bk-multiline bk-application-notes">Palmatum: only if the buds are closed.</p>`)
+	})
 }
 
 func TestHandler_ScheduleRepeatPresets(t *testing.T) {

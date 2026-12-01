@@ -21,6 +21,7 @@ type DoScheduleCmd struct {
 	ApplicationID uuid.UUID
 	DoneOn        string
 	ExpectedDueOn string
+	TreeIDs       []uuid.UUID
 	At            time.Time
 }
 
@@ -73,6 +74,11 @@ func (d *DoSchedule) Handle(ctx context.Context, cmd cqs.Command) ([]event.Event
 	if err != nil {
 		return nil, recordError(span, err)
 	}
+	if co.TreeIDs != nil {
+		if err = a.KeepTrees(co.TreeIDs, now); err != nil {
+			return nil, recordError(span, err)
+		}
+	}
 	finished, err := s.Do(doneOn, now)
 	if err != nil {
 		return nil, recordError(span, err)
@@ -80,7 +86,7 @@ func (d *DoSchedule) Handle(ctx context.Context, cmd cqs.Command) ([]event.Event
 	if err = d.schedules.Complete(ctx, s, a, finished); err != nil {
 		return nil, recordError(span, err)
 	}
-	span.SetAttributes(attribute.Int("trees.count", len(treeIDs)), attribute.Bool("schedule.finished", finished))
+	span.SetAttributes(attribute.Int("trees.count", len(a.TreeIDs())), attribute.Bool("schedule.finished", finished))
 	span.SetStatus(codes.Ok, "schedule done")
 	return nil, nil
 }

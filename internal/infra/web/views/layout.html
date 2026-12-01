@@ -298,6 +298,7 @@
         <summary>{{$p.T "applications.trees_count" (len $s.Trees)}}</summary>
         <ul>{{range $s.Trees}}<li><a href="/trees/{{.ID}}">{{.Name}}</a></li>{{end}}</ul>
     </details>
+    {{with $s.Notes}}<p class="bk-multiline bk-application-notes">{{.}}</p>{{end}}
     {{if not $s.Paused}}<div class="bk-schedule-buttons">
         <form method="post" action="/schedules/{{$s.ID}}/done">
             <input type="hidden" name="back" value="{{$s.Back}}">
