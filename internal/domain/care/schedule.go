@@ -103,14 +103,15 @@ func (s *Schedule) Do(doneOn Date, now time.Time) (bool, error) {
 		return false, ErrInvalidAppliedOn
 	}
 	s.data.UpdatedAt = now
-	if s.data.Repeat.IsOnce() {
-		return true, nil
-	}
 	limit := s.data.NextOn
 	if doneOn.After(limit) {
 		limit = doneOn
 	}
-	s.data.NextOn, s.data.PostponedTo = s.data.Repeat.after(s.data.StartOn, limit), Date{}
+	next, ok := s.data.Repeat.after(s.data.StartOn, limit)
+	if !ok {
+		return true, nil
+	}
+	s.data.NextOn, s.data.PostponedTo = next, Date{}
 	return false, nil
 }
 
@@ -142,11 +143,11 @@ func (s *Schedule) set(plan *Plan, speciesIDs []uuid.UUID, repeat Repeat, nextOn
 	if _, err := ParseMethod(plan.Method.String()); err != nil {
 		return err
 	}
-	if repeat.unit == "" {
-		return ErrInvalidRepeat
-	}
 	if nextOn.IsZero() {
 		return ErrInvalidNextOn
+	}
+	if err := repeat.Validate(nextOn); err != nil {
+		return err
 	}
 	species := uniqueIDs(speciesIDs)
 	if len(species) == 0 {

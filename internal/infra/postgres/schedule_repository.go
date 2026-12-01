@@ -17,7 +17,7 @@ import (
 )
 
 const scheduleSelect = `SELECT s.id, s.owner_id, s.product_id, s.method, s.dose, s.notes, s.repeat_unit, s.repeat_every,
-	s.start_on, s.next_on, s.postponed_to, s.paused, s.created_at, s.updated_at,
+	s.repeat_weekdays, s.repeat_month_by, s.repeat_ends_on, s.repeat_count, s.start_on, s.next_on, s.postponed_to, s.paused, s.created_at, s.updated_at,
 	ARRAY(SELECT sp.species_id FROM care_schedule_species sp WHERE sp.schedule_id = s.id ORDER BY sp.species_id)
 	FROM care_schedules s`
 
@@ -63,9 +63,11 @@ func (r *ScheduleRepository) Add(ctx context.Context, s *care.Schedule) error {
 	p, rep := s.Plan(), s.Repeat()
 	err := pgx.BeginFunc(ctx, r.pool, func(tx pgx.Tx) error {
 		_, err := tx.Exec(ctx,
-			`INSERT INTO care_schedules (id, owner_id, product_id, method, dose, notes, repeat_unit, repeat_every, start_on, next_on, postponed_to,
-			paused, created_at, updated_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)`,
+			`INSERT INTO care_schedules (id, owner_id, product_id, method, dose, notes, repeat_unit, repeat_every, repeat_weekdays,
+			repeat_month_by, repeat_ends_on, repeat_count, start_on, next_on, postponed_to, paused, created_at, updated_at)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)`,
 			s.ID(), s.OwnerID(), p.ProductID, p.Method.String(), p.Dose.String(), p.Notes.String(), rep.Unit().String(), rep.Every(),
+			repeatWeekdaysArg(&rep, s.StartOn()), rep.MonthBy().String(), careDateArg(rep.EndsOn()), repeatCountArg(&rep),
 			s.StartOn().Time(), s.NextOn().Time(), careDateArg(s.PostponedTo()), s.Paused(), s.CreatedAt(), s.UpdatedAt(),
 		)
 		if err != nil {
@@ -132,9 +134,11 @@ func (r *ScheduleRepository) Complete(ctx context.Context, s *care.Schedule, a *
 func updateSchedule(ctx context.Context, tx pgx.Tx, s *care.Schedule) error {
 	p, rep := s.Plan(), s.Repeat()
 	tag, err := tx.Exec(ctx,
-		`UPDATE care_schedules SET product_id = $2, method = $3, dose = $4, notes = $5, repeat_unit = $6, repeat_every = $7, start_on = $8,
-		next_on = $9, postponed_to = $10, paused = $11, updated_at = $12 WHERE id = $1`,
+		`UPDATE care_schedules SET product_id = $2, method = $3, dose = $4, notes = $5, repeat_unit = $6, repeat_every = $7, repeat_weekdays = $8,
+		repeat_month_by = $9, repeat_ends_on = $10, repeat_count = $11, start_on = $12, next_on = $13, postponed_to = $14, paused = $15,
+		updated_at = $16 WHERE id = $1`,
 		s.ID(), p.ProductID, p.Method.String(), p.Dose.String(), p.Notes.String(), rep.Unit().String(), rep.Every(),
+		repeatWeekdaysArg(&rep, s.StartOn()), rep.MonthBy().String(), careDateArg(rep.EndsOn()), repeatCountArg(&rep),
 		s.StartOn().Time(), s.NextOn().Time(), careDateArg(s.PostponedTo()), s.Paused(), s.UpdatedAt(),
 	)
 	if err != nil {
@@ -175,13 +179,16 @@ func scanSchedule(row pgx.Row) (*care.Schedule, error) {
 	var (
 		data                      care.ScheduleData
 		method, dose, notes, unit string
+		monthBy                   string
 		every                     int
+		weekdays                  int16
+		count                     *int
 		startOn, nextOn           time.Time
-		postponedTo               *time.Time
+		postponedTo, endsOn       *time.Time
 		createdAt, updatedAt      time.Time
 	)
 	err := row.Scan(&data.ID, &data.OwnerID, &data.Plan.ProductID, &method, &dose, &notes, &unit, &every,
-		&startOn, &nextOn, &postponedTo, &data.Paused, &createdAt, &updatedAt, &data.SpeciesIDs)
+		&weekdays, &monthBy, &endsOn, &count, &startOn, &nextOn, &postponedTo, &data.Paused, &createdAt, &updatedAt, &data.SpeciesIDs)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, care.ErrScheduleNotFound
 	}
@@ -198,7 +205,19 @@ func scanSchedule(row pgx.Row) (*care.Schedule, error) {
 	if data.Plan.Notes, err = care.ParseNotes(notes); err != nil {
 		return nil, invalid(err)
 	}
-	if data.Repeat, err = care.NewRepeat(unit, every); err != nil {
+	spec := care.RepeatSpec{Unit: unit, Every: every, MonthBy: monthBy}
+	for wd := time.Sunday; wd <= time.Saturday; wd++ {
+		if weekdays&(1<<wd) != 0 {
+			spec.Weekdays = append(spec.Weekdays, wd)
+		}
+	}
+	if endsOn != nil {
+		spec.EndsOn = care.DateOf(*endsOn)
+	}
+	if count != nil {
+		spec.Count = *count
+	}
+	if data.Repeat, err = care.NewRepeat(&spec); err != nil {
 		return nil, invalid(err)
 	}
 	data.StartOn, data.NextOn = care.DateOf(startOn), care.DateOf(nextOn)
@@ -207,4 +226,20 @@ func scanSchedule(row pgx.Row) (*care.Schedule, error) {
 	}
 	data.CreatedAt, data.UpdatedAt = createdAt, updatedAt
 	return care.RestoreSchedule(&data), nil
+}
+
+func repeatWeekdaysArg(rep *care.Repeat, start care.Date) int16 {
+	var mask int16
+	for _, wd := range rep.Weekdays(start) {
+		mask |= 1 << wd
+	}
+	return mask
+}
+
+func repeatCountArg(rep *care.Repeat) *int {
+	if rep.Count() == 0 {
+		return nil
+	}
+	n := rep.Count()
+	return &n
 }

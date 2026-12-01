@@ -13,6 +13,7 @@ var (
 	ErrNoTrees          = errors.New("no active trees for the application")
 	ErrNotFound         = errors.New("application not found")
 	ErrInvalidRepeat    = errors.New("invalid schedule repetition")
+	ErrInvalidRepeatEnd = errors.New("invalid end of the schedule repetition")
 	ErrInvalidNextOn    = errors.New("invalid schedule date")
 	ErrScheduleNotFound = errors.New("schedule not found")
 )

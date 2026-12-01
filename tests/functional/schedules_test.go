@@ -52,12 +52,12 @@ func TestSchedules(t *testing.T) {
 		page = owner.Get(t, app.BaseURL+"/schedules/new?species="+juniper)
 		calcium, sulfatodyo := productOption(t, page.Body, "Calci"), productOption(t, page.Body, "Sulfatodyo")
 		page = owner.Post(t, app.BaseURL+"/schedules/new", url.Values{
-			"product": {calcium}, "method": {"watering"}, "species": {juniper}, "next_on": {date(-1)}, "unit": {"week"}, "every": {"0"},
+			"product": {calcium}, "method": {"watering"}, "species": {juniper}, "next_on": {date(-1)}, "repeat": {"custom"}, "unit": {"week"}, "every": {"0"},
 		})
 		require.Equal(t, http.StatusUnprocessableEntity, page.Status)
-		require.Contains(t, page.Body, "Tria cada quantes setmanes, mesos o anys es repeteix (entre 1 i 99).")
+		require.Contains(t, page.Body, "Revisa la repetició: cada quant es repeteix (entre 1 i 99) i que encaixi amb la data.")
 		page = owner.Post(t, app.BaseURL+"/schedules/new", url.Values{
-			"product": {calcium}, "method": {"watering"}, "dose": {"43 ml"}, "species": {juniper}, "next_on": {date(-1)}, "unit": {"week"}, "every": {"1"},
+			"product": {calcium}, "method": {"watering"}, "dose": {"43 ml"}, "species": {juniper}, "next_on": {date(-1)}, "repeat": {"weekly"},
 		})
 		require.Equal(t, "/schedules?saved=created", page.Path)
 		require.Contains(t, groupOf(page.Body, "overdue"), "Calci")
@@ -93,7 +93,7 @@ func TestSchedules(t *testing.T) {
 		require.Contains(t, treeApplications(page.Body), "Calci")
 
 		page = owner.Post(t, app.BaseURL+"/applications/new", url.Values{
-			"applied_on": {date(0)}, "product": {sulfatodyo}, "method": {"spray"}, "species": {olive}, "unit": {"month"}, "every": {"1"},
+			"applied_on": {date(0)}, "product": {sulfatodyo}, "method": {"spray"}, "species": {olive}, "repeat": {"monthly_day"},
 		})
 		require.Equal(t, "/schedules?saved=repeats", page.Path)
 		require.Contains(t, groupOf(page.Body, "upcoming"), "Sulfatodyo")
@@ -109,7 +109,7 @@ func TestSchedules(t *testing.T) {
 		require.Contains(t, groupOf(page.Body, "upcoming"), "Sulfatodyo")
 
 		page = owner.Post(t, app.BaseURL+"/schedules/new", url.Values{
-			"product": {sulfatodyo}, "method": {"spray"}, "species": {olive}, "next_on": {date(0)}, "unit": {"once"},
+			"product": {sulfatodyo}, "method": {"spray"}, "species": {olive}, "next_on": {date(0)}, "repeat": {"once"},
 		})
 		once := scheduleOf(t, groupOf(page.Body, "today"), "Sulfatodyo")
 		page = owner.Post(t, app.BaseURL+"/schedules/"+once+"/done", url.Values{"done_on": {date(0)}, "once": {"true"}})
@@ -117,8 +117,21 @@ func TestSchedules(t *testing.T) {
 		require.Empty(t, groupOf(page.Body, "today"))
 		require.Equal(t, http.StatusNotFound, owner.Get(t, app.BaseURL+"/schedules/"+once).Status)
 
+		page = owner.Post(t, app.BaseURL+"/schedules/new", url.Values{
+			"product": {sulfatodyo}, "method": {"spray"}, "species": {olive}, "next_on": {date(0)},
+			"repeat": {"custom"}, "unit": {"day"}, "every": {"1"}, "ends": {"after"}, "count": {"2"},
+		})
+		require.Contains(t, page.Body, "Cada dia, 2 vegades")
+		twice := scheduleOf(t, groupOf(page.Body, "today"), "Sulfatodyo")
+		page = owner.Post(t, app.BaseURL+"/schedules/"+twice+"/done", url.Values{"done_on": {date(0)}, "back": {"agenda"}})
+		require.Equal(t, "/schedules?saved=done", page.Path)
+		require.Contains(t, groupOf(page.Body, "upcoming"), `<time datetime="`+date(1)+`">`)
+		page = owner.Post(t, app.BaseURL+"/schedules/"+twice+"/done", url.Values{"done_on": {date(0)}, "back": {"agenda"}})
+		require.Equal(t, "/schedules?saved=finished", page.Path)
+		require.Equal(t, http.StatusNotFound, owner.Get(t, app.BaseURL+"/schedules/"+twice).Status)
+
 		page = owner.Post(t, scheduleURL, url.Values{
-			"product": {calcium}, "method": {"watering"}, "species": {juniper, olive}, "next_on": {date(13)}, "unit": {"week"}, "every": {"2"},
+			"product": {calcium}, "method": {"watering"}, "species": {juniper, olive}, "next_on": {date(13)}, "repeat": {"biweekly"},
 		})
 		require.Equal(t, "/schedules/"+calciumSchedule+"?saved=updated", page.Path)
 		require.Contains(t, page.Body, "Cada 2 setmanes")

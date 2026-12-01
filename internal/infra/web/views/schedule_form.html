@@ -76,7 +76,7 @@
             </div>
             <div class="form-text">{{.T "schedules.species_hint"}}</div>
         </fieldset>
-        {{template "repeat_fields" (list . $in.NextOn $in.Unit $in.Every $f.Units "next_on")}}
+        {{template "repeat_fields" (list . $f.Repeat)}}
         <div>
             <label class="form-label" for="notes">{{.T "field.notes"}}</label>
             <textarea class="form-control" id="notes" name="notes" rows="3" maxlength="1000">{{$in.Notes}}</textarea>

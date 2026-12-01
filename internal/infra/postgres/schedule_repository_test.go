@@ -4,6 +4,7 @@ package postgres_test
 
 import (
 	"testing"
+	"time"
 
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/care"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/product"
@@ -98,6 +99,33 @@ func TestScheduleRepository(t *testing.T) {
 		require.ErrorIs(t, repo.Update(t.Context(), monthly), care.ErrScheduleNotFound)
 		require.ErrorIs(t, repo.Complete(t.Context(), monthly, w.application(t, w.owner, w.soap.ID(), "2026-02-01", []uuid.UUID{w.olive}, []uuid.UUID{w.olive1.ID()}), true),
 			care.ErrScheduleNotFound)
+	})
+
+	t.Run(`Given custom repetitions,
+	when they are stored and read back,
+	then the weekdays, the month mode and the end are kept`, func(t *testing.T) {
+		t.Parallel()
+		w := newCareWorld(t)
+		repo := postgres.NewScheduleRepository(w.pool, tracer())
+		repeats := []*care.RepeatSpec{
+			{Unit: "week", Every: 2, Weekdays: []time.Weekday{time.Monday, time.Thursday}, EndsOn: care.DateOf(time.Date(2027, time.June, 30, 0, 0, 0, 0, time.UTC))},
+			{Unit: "month", Every: 1, MonthBy: "last_weekday", Count: 6},
+			{Unit: "day", Every: 10},
+		}
+		for _, spec := range repeats {
+			rep, err := care.NewRepeat(spec)
+			require.NoError(t, err)
+			s := fixtures.ScheduleBuilder{
+				ID: new(uuid.New()), OwnerID: &w.owner, ProductID: new(w.calcium.ID()), SpeciesIDs: new([]uuid.UUID{w.olive}),
+				Repeat: &rep, NextOn: new("2026-12-28"),
+			}.Build()
+			require.NoError(t, repo.Add(t.Context(), s))
+
+			found, err := repo.FindByID(t.Context(), s.ID())
+
+			require.NoError(t, err)
+			require.Equal(t, rep, found.Repeat())
+		}
 	})
 
 	t.Run(`Given a schedule of a product and a species,

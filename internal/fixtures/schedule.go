@@ -38,7 +38,7 @@ func (b ScheduleBuilder) Build() *care.Schedule {
 			Notes:     must(care.ParseNotes("In the evening, without wind.")),
 		},
 		SpeciesIDs:  setData([]uuid.UUID{uuid.MustParse("3a7b9c1d-2e4f-4a6b-8c0d-1e2f3a4b5c6d")}, b.SpeciesIDs),
-		Repeat:      setData(must(care.NewRepeat("week", 2)), b.Repeat),
+		Repeat:      setData(MustRepeat("week", 2), b.Repeat),
 		StartOn:     startOn,
 		NextOn:      nextOn,
 		PostponedTo: postponed,
@@ -49,5 +49,5 @@ func (b ScheduleBuilder) Build() *care.Schedule {
 }
 
 func MustRepeat(unit string, every int) care.Repeat {
-	return must(care.NewRepeat(unit, every))
+	return must(care.NewRepeat(&care.RepeatSpec{Unit: unit, Every: every}))
 }

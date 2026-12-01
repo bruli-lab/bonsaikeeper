@@ -194,19 +194,101 @@ document.querySelectorAll("form[data-application-form]").forEach(form => {
     }
 });
 
-function syncRepeat(fieldset) {
-    const unit = fieldset.querySelector("[data-repeat-unit]");
-    const every = fieldset.querySelector("[data-repeat-every]");
-    if (unit && every) {
-        every.hidden = unit.value === "once";
+const fill = (template, ...args) => {
+    let next = 0;
+    return template.replace(/%(?:\[(\d)\])?[sd]/g, (_, index) => String(args[index ? Number(index) - 1 : next++]));
+};
+
+function repeatDate(fieldset) {
+    const value = document.getElementById(fieldset.dataset.repeatDate)?.value;
+    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value || "");
+    if (!match) {
+        return null;
+    }
+    const date = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])));
+    const weekday = date.getUTCDay();
+    const day = date.getUTCDate();
+    const inWeek = new Date(date.getTime() + 7 * 86400000);
+    const names = fieldset.dataset.weekdays.split("|");
+    const ordinals = fieldset.dataset.ordinals.split("|");
+    const months = fieldset.dataset.months.split("|");
+    return {
+        weekday, day, name: names[weekday], ordinal: ordinals[Math.min(Math.floor((day - 1) / 7), 3)],
+        date: fill(fieldset.dataset.dayMonth, day, months[date.getUTCMonth()]),
+        nth: day <= 28, last: inWeek.getUTCMonth() !== date.getUTCMonth(),
+    };
+}
+
+const presetArgs = {
+    weekly: d => [d.name], biweekly: d => [d.name], monthly_last: d => [d.name],
+    monthly_day: d => [d.day], monthly_weekday: d => [d.ordinal, d.name], yearly: d => [d.date],
+};
+
+const monthArgs = {day: d => [d.day], weekday: d => [d.ordinal, d.name], last_weekday: d => [d.name]};
+
+function relabelRepeat(fieldset) {
+    const d = repeatDate(fieldset);
+    if (!d) {
+        return;
+    }
+    const preset = fieldset.querySelector("[data-repeat-preset]");
+    [...preset.options].forEach(option => {
+        const args = presetArgs[option.value];
+        if (args) {
+            option.textContent = fill(option.dataset.template, ...args(d));
+        }
+        const unavailable = (option.value === "monthly_weekday" && !d.nth) || (option.value === "monthly_last" && !d.last);
+        option.hidden = unavailable;
+        option.disabled = unavailable;
+    });
+    if (preset.selectedOptions[0]?.disabled) {
+        preset.value = "monthly_day";
+    }
+    fieldset.querySelectorAll("[data-month-mode]").forEach(row => {
+        const mode = row.dataset.monthMode;
+        const label = row.querySelector("label");
+        label.textContent = fill(label.dataset.template, ...monthArgs[mode](d));
+        const unavailable = (mode === "weekday" && !d.nth) || (mode === "last_weekday" && !d.last);
+        row.hidden = unavailable;
+        const radio = row.querySelector("input");
+        radio.disabled = unavailable;
+        if (unavailable && radio.checked) {
+            fieldset.querySelector("[data-month-mode=day] input").checked = true;
+        }
+    });
+    const checked = fieldset.querySelectorAll("input[name=weekdays]:checked");
+    if (checked.length <= 1) {
+        fieldset.querySelectorAll("input[name=weekdays]").forEach(box => {
+            box.checked = Number(box.value) === d.weekday;
+        });
     }
 }
 
-document.querySelectorAll("[data-repeat]").forEach(syncRepeat);
+function syncRepeat(fieldset) {
+    const preset = fieldset.querySelector("[data-repeat-preset]");
+    const custom = fieldset.querySelector("[data-repeat-custom]");
+    if (!preset || !custom) {
+        return;
+    }
+    custom.hidden = preset.value !== "custom";
+    const unit = fieldset.querySelector("[data-repeat-unit]").value;
+    fieldset.querySelectorAll("[data-repeat-for]").forEach(group => {
+        group.hidden = group.dataset.repeatFor !== unit;
+    });
+    const ends = fieldset.querySelector("input[name=ends]:checked")?.value;
+    fieldset.querySelector("input[name=ends_on]").disabled = ends !== "on";
+    fieldset.querySelector("input[name=count]").disabled = ends !== "after";
+}
+
+document.querySelectorAll("[data-repeat]").forEach(fieldset => {
+    syncRepeat(fieldset);
+    const date = document.getElementById(fieldset.dataset.repeatDate);
+    date?.addEventListener("change", () => relabelRepeat(fieldset));
+});
 
 document.addEventListener("change", event => {
     const fieldset = event.target.closest("[data-repeat]");
-    if (fieldset && event.target.matches("[data-repeat-unit]")) {
+    if (fieldset) {
         syncRepeat(fieldset);
     }
 });

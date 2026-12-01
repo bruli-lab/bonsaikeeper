@@ -16,8 +16,16 @@ type ScheduleInput struct {
 	Dose      string
 	Notes     string
 	NextOn    string
-	Unit      string
-	Every     int
+	Repeat    RepeatInput
+}
+
+type RepeatInput struct {
+	Unit     string
+	Every    int
+	Weekdays []int
+	MonthBy  string
+	EndsOn   string
+	Count    int
 }
 
 type ScheduleView struct {
@@ -33,6 +41,11 @@ type ScheduleView struct {
 	Trees       []NamedRef
 	Unit        string
 	Every       int
+	Weekdays    []int
+	MonthBy     string
+	EndsOn      string
+	Count       int
+	StartOn     string
 	NextOn      string
 	DueOn       string
 	PostponedTo string
@@ -61,7 +74,7 @@ func (in *ScheduleInput) parse() (schedulePlan, error) {
 	if err != nil {
 		return schedulePlan{}, err
 	}
-	repeat, err := care.NewRepeat(in.Unit, in.Every)
+	repeat, err := in.Repeat.repeat()
 	if err != nil {
 		return schedulePlan{}, err
 	}
@@ -70,6 +83,21 @@ func (in *ScheduleInput) parse() (schedulePlan, error) {
 		return schedulePlan{}, care.ErrInvalidNextOn
 	}
 	return schedulePlan{plan: care.Plan{ProductID: in.ProductID, Method: method, Dose: dose, Notes: notes}, repeat: repeat, nextOn: nextOn}, nil
+}
+
+func (in *RepeatInput) repeat() (care.Repeat, error) {
+	spec := care.RepeatSpec{Unit: in.Unit, Every: in.Every, MonthBy: in.MonthBy, Count: in.Count}
+	for _, wd := range in.Weekdays {
+		spec.Weekdays = append(spec.Weekdays, time.Weekday(wd))
+	}
+	if in.EndsOn != "" {
+		endsOn, err := care.ParseDate(in.EndsOn)
+		if err != nil {
+			return care.Repeat{}, care.ErrInvalidRepeatEnd
+		}
+		spec.EndsOn = endsOn
+	}
+	return care.NewRepeat(&spec)
 }
 
 type scheduleWriter struct {
@@ -118,8 +146,12 @@ func (n *applicationNames) scheduleView(s *care.Schedule) ScheduleView {
 	r := s.Repeat()
 	v := ScheduleView{
 		ID: s.ID(), ProductID: p.ProductID, Method: p.Method.String(), Dose: p.Dose.String(), Notes: p.Notes.String(),
-		Species: n.refs(s.SpeciesIDs(), n.species), Unit: r.Unit().String(), Every: r.Every(),
-		NextOn: s.NextOn().String(), DueOn: s.DueOn().String(), PostponedTo: s.PostponedTo().String(), Paused: s.Paused(),
+		Species: n.refs(s.SpeciesIDs(), n.species), Unit: r.Unit().String(), Every: r.Every(), MonthBy: r.MonthBy().String(),
+		EndsOn: r.EndsOn().String(), Count: r.Count(), StartOn: s.StartOn().String(), NextOn: s.NextOn().String(), DueOn: s.DueOn().String(),
+		PostponedTo: s.PostponedTo().String(), Paused: s.Paused(),
+	}
+	for _, wd := range r.Weekdays(s.StartOn()) {
+		v.Weekdays = append(v.Weekdays, int(wd))
 	}
 	var treeIDs []uuid.UUID
 	for _, id := range s.SpeciesIDs() {

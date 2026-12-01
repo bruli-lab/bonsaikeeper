@@ -1178,6 +1178,68 @@ div.bk-species {
     gap: .5rem;
 }
 
+.bk-repeat-custom {
+    display: grid;
+    gap: .75rem;
+    padding: .75rem;
+    border: 1px solid var(--bs-border-color);
+    border-radius: var(--bs-border-radius);
+}
+
+.bk-repeat-custom[hidden],
+.bk-repeat-custom [hidden] {
+    display: none;
+}
+
+.bk-repeat-every {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .5rem;
+}
+
+.bk-repeat-every .form-label {
+    margin: 0;
+}
+
+.bk-repeat-every input {
+    width: 5rem;
+}
+
+.bk-repeat-every select {
+    width: auto;
+}
+
+.bk-repeat-weekdays {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .25rem;
+}
+
+.bk-repeat-weekdays .btn {
+    min-width: 2.5rem;
+}
+
+.bk-repeat-end {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .5rem;
+    min-height: 2.25rem;
+}
+
+.bk-repeat-end .form-check-input {
+    margin-top: 0;
+}
+
+.bk-repeat-end input[type=date] {
+    width: auto;
+}
+
+.bk-repeat-end input[type=number] {
+    width: 5rem;
+}
+
 .bk-due {
     display: block;
     text-decoration: none;

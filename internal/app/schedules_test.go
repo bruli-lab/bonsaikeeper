@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/bruli-lab/bonsaiKeeper/internal/app"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/care"
@@ -18,7 +19,7 @@ import (
 var (
 	scheduleID    = uuid.MustParse("a0a0a0a0-0000-4000-8000-000000000001")
 	otherSchedule = uuid.MustParse("a0a0a0a0-0000-4000-8000-000000000002")
-	validSchedule = app.ScheduleInput{ProductID: soapID, Method: "spray", Dose: " 5 ml/L ", Notes: "", NextOn: "2026-12-12", Unit: "week", Every: 2}
+	validSchedule = app.ScheduleInput{ProductID: soapID, Method: "spray", Dose: " 5 ml/L ", Notes: "", NextOn: "2026-12-12", Repeat: app.RepeatInput{Unit: "week", Every: 2}}
 )
 
 func withScheduleInput(change func(in *app.ScheduleInput)) app.ScheduleInput {
@@ -102,7 +103,7 @@ func TestCreateSchedule_Handle(t *testing.T) {
 			expectedErr: care.ErrInvalidNotes,
 		},
 		{
-			name: "an unknown repetition", cmd: app.CreateScheduleCmd{Input: withScheduleInput(func(in *app.ScheduleInput) { in.Unit = "day" }), SpeciesIDs: species},
+			name: "an unknown repetition", cmd: app.CreateScheduleCmd{Input: withScheduleInput(func(in *app.ScheduleInput) { in.Repeat.Unit = "hour" }), SpeciesIDs: species},
 			expectedErr: care.ErrInvalidRepeat,
 		},
 		{
@@ -127,16 +128,35 @@ func TestCreateSchedule_Handle(t *testing.T) {
 		{name: "a failing write", cmd: app.CreateScheduleCmd{Input: validSchedule, SpeciesIDs: species}, errs: scheduleErrs{write: errTest}, expectedErr: errTest},
 		{name: "valid data", cmd: app.CreateScheduleCmd{Input: validSchedule, SpeciesIDs: species}, expectedNextOn: "2026-12-12"},
 		{
+			name: "an invalid end date", expectedErr: care.ErrInvalidRepeatEnd,
+			cmd: app.CreateScheduleCmd{Input: withScheduleInput(func(in *app.ScheduleInput) { in.Repeat.EndsOn = "soon" }), SpeciesIDs: species},
+		},
+		{
+			name: "an end before the first date", expectedErr: care.ErrInvalidRepeatEnd,
+			cmd: app.CreateScheduleCmd{Input: withScheduleInput(func(in *app.ScheduleInput) { in.Repeat.EndsOn = "2026-12-11" }), SpeciesIDs: species},
+		},
+		{
+			name: "a custom repetition", expectedNextOn: "2026-12-12",
+			cmd: app.CreateScheduleCmd{
+				Input: withScheduleInput(func(in *app.ScheduleInput) {
+					in.Repeat = app.RepeatInput{Unit: "week", Every: 1, Weekdays: []int{4, 1}, EndsOn: "2027-06-30"}
+				}),
+				SpeciesIDs: species,
+			},
+		},
+		{
 			name: "an application that repeats every month", expectedNextOn: "2027-01-01",
 			cmd: app.CreateScheduleCmd{
-				Input:      withScheduleInput(func(in *app.ScheduleInput) { in.NextOn, in.Unit, in.Every = "2026-12-01", "month", 1 }),
+				Input: withScheduleInput(func(in *app.ScheduleInput) {
+					in.NextOn, in.Repeat = "2026-12-01", app.RepeatInput{Unit: "month", Every: 1}
+				}),
 				SpeciesIDs: species, DoneOn: "2026-12-01",
 			},
 		},
 		{
 			name: "an application done once",
 			cmd: app.CreateScheduleCmd{
-				Input:      withScheduleInput(func(in *app.ScheduleInput) { in.NextOn, in.Unit = "2026-12-01", "once" }),
+				Input:      withScheduleInput(func(in *app.ScheduleInput) { in.NextOn, in.Repeat = "2026-12-01", app.RepeatInput{Unit: "once"} }),
 				SpeciesIDs: species, DoneOn: "2026-12-01",
 			},
 		},
@@ -176,6 +196,10 @@ func TestCreateSchedule_Handle(t *testing.T) {
 			require.Equal(t, species, saved.SpeciesIDs())
 			require.Equal(t, tt.expectedNextOn, saved.NextOn().String())
 			require.Equal(t, "Europe/Madrid", saved.CreatedAt().Location().String())
+			if tt.name == "a custom repetition" {
+				require.Equal(t, []time.Weekday{time.Monday, time.Thursday}, saved.Repeat().Weekdays(saved.StartOn()))
+				require.Equal(t, "2027-06-30", saved.Repeat().EndsOn().String())
+			}
 		})
 	}
 }
@@ -200,7 +224,10 @@ func TestUpdateSchedule_Handle(t *testing.T) {
 			errs: scheduleErrs{stored: fixtures.ScheduleBuilder{ID: &scheduleID, OwnerID: new(uuid.New())}.Build()}, expectedErr: care.ErrScheduleNotFound,
 		},
 		{
-			name: "an invalid input", cmd: app.UpdateScheduleCmd{ID: scheduleID, Input: withScheduleInput(func(in *app.ScheduleInput) { in.Every = 0 }), SpeciesIDs: species},
+			name: "an invalid input",
+			cmd: app.UpdateScheduleCmd{
+				ID: scheduleID, Input: withScheduleInput(func(in *app.ScheduleInput) { in.Repeat.Every = 0 }), SpeciesIDs: species,
+			},
 			expectedErr: care.ErrInvalidRepeat,
 		},
 		{name: "no species", cmd: app.UpdateScheduleCmd{ID: scheduleID, Input: validSchedule}, expectedErr: care.ErrInvalidSpecies},
@@ -482,7 +509,7 @@ func TestFindSchedule_Handle(t *testing.T) {
 				ID: scheduleID, ProductID: calciumID, Product: "Calci", Type: "fertilizer", Method: "spray", Dose: "3 ml/L", Notes: "In the evening, without wind.",
 				Species: []app.NamedRef{{ID: juniperID, Name: "Savina"}, {ID: oliveID, Name: "Ullastre"}},
 				Trees:   []app.NamedRef{{ID: bigJuniper, Name: "Savina gran"}, {ID: smallJuniper, Name: "Savina petita"}, {ID: balconyOlive, Name: "Ullastre del balcó"}},
-				Unit:    "week", Every: 2, NextOn: "2026-11-28", DueOn: "2026-11-28",
+				Unit:    "week", Every: 2, Weekdays: []int{6}, StartOn: "2026-11-28", NextOn: "2026-11-28", DueOn: "2026-11-28",
 			},
 		},
 	}

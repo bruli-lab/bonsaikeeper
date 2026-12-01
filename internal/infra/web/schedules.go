@@ -3,8 +3,6 @@ package web
 import (
 	"errors"
 	"net/http"
-	"strconv"
-	"strings"
 	"time"
 
 	"github.com/bruli-lab/bonsaiKeeper/internal/app"
@@ -56,16 +54,6 @@ type schedulesPageData struct {
 	Saved  string
 }
 
-func repeatLabel(localize func(key string, args ...any) string, unit string, every int) string {
-	switch {
-	case unit == care.Once.String():
-		return localize("schedules.repeat.once")
-	case every == 1:
-		return localize("schedules.repeat." + unit + ".one")
-	}
-	return localize("schedules.repeat."+unit, every)
-}
-
 func tomorrowOf(today string) string {
 	d, err := time.Parse(time.DateOnly, today)
 	if err != nil {
@@ -80,7 +68,7 @@ func (a *server) scheduleCards(r *http.Request, views []app.ScheduleView, back s
 	cards := make([]scheduleCard, 0, len(views))
 	for i := range views {
 		cards = append(cards, scheduleCard{
-			ScheduleView: views[i], Date: formatDate(localizer.Locale(), views[i].DueOn), Repeat: repeatLabel(localizer.T, views[i].Unit, views[i].Every),
+			ScheduleView: views[i], Date: formatDate(localizer.Locale(), views[i].DueOn), Repeat: repeatLabel(localizer.Locale(), localizer.T, &views[i]),
 			Overdue: !views[i].Paused && views[i].DueOn < today, Today: today, Tomorrow: tomorrowOf(today), Back: back,
 		})
 	}
@@ -144,9 +132,8 @@ type scheduleFormInput struct {
 	Dose      string
 	Notes     string
 	NextOn    string
-	Unit      string
-	Every     string
 	Species   []string
+	Repeat    repeatFormInput
 }
 
 type scheduleForm struct {
@@ -158,7 +145,7 @@ type scheduleForm struct {
 	OtherProducts []productChoice
 	Species       []speciesTrees
 	Methods       []product.Method
-	Units         []care.Unit
+	Repeat        repeatFields
 	Today         string
 	Saved         string
 	Error         string
@@ -173,23 +160,15 @@ func scheduleFormInputFrom(r *http.Request) scheduleFormInput {
 		Dose:      r.PostFormValue("dose"),
 		Notes:     r.PostFormValue("notes"),
 		NextOn:    r.PostFormValue("next_on"),
-		Unit:      r.PostFormValue("unit"),
-		Every:     r.PostFormValue("every"),
 		Species:   r.PostForm["species"],
+		Repeat:    repeatFormInputFrom(r),
 	}
-}
-
-func parseEvery(value string) int {
-	every, err := strconv.Atoi(strings.TrimSpace(value))
-	if err != nil {
-		return 0
-	}
-	return every
 }
 
 func (in *scheduleFormInput) appInput() app.ScheduleInput {
 	return app.ScheduleInput{
-		ProductID: optionalID(in.ProductID), Method: in.Method, Dose: in.Dose, Notes: in.Notes, NextOn: in.NextOn, Unit: in.Unit, Every: parseEvery(in.Every),
+		ProductID: optionalID(in.ProductID), Method: in.Method, Dose: in.Dose, Notes: in.Notes, NextOn: in.NextOn,
+		Repeat: in.Repeat.appInput(in.NextOn),
 	}
 }
 
@@ -221,7 +200,8 @@ func (a *server) renderScheduleForm(w http.ResponseWriter, r *http.Request, stat
 		card := a.scheduleCards(r, []app.ScheduleView{*form.View}, backSchedule)[0]
 		form.Card = &card
 	}
-	form.Methods, form.Units, form.Today = product.Methods, care.Units, userToday(r)
+	form.Methods, form.Today = product.Methods, userToday(r)
+	form.Repeat = newRepeatFields(localizerFrom(r.Context()).T, &form.Input.Repeat, form.Input.NextOn, "next_on")
 	titleKey := "schedules.new"
 	if form.ID != "" {
 		titleKey = "schedules.details"
@@ -254,7 +234,7 @@ func containsString(values []string, value string) bool {
 
 func (a *server) newScheduleForm(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
-	input := scheduleFormInput{NextOn: userToday(r), Unit: care.Months.String(), Every: "1", ProductID: idOrEmpty(optionalID(q.Get("product"))), Species: q["species"]}
+	input := scheduleFormInput{NextOn: userToday(r), Repeat: defaultRepeatInput(presetMonthlyDay), ProductID: idOrEmpty(optionalID(q.Get("product"))), Species: q["species"]}
 	a.renderScheduleForm(w, r, http.StatusOK, &scheduleForm{Input: input})
 }
 
@@ -298,12 +278,8 @@ func scheduleFormOf(v *app.ScheduleView) *scheduleForm {
 	for _, s := range v.Species {
 		species = append(species, s.ID.String())
 	}
-	every := ""
-	if v.Every > 0 {
-		every = strconv.Itoa(v.Every)
-	}
 	return &scheduleForm{ID: v.ID.String(), View: v, Input: scheduleFormInput{
-		ProductID: v.ProductID.String(), Method: v.Method, Dose: v.Dose, Notes: v.Notes, NextOn: v.DueOn, Unit: v.Unit, Every: every, Species: species,
+		ProductID: v.ProductID.String(), Method: v.Method, Dose: v.Dose, Notes: v.Notes, NextOn: v.DueOn, Species: species, Repeat: repeatFormOf(v),
 	}}
 }
 
@@ -363,6 +339,12 @@ func (a *server) scheduleAction(w http.ResponseWriter, r *http.Request, command 
 		form := scheduleFormOf(v)
 		a.scheduleCommandError(w, r, err, form)
 		return
+	}
+	if saved == "done" {
+		_, err := a.opts.Queries.Handle(r.Context(), app.FindScheduleQuery{ID: v.ID, OwnerID: u.ID, Locale: localizerFrom(r.Context()).Locale()})
+		if errors.Is(err, care.ErrScheduleNotFound) {
+			saved = "finished"
+		}
 	}
 	back := backTarget(r, v)
 	if saved == "finished" || saved == "deleted" {

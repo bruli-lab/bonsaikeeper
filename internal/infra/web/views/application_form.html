@@ -60,7 +60,7 @@
             </div>
             <div class="form-text">{{.T "applications.species_hint"}}</div>
         </fieldset>
-        {{template "repeat_fields" (list . "" $in.Unit $in.Every $f.Units "")}}
+        {{template "repeat_fields" (list . $f.Repeat)}}
         {{end}}
         <div>
             <label class="form-label" for="notes">{{.T "field.notes"}}</label>

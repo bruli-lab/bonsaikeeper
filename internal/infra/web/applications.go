@@ -197,8 +197,7 @@ type applicationFormInput struct {
 	Dose      string
 	Notes     string
 	Species   []string
-	Unit      string
-	Every     string
+	Repeat    repeatFormInput
 }
 
 type applicationForm struct {
@@ -209,7 +208,7 @@ type applicationForm struct {
 	OtherProducts []productChoice
 	Species       []speciesTrees
 	Methods       []product.Method
-	Units         []care.Unit
+	Repeat        repeatFields
 	Today         string
 	Saved         string
 	Error         string
@@ -225,13 +224,8 @@ func applicationFormInputFrom(r *http.Request) applicationFormInput {
 		Dose:      r.PostFormValue("dose"),
 		Notes:     r.PostFormValue("notes"),
 		Species:   r.PostForm["species"],
-		Unit:      r.PostFormValue("unit"),
-		Every:     r.PostFormValue("every"),
+		Repeat:    repeatFormInputFrom(r),
 	}
-}
-
-func (in *applicationFormInput) repeats() bool {
-	return in.Unit != "" && in.Unit != care.Once.String()
 }
 
 func (in *applicationFormInput) appInput() app.ApplicationInput {
@@ -263,7 +257,8 @@ func (a *server) renderApplicationForm(w http.ResponseWriter, r *http.Request, s
 		}
 		form.Species = activeSpecies(localizerFrom(r.Context()).Locale(), trees, form.Input.Species)
 	}
-	form.Methods, form.Units, form.Today = product.Methods, care.Units, userToday(r)
+	form.Methods, form.Today = product.Methods, userToday(r)
+	form.Repeat = newRepeatFields(localizerFrom(r.Context()).T, &form.Input.Repeat, form.Input.AppliedOn, "")
 	titleKey := "applications.new"
 	if form.ID != "" {
 		titleKey = "applications.details"
@@ -326,18 +321,16 @@ func activeSpecies(locale string, trees []app.TreeView, selected []string) []spe
 
 func (a *server) newApplicationForm(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
-	input := applicationFormInput{AppliedOn: userToday(r), Unit: care.Once.String(), Every: "1", ProductID: idOrEmpty(optionalID(q.Get("product"))), Species: q["species"]}
+	input := applicationFormInput{AppliedOn: userToday(r), Repeat: defaultRepeatInput(presetOnce), ProductID: idOrEmpty(optionalID(q.Get("product"))), Species: q["species"]}
 	a.renderApplicationForm(w, r, http.StatusOK, &applicationForm{Input: input})
 }
 
 func (a *server) logApplication(w http.ResponseWriter, r *http.Request) {
 	u, _ := currentUser(r.Context())
 	form := &applicationForm{Input: applicationFormInputFrom(r)}
-	if form.Input.repeats() {
-		if _, err := care.NewRepeat(form.Input.Unit, parseEvery(form.Input.Every)); err != nil {
-			a.applicationCommandError(w, r, err, form)
-			return
-		}
+	if err := form.Input.Repeat.validate(form.Input.AppliedOn); err != nil && !errors.Is(err, care.ErrInvalidAppliedOn) {
+		a.applicationCommandError(w, r, err, form)
+		return
 	}
 	at := time.Now()
 	cmd := app.LogApplicationCmd{ID: uuid.New(), OwnerID: u.ID, Input: form.Input.appInput(), SpeciesIDs: form.Input.speciesIDs(), At: at}
@@ -345,7 +338,7 @@ func (a *server) logApplication(w http.ResponseWriter, r *http.Request) {
 		a.applicationCommandError(w, r, err, form)
 		return
 	}
-	if !form.Input.repeats() {
+	if !form.Input.Repeat.repeats() {
 		http.Redirect(w, r, applicationsPath+"?saved=logged", http.StatusSeeOther)
 		return
 	}
@@ -353,7 +346,8 @@ func (a *server) logApplication(w http.ResponseWriter, r *http.Request) {
 	schedule := app.CreateScheduleCmd{
 		ID: uuid.New(), OwnerID: u.ID, SpeciesIDs: in.speciesIDs(), DoneOn: in.AppliedOn, At: at,
 		Input: app.ScheduleInput{
-			ProductID: optionalID(in.ProductID), Method: in.Method, Dose: in.Dose, Notes: in.Notes, NextOn: in.AppliedOn, Unit: in.Unit, Every: parseEvery(in.Every),
+			ProductID: optionalID(in.ProductID), Method: in.Method, Dose: in.Dose, Notes: in.Notes, NextOn: in.AppliedOn,
+			Repeat: in.Repeat.appInput(in.AppliedOn),
 		},
 	}
 	if _, err := a.opts.Commands.Handle(r.Context(), schedule); err != nil {

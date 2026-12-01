@@ -3,6 +3,7 @@ package web_test
 import (
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -25,8 +26,16 @@ func scheduleView(id uuid.UUID, product, dueOn string) app.ScheduleView {
 		ID: id, ProductID: duaxo.ID, Product: product, Brand: "Compo", Type: "fungicide", Method: "spray", Dose: "5 ml/L",
 		Species: []app.NamedRef{{ID: nejikan.ID, Name: nejikan.Name}},
 		Trees:   []app.NamedRef{{ID: balconyPomegranate.ID, Name: balconyPomegranate.Name}},
-		Unit:    "week", Every: 2, NextOn: dueOn, DueOn: dueOn,
+		Unit:    "week", Every: 2, Weekdays: []int{int(weekdayOn(dueOn))}, StartOn: dueOn, NextOn: dueOn, DueOn: dueOn,
 	}
+}
+
+func weekdayOn(date string) time.Weekday {
+	d, err := time.Parse(time.DateOnly, date)
+	if err != nil {
+		return time.Sunday
+	}
+	return d.Weekday()
 }
 
 func dayFrom(t *testing.T, days int) string {
@@ -41,11 +50,11 @@ func agenda(t *testing.T) (overdue, today, upcoming, paused app.ScheduleView) {
 	overdue = scheduleView(overdueID, "Duaxo", dayFrom(t, -3))
 	overdue.NextOn, overdue.PostponedTo = dayFrom(t, -10), dayFrom(t, -3)
 	today = scheduleView(todayID, "Sulfatodyo", dayFrom(t, 0))
-	today.Unit, today.Every = "once", 0
+	today.Unit, today.Every, today.Weekdays = "once", 0, nil
 	upcoming = scheduleView(upcomingID, "Bio-Rend", dayFrom(t, 20))
-	upcoming.Unit, upcoming.Every = "month", 1
+	upcoming.Unit, upcoming.Every, upcoming.Weekdays, upcoming.MonthBy = "month", 1, nil, "day"
 	paused = scheduleView(pausedID, "Aliette", dayFrom(t, 5))
-	paused.Paused, paused.Unit, paused.Every = true, "year", 3
+	paused.Paused, paused.Unit, paused.Every, paused.Weekdays = true, "year", 3, nil
 	return overdue, today, upcoming, paused
 }
 
@@ -89,10 +98,11 @@ func TestHandler_SchedulesPage(t *testing.T) {
 			}
 		}
 		require.Contains(t, body, `class="bk-panel bk-application bk-schedule bk-schedule-overdue"`)
-		require.Contains(t, body, "Cada 2 setmanes · <span class=\"bk-postponed\">ajornada</span>")
+		require.Contains(t, body, "Cada 2 setmanes, "+weekdayNames[weekdayOn(overdue.DueOn)]+" · <span class=\"bk-postponed\">ajornada</span>")
 		require.Contains(t, body, "Una sola vegada")
-		require.Contains(t, body, "Cada mes")
-		require.Contains(t, body, "Cada 3 anys · en pausa")
+		require.Contains(t, body, "Cada mes, el dia "+strconv.Itoa(dayOfMonth(t, upcoming.StartOn)))
+		require.Contains(t, body, "Cada 3 anys, el ")
+		require.Contains(t, body, " · en pausa")
 		require.Contains(t, body, `<form method="post" action="`+schedulePath(overdue.ID, "/done")+`">`)
 		require.Contains(t, body, `<input type="hidden" name="done_on" value="`+dayFrom(t, 0)+`">`)
 		require.Contains(t, body, `<input type="hidden" name="to" value="`+dayFrom(t, 1)+`">`)
@@ -130,7 +140,8 @@ func TestHandler_SchedulesPage(t *testing.T) {
 func validScheduleForm() url.Values {
 	return url.Values{
 		"product": {duaxo.ID.String()}, "method": {"spray"}, "dose": {"5 ml/L"}, "notes": {"Evening."}, "next_on": {"2026-12-12"},
-		"unit": {"week"}, "every": {" 2 "}, "species": {nejikan.ID.String(), "nope"},
+		"repeat": {"custom"}, "unit": {"week"}, "every": {" 2 "}, "weekdays": {"4", "1"}, "ends": {"after"}, "count": {"6"},
+		"species": {nejikan.ID.String(), "nope"},
 	}
 }
 
@@ -149,7 +160,9 @@ func TestHandler_NewScheduleForm(t *testing.T) {
 		require.Contains(t, resp.Body, `value="`+duaxo.ID.String()+`" data-dose="5 ml/L" data-methods="spray" selected>`)
 		require.Contains(t, resp.Body, `value="`+nejikan.ID.String()+`" checked>`)
 		require.Contains(t, resp.Body, `name="next_on" value="`+dayFrom(t, 0)+`"`)
-		require.Contains(t, resp.Body, `<option value="month" selected>Per mesos</option>`)
+		require.Contains(t, resp.Body, `<option value="monthly_day" data-template="Cada mes, el dia %d" selected>Cada mes, el dia `+
+			strconv.Itoa(dayOfMonth(t, dayFrom(t, 0)))+`</option>`)
+		require.Contains(t, resp.Body, `data-repeat-custom hidden`)
 		require.Contains(t, resp.Body, `name="every" value="1"`)
 		require.NotContains(t, resp.Body, "/delete")
 	})
@@ -172,7 +185,8 @@ func TestHandler_CreateSchedule(t *testing.T) {
 		require.NotEqual(t, uuid.Nil, cmd.ID)
 		require.Equal(t, e.user.ID, cmd.OwnerID)
 		require.Equal(t, app.ScheduleInput{
-			ProductID: duaxo.ID, Method: "spray", Dose: "5 ml/L", Notes: "Evening.", NextOn: "2026-12-12", Unit: "week", Every: 2,
+			ProductID: duaxo.ID, Method: "spray", Dose: "5 ml/L", Notes: "Evening.", NextOn: "2026-12-12",
+			Repeat: app.RepeatInput{Unit: "week", Every: 2, Weekdays: []int{4, 1}, Count: 6},
 		}, cmd.Input)
 		require.Equal(t, []uuid.UUID{nejikan.ID}, cmd.SpeciesIDs)
 		require.Empty(t, cmd.DoneOn)
@@ -182,7 +196,8 @@ func TestHandler_CreateSchedule(t *testing.T) {
 		err     error
 		message string
 	}{
-		"an invalid repetition": {care.ErrInvalidRepeat, "Tria cada quantes setmanes, mesos o anys es repeteix (entre 1 i 99)."},
+		"an invalid repetition": {care.ErrInvalidRepeat, "Revisa la repetició: cada quant es repeteix (entre 1 i 99) i que encaixi amb la data."},
+		"an invalid end":        {care.ErrInvalidRepeatEnd, "Revisa quan acaba la repetició"},
 		"no date":               {care.ErrInvalidNextOn, "Posa una data vàlida. Per ajornar-la, no pot ser anterior a avui."},
 		"no species":            {care.ErrInvalidSpecies, "Tria com a mínim una espècie."},
 	}
@@ -201,8 +216,12 @@ func TestHandler_CreateSchedule(t *testing.T) {
 			require.Equal(t, http.StatusUnprocessableEntity, resp.StatusCode)
 			require.Contains(t, resp.Body, tt.message)
 			require.Contains(t, resp.Body, `name="next_on" value="2026-12-12"`)
-			require.Contains(t, resp.Body, `<option value="week" selected>Per setmanes</option>`)
+			require.Contains(t, resp.Body, `<option value="custom" data-template="Personalitzada…" selected>`)
+			require.Contains(t, resp.Body, `<option value="week" selected>setmanes</option>`)
 			require.Contains(t, resp.Body, `name="every" value=" 2 "`)
+			require.Contains(t, resp.Body, `id="weekday-4" name="weekdays" value="4" checked`)
+			require.Contains(t, resp.Body, `id="ends-after" value="after" checked`)
+			require.Contains(t, resp.Body, `name="count" value="6"`)
 		})
 	}
 }
@@ -230,7 +249,8 @@ func TestHandler_SchedulePage(t *testing.T) {
 		require.Contains(t, resp.Body, `name="to" value="`+dayFrom(t, 1)+`" min="`+dayFrom(t, 0)+`"`)
 		require.Contains(t, resp.Body, `action="`+schedulePath(overdue.ID, "/pause")+`"`)
 		require.Contains(t, resp.Body, `name="next_on" value="`+overdue.DueOn+`"`)
-		require.Contains(t, resp.Body, `<option value="week" selected>Per setmanes</option>`)
+		require.Contains(t, resp.Body, `<option value="biweekly" data-template="Cada 2 setmanes, el %s" selected>Cada 2 setmanes, el `+
+			weekdayNames[weekdayOn(overdue.DueOn)]+`</option>`)
 		require.Contains(t, resp.Body, `value="`+deadPine.SpeciesID.String()+`" checked>`)
 		require.Contains(t, resp.Body, `action="`+schedulePath(overdue.ID, "/delete")+`"`)
 	})
@@ -278,7 +298,7 @@ func TestHandler_UpdateSchedule(t *testing.T) {
 		resp := e.post(t, schedulePath(overdue.ID, ""), validScheduleForm(), true)
 
 		require.Equal(t, http.StatusUnprocessableEntity, resp.StatusCode)
-		require.Contains(t, resp.Body, "Tria cada quantes setmanes")
+		require.Contains(t, resp.Body, "Revisa la repetició")
 	})
 }
 
@@ -393,8 +413,7 @@ func TestHandler_LogRepeatingApplication(t *testing.T) {
 		t.Parallel()
 		e := newEnv(t, withSchedules(t))
 		form := validApplicationForm()
-		form.Set("unit", "month")
-		form.Set("every", "1")
+		form.Set("repeat", "monthly_day")
 
 		resp := e.post(t, "/applications/new", form, true)
 
@@ -405,7 +424,8 @@ func TestHandler_LogRepeatingApplication(t *testing.T) {
 		cmd, ok := e.commandsOf(app.CreateScheduleCmdName)[0].(app.CreateScheduleCmd)
 		require.True(t, ok)
 		require.Equal(t, app.ScheduleInput{
-			ProductID: duaxo.ID, Method: "spray", Dose: "5 ml/L", Notes: "Evening.", NextOn: "2026-11-29", Unit: "month", Every: 1,
+			ProductID: duaxo.ID, Method: "spray", Dose: "5 ml/L", Notes: "Evening.", NextOn: "2026-11-29",
+			Repeat: app.RepeatInput{Unit: "month", Every: 1, MonthBy: "day"},
 		}, cmd.Input)
 		require.Equal(t, "2026-11-29", cmd.DoneOn)
 		require.Equal(t, logged.SpeciesIDs, cmd.SpeciesIDs)
@@ -418,13 +438,14 @@ func TestHandler_LogRepeatingApplication(t *testing.T) {
 		t.Parallel()
 		e := newEnv(t, withSchedules(t))
 		form := validApplicationForm()
+		form.Set("repeat", "custom")
 		form.Set("unit", "week")
 		form.Set("every", "0")
 
 		resp := e.post(t, "/applications/new", form, true)
 
 		require.Equal(t, http.StatusUnprocessableEntity, resp.StatusCode)
-		require.Contains(t, resp.Body, "Tria cada quantes setmanes")
+		require.Contains(t, resp.Body, "Revisa la repetició")
 		require.Empty(t, e.commandsOf(app.LogApplicationCmdName))
 	})
 
@@ -434,7 +455,7 @@ func TestHandler_LogRepeatingApplication(t *testing.T) {
 		t.Parallel()
 		e := newEnv(t, withSchedules(t))
 		form := validApplicationForm()
-		form.Set("unit", "once")
+		form.Set("repeat", "once")
 
 		resp := e.post(t, "/applications/new", form, true)
 
@@ -499,4 +520,109 @@ func TestHandler_SchedulesElsewhere(t *testing.T) {
 
 		require.Contains(t, resp.Body, `href="/schedules/new?product=`+duaxo.ID.String()+`"`)
 	})
+}
+
+var weekdayNames = map[time.Weekday]string{
+	time.Sunday: "diumenge", time.Monday: "dilluns", time.Tuesday: "dimarts", time.Wednesday: "dimecres",
+	time.Thursday: "dijous", time.Friday: "divendres", time.Saturday: "dissabte",
+}
+
+func dayOfMonth(t *testing.T, date string) int {
+	t.Helper()
+	d, err := time.Parse(time.DateOnly, date)
+	require.NoError(t, err)
+	return d.Day()
+}
+
+func TestHandler_ScheduleRepeatLabels(t *testing.T) {
+	t.Parallel()
+	tests := map[string]struct {
+		edit     func(v *app.ScheduleView)
+		expected string
+	}{
+		"several weekdays until a date": {
+			edit: func(v *app.ScheduleView) {
+				v.Every, v.Weekdays, v.StartOn, v.EndsOn = 1, []int{1, 4}, "2026-12-07", "2027-03-31"
+			},
+			expected: "Cada setmana, dilluns, dijous, fins al 31/03/2027",
+		},
+		"the first saturday of every month, six times": {
+			edit: func(v *app.ScheduleView) {
+				v.Unit, v.Every, v.Weekdays, v.MonthBy, v.StartOn, v.Count = "month", 1, nil, "weekday", "2026-12-05", 6
+			},
+			expected: "Cada mes, el primer dissabte, 6 vegades",
+		},
+		"the last saturday every two months": {
+			edit: func(v *app.ScheduleView) {
+				v.Unit, v.Every, v.Weekdays, v.MonthBy, v.StartOn = "month", 2, nil, "last_weekday", "2026-12-26"
+			},
+			expected: "Cada 2 mesos, l&#39;últim dissabte",
+		},
+		"every ten days": {
+			edit:     func(v *app.ScheduleView) { v.Unit, v.Every, v.Weekdays = "day", 10, nil },
+			expected: "Cada 10 dies",
+		},
+		"every year": {
+			edit:     func(v *app.ScheduleView) { v.Unit, v.Every, v.Weekdays, v.StartOn = "year", 1, nil, "2026-04-01" },
+			expected: "Cada any, el 1 d&#39;abril",
+		},
+	}
+	for name, tt := range tests {
+		t.Run(`Given a schedule repeating `+name+`,
+		when the agenda is requested,
+		then its card describes the repetition`, func(t *testing.T) {
+			t.Parallel()
+			v := scheduleView(upcomingID, "Bio-Rend", dayFrom(t, 20))
+			tt.edit(&v)
+			e := newEnv(t, func(o *envOptions) {
+				withApplications(o)
+				o.schedules = []app.ScheduleView{v}
+			})
+
+			resp := e.get(t, "/schedules", true)
+
+			require.Equal(t, http.StatusOK, resp.StatusCode)
+			require.Contains(t, resp.Body, tt.expected)
+		})
+	}
+}
+
+func TestHandler_ScheduleRepeatPresets(t *testing.T) {
+	t.Parallel()
+	tests := map[string]struct {
+		preset   string
+		date     string
+		expected app.RepeatInput
+	}{
+		"weekly":            {"weekly", "2026-12-05", app.RepeatInput{Unit: "week", Every: 1, Weekdays: []int{6}}},
+		"fortnightly":       {"biweekly", "2026-12-07", app.RepeatInput{Unit: "week", Every: 2, Weekdays: []int{1}}},
+		"monthly by day":    {"monthly_day", "2026-12-05", app.RepeatInput{Unit: "month", Every: 1, MonthBy: "day"}},
+		"monthly by nth":    {"monthly_weekday", "2026-12-05", app.RepeatInput{Unit: "month", Every: 1, MonthBy: "weekday"}},
+		"monthly last":      {"monthly_last", "2026-12-26", app.RepeatInput{Unit: "month", Every: 1, MonthBy: "last_weekday"}},
+		"yearly":            {"yearly", "2026-12-05", app.RepeatInput{Unit: "year", Every: 1}},
+		"once":              {"once", "2026-12-05", app.RepeatInput{Unit: "once"}},
+		"custom every days": {"custom", "2026-12-05", app.RepeatInput{Unit: "day", Every: 3, EndsOn: "2027-01-31"}},
+	}
+	for name, tt := range tests {
+		t.Run(`Given the `+name+` preset,
+		when the schedule form is submitted,
+		then it sends the matching repetition`, func(t *testing.T) {
+			t.Parallel()
+			e := newEnv(t, withSchedules(t))
+			form := validScheduleForm()
+			form.Set("next_on", tt.date)
+			form.Set("repeat", tt.preset)
+			form.Set("unit", "day")
+			form.Set("every", "3")
+			form.Set("ends", "on")
+			form.Set("ends_on", "2027-01-31")
+
+			resp := e.post(t, "/schedules/new", form, true)
+
+			require.Equal(t, http.StatusSeeOther, resp.StatusCode)
+			cmd, ok := e.commandsOf(app.CreateScheduleCmdName)[0].(app.CreateScheduleCmd)
+			require.True(t, ok)
+			require.Equal(t, tt.expected, cmd.Input.Repeat)
+		})
+	}
 }

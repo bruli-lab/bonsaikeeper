@@ -22,7 +22,12 @@ func date(t *testing.T, value string) care.Date {
 
 func repeat(t *testing.T, unit string, every int) care.Repeat {
 	t.Helper()
-	r, err := care.NewRepeat(unit, every)
+	return repeatOf(t, &care.RepeatSpec{Unit: unit, Every: every})
+}
+
+func repeatOf(t *testing.T, spec *care.RepeatSpec) care.Repeat {
+	t.Helper()
+	r, err := care.NewRepeat(spec)
 	require.NoError(t, err)
 	return r
 }
@@ -33,21 +38,56 @@ func validPlan() care.Plan {
 
 func TestNewRepeat(t *testing.T) {
 	t.Parallel()
+	start := care.DateOf(time.Date(2026, time.December, 5, 0, 0, 0, 0, time.UTC))
 	tests := []struct {
-		name          string
-		unit          string
-		every         int
-		expectedErr   error
-		expectedUnit  care.Unit
-		expectedEvery int
+		name             string
+		spec             care.RepeatSpec
+		expectedErr      error
+		expectedUnit     care.Unit
+		expectedEvery    int
+		expectedWeekdays []time.Weekday
+		expectedMonthBy  care.MonthBy
 	}{
-		{name: "an unknown unit", unit: "day", every: 1, expectedErr: care.ErrInvalidRepeat},
-		{name: "no unit", every: 1, expectedErr: care.ErrInvalidRepeat},
-		{name: "every zero weeks", unit: "week", expectedErr: care.ErrInvalidRepeat},
-		{name: "every 100 months", unit: "month", every: 100, expectedErr: care.ErrInvalidRepeat},
-		{name: "a one-off", unit: "once", every: 7, expectedUnit: care.Once},
-		{name: "every 2 weeks", unit: "week", every: 2, expectedUnit: care.Weeks, expectedEvery: 2},
-		{name: "every 99 years", unit: "year", every: 99, expectedUnit: care.Years, expectedEvery: 99},
+		{name: "an unknown unit", spec: care.RepeatSpec{Unit: "hour", Every: 1}, expectedErr: care.ErrInvalidRepeat},
+		{name: "no unit", spec: care.RepeatSpec{Every: 1}, expectedErr: care.ErrInvalidRepeat},
+		{name: "every zero weeks", spec: care.RepeatSpec{Unit: "week"}, expectedErr: care.ErrInvalidRepeat},
+		{name: "every 100 months", spec: care.RepeatSpec{Unit: "month", Every: 100}, expectedErr: care.ErrInvalidRepeat},
+		{name: "weekdays of a monthly repetition", spec: care.RepeatSpec{Unit: "month", Every: 1, Weekdays: []time.Weekday{time.Monday}}, expectedErr: care.ErrInvalidRepeat},
+		{name: "an unknown weekday", spec: care.RepeatSpec{Unit: "week", Every: 1, Weekdays: []time.Weekday{7}}, expectedErr: care.ErrInvalidRepeat},
+		{name: "an unknown month mode", spec: care.RepeatSpec{Unit: "month", Every: 1, MonthBy: "week"}, expectedErr: care.ErrInvalidRepeat},
+		{name: "a month mode of a weekly repetition", spec: care.RepeatSpec{Unit: "week", Every: 1, MonthBy: "day"}, expectedErr: care.ErrInvalidRepeat},
+		{name: "a negative count", spec: care.RepeatSpec{Unit: "day", Every: 1, Count: -1}, expectedErr: care.ErrInvalidRepeatEnd},
+		{name: "a count of 1000", spec: care.RepeatSpec{Unit: "day", Every: 1, Count: 1000}, expectedErr: care.ErrInvalidRepeatEnd},
+		{name: "an end date and a count", spec: care.RepeatSpec{Unit: "day", Every: 1, Count: 3, EndsOn: start}, expectedErr: care.ErrInvalidRepeatEnd},
+		{name: "a one-off", spec: care.RepeatSpec{Unit: "once", Every: 7, MonthBy: "x"}, expectedUnit: care.Once},
+		{name: "every 10 days", spec: care.RepeatSpec{Unit: "day", Every: 10}, expectedUnit: care.Days, expectedEvery: 10},
+		{
+			name: "every 2 weeks without weekdays",
+			spec: care.RepeatSpec{
+				Unit:  "week",
+				Every: 2,
+			},
+			expectedUnit:     care.Weeks,
+			expectedEvery:    2,
+			expectedWeekdays: []time.Weekday{time.Saturday},
+		},
+		{
+			name: "every week on Sunday and Monday", spec: care.RepeatSpec{Unit: "week", Every: 1, Weekdays: []time.Weekday{time.Sunday, time.Monday, time.Sunday}},
+			expectedUnit: care.Weeks, expectedEvery: 1, expectedWeekdays: []time.Weekday{time.Monday, time.Sunday},
+		},
+		{name: "every month", spec: care.RepeatSpec{Unit: "month", Every: 1}, expectedUnit: care.Months, expectedEvery: 1, expectedMonthBy: care.ByDay},
+		{
+			name: "every month by weekday",
+			spec: care.RepeatSpec{
+				Unit:    "month",
+				Every:   1,
+				MonthBy: "weekday",
+			},
+			expectedUnit:    care.Months,
+			expectedEvery:   1,
+			expectedMonthBy: care.ByWeekday,
+		},
+		{name: "every 99 years 3 times", spec: care.RepeatSpec{Unit: "year", Every: 99, Count: 3}, expectedUnit: care.Years, expectedEvery: 99},
 	}
 	for _, tt := range tests {
 		t.Run(`Given `+tt.name+`,
@@ -55,7 +95,7 @@ func TestNewRepeat(t *testing.T) {
 		then it returns the expected result`, func(t *testing.T) {
 			t.Parallel()
 
-			r, err := care.NewRepeat(tt.unit, tt.every)
+			r, err := care.NewRepeat(&tt.spec)
 
 			if tt.expectedErr != nil {
 				require.ErrorIs(t, err, tt.expectedErr)
@@ -64,9 +104,71 @@ func TestNewRepeat(t *testing.T) {
 			require.NoError(t, err)
 			require.Equal(t, tt.expectedUnit, r.Unit())
 			require.Equal(t, tt.expectedEvery, r.Every())
+			require.Equal(t, tt.expectedWeekdays, r.Weekdays(start))
+			require.Equal(t, tt.expectedMonthBy, r.MonthBy())
 			require.Equal(t, tt.expectedUnit == care.Once, r.IsOnce())
+			if !r.IsOnce() {
+				require.Equal(t, tt.spec.Count, r.Count())
+				require.Equal(t, tt.spec.EndsOn, r.EndsOn())
+			}
 		})
 	}
+}
+
+func TestRepeat_Validate(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name        string
+		spec        care.RepeatSpec
+		start       string
+		expectedErr error
+	}{
+		{
+			name: "an end before the start",
+			spec: care.RepeatSpec{
+				Unit:   "week",
+				Every:  1,
+				EndsOn: care.DateOf(time.Date(2026, 12, 4, 0, 0, 0, 0, time.UTC)),
+			},
+			start:       "2026-12-05",
+			expectedErr: care.ErrInvalidRepeatEnd,
+		},
+		{name: "the nth weekday from the 29th", spec: care.RepeatSpec{Unit: "month", Every: 1, MonthBy: "weekday"}, start: "2026-12-29", expectedErr: care.ErrInvalidRepeat},
+		{
+			name: "the last weekday out of the last week",
+			spec: care.RepeatSpec{
+				Unit:    "month",
+				Every:   1,
+				MonthBy: "last_weekday",
+			},
+			start:       "2026-12-24",
+			expectedErr: care.ErrInvalidRepeat,
+		},
+		{name: "the last weekday in the last week", spec: care.RepeatSpec{Unit: "month", Every: 1, MonthBy: "last_weekday"}, start: "2026-12-25"},
+		{name: "the fourth weekday on the 28th", spec: care.RepeatSpec{Unit: "month", Every: 1, MonthBy: "weekday"}, start: "2026-12-28"},
+		{name: "an end on the start", spec: care.RepeatSpec{Unit: "day", Every: 1, EndsOn: care.DateOf(time.Date(2026, 12, 5, 0, 0, 0, 0, time.UTC))}, start: "2026-12-05"},
+	}
+	for _, tt := range tests {
+		t.Run(`Given `+tt.name+`,
+		when Validate method is called,
+		then it returns the expected error`, func(t *testing.T) {
+			t.Parallel()
+
+			err := repeatOf(t, &tt.spec).Validate(date(t, tt.start))
+
+			if tt.expectedErr != nil {
+				require.ErrorIs(t, err, tt.expectedErr)
+				return
+			}
+			require.NoError(t, err)
+		})
+	}
+	t.Run(`Given no repetition,
+	when Validate method is called,
+	then it returns an invalid repetition error`, func(t *testing.T) {
+		t.Parallel()
+		require.ErrorIs(t, care.Repeat{}.Validate(date(t, "2026-12-05")), care.ErrInvalidRepeat)
+	})
 }
 
 func TestNewSchedule(t *testing.T) {
@@ -142,6 +244,7 @@ func TestSchedule_Do(t *testing.T) {
 		schedule         fixtures.ScheduleBuilder
 		unit             string
 		every            int
+		spec             *care.RepeatSpec
 		doneOn           string
 		expectedErr      error
 		expectedFinished bool
@@ -155,6 +258,36 @@ func TestSchedule_Do(t *testing.T) {
 		{name: "every 2 weeks done 3 days late", schedule: fixtures.ScheduleBuilder{}, doneOn: "2026-12-08", expectedNextOn: "2026-12-19"},
 		{name: "every 2 weeks done after missing two", schedule: fixtures.ScheduleBuilder{}, doneOn: "2027-01-02", expectedNextOn: "2027-01-16"},
 		{name: "a postponed schedule", schedule: fixtures.ScheduleBuilder{PostponedTo: new("2026-12-10")}, doneOn: "2026-12-10", expectedNextOn: "2026-12-19"},
+		{name: "every 10 days", schedule: fixtures.ScheduleBuilder{}, spec: &care.RepeatSpec{Unit: "day", Every: 10}, doneOn: "2026-12-05", expectedNextOn: "2026-12-15"},
+		{
+			name: "every week on Monday and Thursday from a Saturday", schedule: fixtures.ScheduleBuilder{StartOn: new("2026-12-05"), NextOn: new("2026-12-07")},
+			spec: &care.RepeatSpec{Unit: "week", Every: 1, Weekdays: []time.Weekday{time.Thursday, time.Monday}}, doneOn: "2026-12-07", expectedNextOn: "2026-12-10",
+		},
+		{
+			name: "every 2 weeks on Monday and Saturday", schedule: fixtures.ScheduleBuilder{},
+			spec: &care.RepeatSpec{Unit: "week", Every: 2, Weekdays: []time.Weekday{time.Monday, time.Saturday}}, doneOn: "2026-12-05", expectedNextOn: "2026-12-14",
+		},
+		{
+			name: "every month on the first Saturday", schedule: fixtures.ScheduleBuilder{},
+			spec: &care.RepeatSpec{Unit: "month", Every: 1, MonthBy: "weekday"}, doneOn: "2026-12-05", expectedNextOn: "2027-01-02",
+		},
+		{
+			name: "every month on the last Saturday", schedule: fixtures.ScheduleBuilder{NextOn: new("2026-12-26")},
+			spec: &care.RepeatSpec{Unit: "month", Every: 1, MonthBy: "last_weekday"}, doneOn: "2026-12-26", expectedNextOn: "2027-01-30",
+		},
+		{
+			name: "a daily schedule 3 times on its third time", schedule: fixtures.ScheduleBuilder{StartOn: new("2026-12-05"), NextOn: new("2026-12-07")},
+			spec: &care.RepeatSpec{Unit: "day", Every: 1, Count: 3}, doneOn: "2026-12-07", expectedFinished: true, expectedNextOn: "2026-12-07",
+		},
+		{
+			name: "a daily schedule 3 times on its second time", schedule: fixtures.ScheduleBuilder{StartOn: new("2026-12-05"), NextOn: new("2026-12-06")},
+			spec: &care.RepeatSpec{Unit: "day", Every: 1, Count: 3}, doneOn: "2026-12-06", expectedNextOn: "2026-12-07",
+		},
+		{
+			name: "every 2 weeks until a date before the next one", schedule: fixtures.ScheduleBuilder{StartOn: new("2026-12-05"), NextOn: new("2026-12-19")},
+			spec: &care.RepeatSpec{Unit: "week", Every: 2, EndsOn: care.DateOf(time.Date(2026, 12, 20, 0, 0, 0, 0, time.UTC))}, doneOn: "2026-12-19",
+			expectedFinished: true, expectedNextOn: "2026-12-19",
+		},
 		{
 			name: "every month from the 31st in February", schedule: fixtures.ScheduleBuilder{StartOn: new("2026-01-31"), NextOn: new("2026-01-31")},
 			unit: "month", every: 1, doneOn: "2026-01-31", expectedNextOn: "2026-02-28",
@@ -179,6 +312,9 @@ func TestSchedule_Do(t *testing.T) {
 			t.Parallel()
 			if tt.unit != "" {
 				tt.schedule.Repeat = new(repeat(t, tt.unit, tt.every))
+			}
+			if tt.spec != nil {
+				tt.schedule.Repeat = new(repeatOf(t, tt.spec))
 			}
 			s := tt.schedule.Build()
 			var doneOn care.Date
