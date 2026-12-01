@@ -156,6 +156,22 @@ func TestCreateSchedule_Handle(t *testing.T) {
 			},
 		},
 		{
+			name: "a season every 4 weeks", expectedNextOn: "2026-12-12",
+			cmd: app.CreateScheduleCmd{
+				Input: withScheduleInput(func(in *app.ScheduleInput) {
+					in.Repeat = app.RepeatInput{Unit: "week", Every: 4, SeasonEnd: "2027-02-06"}
+				}),
+				SpeciesIDs: species,
+			},
+		},
+		{
+			name: "an invalid season end", expectedErr: care.ErrInvalidRepeatEnd,
+			cmd: app.CreateScheduleCmd{
+				Input:      withScheduleInput(func(in *app.ScheduleInput) { in.Repeat = app.RepeatInput{Unit: "week", Every: 4, SeasonEnd: "-"} }),
+				SpeciesIDs: species,
+			},
+		},
+		{
 			name: "an application done once",
 			cmd: app.CreateScheduleCmd{
 				Input:      withScheduleInput(func(in *app.ScheduleInput) { in.NextOn, in.Repeat = "2026-12-01", app.RepeatInput{Unit: "once"} }),
@@ -201,6 +217,10 @@ func TestCreateSchedule_Handle(t *testing.T) {
 			if tt.name == "a custom repetition" {
 				require.Equal(t, []time.Weekday{time.Monday, time.Thursday}, saved.Repeat().Weekdays(saved.StartOn()))
 				require.Equal(t, "2027-06-30", saved.Repeat().EndsOn().String())
+			}
+			if tt.name == "a season every 4 weeks" {
+				require.Equal(t, "02-06", saved.Repeat().SeasonEnd().String())
+				require.Empty(t, saved.Repeat().Weekdays(saved.StartOn()))
 			}
 		})
 	}
@@ -527,6 +547,21 @@ func TestFindSchedule_Handle(t *testing.T) {
 				Species: []app.NamedRef{{ID: juniperID, Name: "Savina"}, {ID: oliveID, Name: "Ullastre"}},
 				Trees:   []app.NamedRef{{ID: bigJuniper, Name: "Savina gran"}, {ID: smallJuniper, Name: "Savina petita"}, {ID: balconyOlive, Name: "Ullastre del balcó"}},
 				Unit:    "week", Every: 2, Weekdays: []int{6}, StartOn: "2026-11-28", NextOn: "2026-11-28", DueOn: "2026-11-28",
+			},
+		},
+		{
+			name: "a schedule with a season", query: app.FindScheduleQuery{ID: scheduleID},
+			errs: scheduleErrs{stored: fixtures.ScheduleBuilder{
+				ID: &scheduleID, OwnerID: &careOwnerID, ProductID: &calciumID, SpeciesIDs: new([]uuid.UUID{juniperID, oliveID}),
+				StartOn: new("2026-04-24"), NextOn: new("2027-04-24"),
+				Repeat: new(fixtures.MustSeasonRepeat("week", 4, "06-19")),
+			}.Build()},
+			expectedView: app.ScheduleView{
+				ID: scheduleID, Products: app.ProductDoses{{ID: calciumID, Name: "Calci", Type: "fertilizer", Dose: "3 ml/L"}},
+				Method: "spray", Notes: "In the evening, without wind.",
+				Species: []app.NamedRef{{ID: juniperID, Name: "Savina"}, {ID: oliveID, Name: "Ullastre"}},
+				Trees:   []app.NamedRef{{ID: bigJuniper, Name: "Savina gran"}, {ID: smallJuniper, Name: "Savina petita"}, {ID: balconyOlive, Name: "Ullastre del balcó"}},
+				Unit:    "week", Every: 4, SeasonEnd: "2027-06-19", StartOn: "2026-04-24", NextOn: "2027-04-24", DueOn: "2027-04-24",
 			},
 		},
 	}

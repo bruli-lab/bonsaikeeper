@@ -20,12 +20,13 @@ type ScheduleInput struct {
 }
 
 type RepeatInput struct {
-	Unit     string
-	Every    int
-	Weekdays []int
-	MonthBy  string
-	EndsOn   string
-	Count    int
+	Unit      string
+	Every     int
+	Weekdays  []int
+	MonthBy   string
+	EndsOn    string
+	Count     int
+	SeasonEnd string
 }
 
 type ScheduleView struct {
@@ -42,6 +43,7 @@ type ScheduleView struct {
 	MonthBy     string
 	EndsOn      string
 	Count       int
+	SeasonEnd   string
 	StartOn     string
 	NextOn      string
 	DueOn       string
@@ -95,6 +97,13 @@ func (in *RepeatInput) repeat() (care.Repeat, error) {
 		}
 		spec.EndsOn = endsOn
 	}
+	if in.SeasonEnd != "" {
+		seasonEnd, err := care.ParseDate(in.SeasonEnd)
+		if err != nil {
+			return care.Repeat{}, care.ErrInvalidRepeatEnd
+		}
+		spec.SeasonEnd = care.MonthDayOf(seasonEnd)
+	}
 	return care.NewRepeat(&spec)
 }
 
@@ -145,8 +154,8 @@ func (n *applicationNames) scheduleView(s *care.Schedule) ScheduleView {
 	v := ScheduleView{
 		ID: s.ID(), Products: n.productViews(p.Products), Method: p.Method.String(), Notes: p.Notes.String(),
 		Species: n.refs(s.SpeciesIDs(), n.species), Unit: r.Unit().String(), Every: r.Every(), MonthBy: r.MonthBy().String(),
-		EndsOn: r.EndsOn().String(), Count: r.Count(), StartOn: s.StartOn().String(), NextOn: s.NextOn().String(), DueOn: s.DueOn().String(),
-		PostponedTo: s.PostponedTo().String(), Paused: s.Paused(),
+		EndsOn: r.EndsOn().String(), Count: r.Count(), SeasonEnd: r.SeasonEndAfter(s.NextOn()).String(), StartOn: s.StartOn().String(),
+		NextOn: s.NextOn().String(), DueOn: s.DueOn().String(), PostponedTo: s.PostponedTo().String(), Paused: s.Paused(),
 	}
 	for _, wd := range r.Weekdays(s.StartOn()) {
 		v.Weekdays = append(v.Weekdays, int(wd))

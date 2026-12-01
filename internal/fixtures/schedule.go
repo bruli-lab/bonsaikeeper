@@ -50,3 +50,7 @@ func (b ScheduleBuilder) Build() *care.Schedule {
 func MustRepeat(unit string, every int) care.Repeat {
 	return must(care.NewRepeat(&care.RepeatSpec{Unit: unit, Every: every}))
 }
+
+func MustSeasonRepeat(unit string, every int, seasonEnd string) care.Repeat {
+	return must(care.NewRepeat(&care.RepeatSpec{Unit: unit, Every: every, SeasonEnd: must(care.ParseMonthDay(seasonEnd))}))
+}

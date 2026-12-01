@@ -21,9 +21,10 @@ const (
 	presetYearly         = "yearly"
 	presetCustom         = "custom"
 
-	endsNever = "never"
-	endsOn    = "on"
-	endsAfter = "after"
+	endsNever  = "never"
+	endsOn     = "on"
+	endsAfter  = "after"
+	endsSeason = "season"
 )
 
 var (
@@ -31,30 +32,32 @@ var (
 		presetOnce, presetWeekly, presetBiweekly, presetMonthlyDay, presetMonthlyWeekday, presetMonthlyLast, presetYearly, presetCustom,
 	}
 	weekOrder = []int{1, 2, 3, 4, 5, 6, 0}
-	repeatEnd = []string{endsNever, endsOn, endsAfter}
+	repeatEnd = []string{endsNever, endsOn, endsAfter, endsSeason}
 )
 
 type repeatFormInput struct {
-	Preset   string
-	Every    string
-	Unit     string
-	Weekdays []string
-	MonthBy  string
-	Ends     string
-	EndsOn   string
-	Count    string
+	Preset    string
+	Every     string
+	Unit      string
+	Weekdays  []string
+	MonthBy   string
+	Ends      string
+	EndsOn    string
+	Count     string
+	SeasonEnd string
 }
 
 func repeatFormInputFrom(r *http.Request) repeatFormInput {
 	return repeatFormInput{
-		Preset:   r.PostFormValue("repeat"),
-		Every:    r.PostFormValue("every"),
-		Unit:     r.PostFormValue("unit"),
-		Weekdays: r.PostForm["weekdays"],
-		MonthBy:  r.PostFormValue("month_by"),
-		Ends:     r.PostFormValue("ends"),
-		EndsOn:   r.PostFormValue("ends_on"),
-		Count:    r.PostFormValue("count"),
+		Preset:    r.PostFormValue("repeat"),
+		Every:     r.PostFormValue("every"),
+		Unit:      r.PostFormValue("unit"),
+		Weekdays:  r.PostForm["weekdays"],
+		MonthBy:   r.PostFormValue("month_by"),
+		Ends:      r.PostFormValue("ends"),
+		EndsOn:    r.PostFormValue("ends_on"),
+		Count:     r.PostFormValue("count"),
+		SeasonEnd: r.PostFormValue("season_end"),
 	}
 }
 
@@ -118,6 +121,9 @@ func (in *repeatFormInput) customInput(date string) app.RepeatInput {
 	out := app.RepeatInput{Unit: in.Unit, Every: parseEvery(in.Every)}
 	switch in.Unit {
 	case care.Weeks.String():
+		if in.Ends == endsSeason {
+			break
+		}
 		for _, value := range in.Weekdays {
 			if wd, err := strconv.Atoi(value); err == nil {
 				out.Weekdays = append(out.Weekdays, wd)
@@ -142,6 +148,11 @@ func (in *repeatFormInput) customInput(date string) app.RepeatInput {
 		if out.Count < 1 {
 			out.Count = -1
 		}
+	case endsSeason:
+		out.SeasonEnd = in.SeasonEnd
+		if out.SeasonEnd == "" {
+			out.SeasonEnd = "-"
+		}
 	}
 	return out
 }
@@ -161,6 +172,13 @@ func (in *repeatFormInput) validate(date string) error {
 			return care.ErrInvalidRepeatEnd
 		}
 		spec.EndsOn = d
+	}
+	if input.SeasonEnd != "" {
+		d, err := care.ParseDate(input.SeasonEnd)
+		if err != nil {
+			return care.ErrInvalidRepeatEnd
+		}
+		spec.SeasonEnd = care.MonthDayOf(d)
 	}
 	rep, err := care.NewRepeat(&spec)
 	if err != nil {
@@ -183,6 +201,8 @@ func repeatFormOf(v *app.ScheduleView) repeatFormInput {
 		in.MonthBy = v.MonthBy
 	}
 	switch {
+	case v.SeasonEnd != "":
+		in.Ends, in.SeasonEnd = endsSeason, v.SeasonEnd
 	case v.EndsOn != "":
 		in.Ends, in.EndsOn = endsOn, v.EndsOn
 	case v.Count > 0:
@@ -198,7 +218,7 @@ func presetOf(v *app.ScheduleView) string {
 	if v.Unit == care.Once.String() {
 		return presetOnce
 	}
-	if v.EndsOn != "" || v.Count > 0 || v.Every != 1 && (v.Unit != care.Weeks.String() || v.Every != 2) {
+	if v.EndsOn != "" || v.Count > 0 || v.SeasonEnd != "" || v.Every != 1 && (v.Unit != care.Weeks.String() || v.Every != 2) {
 		return ""
 	}
 	switch v.Unit {
@@ -347,6 +367,9 @@ func repeatLabel(locale string, localize func(key string, args ...any) string, v
 	p := datePartsOf(localize, v.StartOn)
 	switch v.Unit {
 	case care.Weeks.String():
+		if v.SeasonEnd != "" {
+			break
+		}
 		names := make([]string, 0, len(v.Weekdays))
 		for _, wd := range v.Weekdays {
 			names = append(names, localize("date.weekday."+strconv.Itoa(wd)))
@@ -366,6 +389,8 @@ func repeatLabel(locale string, localize func(key string, args ...any) string, v
 		label = localize("schedules.repeat.detail", label, localize("schedules.repeat.on_date", p.date))
 	}
 	switch {
+	case v.SeasonEnd != "":
+		label = localize("schedules.repeat.detail", label, localize("schedules.repeat.season", p.date, datePartsOf(localize, v.SeasonEnd).date))
 	case v.EndsOn != "":
 		label = localize("schedules.repeat.detail", label, localize("schedules.repeat.until", formatDate(locale, v.EndsOn)))
 	case v.Count > 0:

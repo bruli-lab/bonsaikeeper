@@ -35,21 +35,23 @@ var MonthModes = []MonthBy{ByDay, ByWeekday, ByLastWeekday}
 func (m MonthBy) String() string { return string(m) }
 
 type RepeatSpec struct {
-	Unit     string
-	Every    int
-	Weekdays []time.Weekday
-	MonthBy  string
-	EndsOn   Date
-	Count    int
+	Unit      string
+	Every     int
+	Weekdays  []time.Weekday
+	MonthBy   string
+	EndsOn    Date
+	Count     int
+	SeasonEnd MonthDay
 }
 
 type Repeat struct {
-	unit     Unit
-	monthBy  MonthBy
-	endsOn   Date
-	every    int16
-	count    int16
-	weekdays uint8
+	unit      Unit
+	monthBy   MonthBy
+	endsOn    Date
+	every     int16
+	count     int16
+	weekdays  uint8
+	seasonEnd MonthDay
 }
 
 func NewRepeat(spec *RepeatSpec) (Repeat, error) {
@@ -71,7 +73,19 @@ func NewRepeat(spec *RepeatSpec) (Repeat, error) {
 	if err != nil {
 		return Repeat{}, err
 	}
-	return Repeat{unit: unit, monthBy: monthBy, endsOn: spec.EndsOn, every: int16(spec.Every), count: int16(spec.Count), weekdays: weekdays}, nil
+	if err := checkSeason(unit, weekdays, spec); err != nil {
+		return Repeat{}, err
+	}
+	return Repeat{
+		unit: unit, monthBy: monthBy, endsOn: spec.EndsOn, every: int16(spec.Every), count: int16(spec.Count), weekdays: weekdays, seasonEnd: spec.SeasonEnd,
+	}, nil
+}
+
+func checkSeason(unit Unit, weekdays uint8, spec *RepeatSpec) error {
+	if !spec.SeasonEnd.IsZero() && (unit == Years || weekdays != 0 || spec.Count > 0 || !spec.EndsOn.IsZero()) {
+		return ErrInvalidRepeatEnd
+	}
+	return nil
 }
 
 func weekdayMask(unit Unit, weekdays []time.Weekday) (uint8, error) {
@@ -112,8 +126,19 @@ func (r Repeat) Count() int { return int(r.count) }
 
 func (r Repeat) IsOnce() bool { return r.unit == Once }
 
+func (r Repeat) SeasonEnd() MonthDay { return r.seasonEnd }
+
+func (r Repeat) IsSeasonal() bool { return !r.seasonEnd.IsZero() }
+
+func (r Repeat) SeasonEndAfter(on Date) Date {
+	if !r.IsSeasonal() || on.IsZero() {
+		return Date{}
+	}
+	return Date{value: r.seasonEnd.onOrAfter(on.Time())}
+}
+
 func (r Repeat) Weekdays(start Date) []time.Weekday {
-	if r.unit != Weeks {
+	if r.unit != Weeks || r.IsSeasonal() {
 		return nil
 	}
 	if r.weekdays == 0 {
@@ -151,6 +176,9 @@ func (r Repeat) after(start, limit Date) (Date, bool) {
 	if r.IsOnce() {
 		return Date{}, false
 	}
+	if r.IsSeasonal() {
+		return r.seasonalAfter(start, limit)
+	}
 	index := 0
 	for p := range maxPeriods {
 		for _, candidate := range r.period(start.Time(), p) {
@@ -170,11 +198,34 @@ func (r Repeat) after(start, limit Date) (Date, bool) {
 	return Date{}, false
 }
 
+const maxSeasons = 1000
+
+func (r Repeat) seasonalAfter(start, limit Date) (Date, bool) {
+	opening := MonthDayOf(start)
+	for year := start.Time().Year(); year < start.Time().Year()+maxSeasons; year++ {
+		anchor := opening.in(year)
+		closing := r.seasonEnd.onOrAfter(anchor)
+		for p := range maxPeriods {
+			c := Date{value: r.period(anchor, p)[0]}
+			if c.value.After(closing) {
+				break
+			}
+			if c.After(start) && c.After(limit) {
+				return c, true
+			}
+		}
+	}
+	return Date{}, false
+}
+
 func (r Repeat) period(start time.Time, p int) []time.Time {
 	switch r.unit {
 	case Days:
 		return []time.Time{start.AddDate(0, 0, p*int(r.every))}
 	case Weeks:
+		if r.IsSeasonal() {
+			return []time.Time{start.AddDate(0, 0, 7*p*int(r.every))}
+		}
 		monday := start.AddDate(0, 0, -((int(start.Weekday())+6)%7)+7*p*int(r.every))
 		days := r.Weekdays(Date{value: start})
 		out := make([]time.Time, 0, len(days))

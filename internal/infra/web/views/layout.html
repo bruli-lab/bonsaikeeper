@@ -275,7 +275,9 @@
                 <label class="form-check-label" for="ends-{{.Value}}">{{.Label}}</label>
                 {{if eq .Value "on"}}<input type="date" class="form-control form-control-sm" name="ends_on" value="{{$in.EndsOn}}" aria-label="{{$p.T "field.repeat_ends_on"}}">{{end}}
                 {{if eq .Value "after"}}<input type="number" class="form-control form-control-sm" name="count" value="{{$in.Count}}" min="1" max="{{$f.MaxCount}}" inputmode="numeric" aria-label="{{$p.T "field.repeat_count"}}"> <span>{{$p.T "schedules.ends.times"}}</span>{{end}}
+                {{if eq .Value "season"}}<input type="date" class="form-control form-control-sm" name="season_end" value="{{$in.SeasonEnd}}" aria-label="{{$p.T "field.repeat_season_end"}}">{{end}}
             </div>{{end}}
+            <div class="form-text">{{$p.T "schedules.season_hint"}}</div>
         </div>
     </div>
     <div class="form-text">{{$p.T "schedules.repeat_hint"}}</div>

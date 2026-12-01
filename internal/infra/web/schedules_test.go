@@ -255,6 +255,26 @@ func TestHandler_SchedulePage(t *testing.T) {
 		require.Contains(t, resp.Body, `action="`+schedulePath(overdue.ID, "/delete")+`"`)
 	})
 
+	t.Run(`Given a schedule in a season,
+	when its page is requested,
+	then the form keeps the custom repetition with the end of the season`, func(t *testing.T) {
+		t.Parallel()
+		overdue, _, _, _ := agenda(t)
+		overdue.Every, overdue.Weekdays, overdue.SeasonEnd = 4, nil, "2027-06-19"
+		e := newEnv(t, func(o *envOptions) {
+			withApplications(o)
+			o.schedules = []app.ScheduleView{overdue}
+		})
+
+		resp := e.get(t, schedulePath(overdue.ID, ""), true)
+
+		require.Equal(t, http.StatusOK, resp.StatusCode)
+		require.Contains(t, resp.Body, `<option value="custom" data-template="Personalitzada…" selected>`)
+		require.Contains(t, resp.Body, `id="ends-season" value="season" checked`)
+		require.Contains(t, resp.Body, `name="season_end" value="2027-06-19"`)
+		require.Contains(t, resp.Body, "Cada any, fins al")
+	})
+
 	t.Run(`Given an unknown schedule,
 	when its page is requested,
 	then it answers Not Found`, func(t *testing.T) {
@@ -571,6 +591,12 @@ func TestHandler_ScheduleRepeatLabels(t *testing.T) {
 			edit:     func(v *app.ScheduleView) { v.Unit, v.Every, v.Weekdays, v.StartOn = "year", 1, nil, "2026-04-01" },
 			expected: "Cada any, el 1 d&#39;abril",
 		},
+		"every four weeks in a season": {
+			edit: func(v *app.ScheduleView) {
+				v.Every, v.Weekdays, v.StartOn, v.SeasonEnd = 4, nil, "2027-04-24", "2027-06-19"
+			},
+			expected: "Cada 4 setmanes, cada any del 24 d&#39;abril al 19 de juny",
+		},
 	}
 	for name, tt := range tests {
 		t.Run(`Given a schedule repeating `+name+`,
@@ -599,14 +625,16 @@ func TestHandler_ScheduleRepeatPresets(t *testing.T) {
 		date     string
 		expected app.RepeatInput
 	}{
-		"weekly":            {"weekly", "2026-12-05", app.RepeatInput{Unit: "week", Every: 1, Weekdays: []int{6}}},
-		"fortnightly":       {"biweekly", "2026-12-07", app.RepeatInput{Unit: "week", Every: 2, Weekdays: []int{1}}},
-		"monthly by day":    {"monthly_day", "2026-12-05", app.RepeatInput{Unit: "month", Every: 1, MonthBy: "day"}},
-		"monthly by nth":    {"monthly_weekday", "2026-12-05", app.RepeatInput{Unit: "month", Every: 1, MonthBy: "weekday"}},
-		"monthly last":      {"monthly_last", "2026-12-26", app.RepeatInput{Unit: "month", Every: 1, MonthBy: "last_weekday"}},
-		"yearly":            {"yearly", "2026-12-05", app.RepeatInput{Unit: "year", Every: 1}},
-		"once":              {"once", "2026-12-05", app.RepeatInput{Unit: "once"}},
-		"custom every days": {"custom", "2026-12-05", app.RepeatInput{Unit: "day", Every: 3, EndsOn: "2027-01-31"}},
+		"weekly":                        {"weekly", "2026-12-05", app.RepeatInput{Unit: "week", Every: 1, Weekdays: []int{6}}},
+		"fortnightly":                   {"biweekly", "2026-12-07", app.RepeatInput{Unit: "week", Every: 2, Weekdays: []int{1}}},
+		"monthly by day":                {"monthly_day", "2026-12-05", app.RepeatInput{Unit: "month", Every: 1, MonthBy: "day"}},
+		"monthly by nth":                {"monthly_weekday", "2026-12-05", app.RepeatInput{Unit: "month", Every: 1, MonthBy: "weekday"}},
+		"monthly last":                  {"monthly_last", "2026-12-26", app.RepeatInput{Unit: "month", Every: 1, MonthBy: "last_weekday"}},
+		"yearly":                        {"yearly", "2026-12-05", app.RepeatInput{Unit: "year", Every: 1}},
+		"once":                          {"once", "2026-12-05", app.RepeatInput{Unit: "once"}},
+		"custom every days":             {"custom", "2026-12-05", app.RepeatInput{Unit: "day", Every: 3, EndsOn: "2027-01-31"}},
+		"custom in a season":            {"custom", "2026-12-05", app.RepeatInput{Unit: "week", Every: 4, SeasonEnd: "2027-02-06"}},
+		"custom season without its end": {"custom", "2026-12-05", app.RepeatInput{Unit: "week", Every: 4, SeasonEnd: "-"}},
 	}
 	for name, tt := range tests {
 		t.Run(`Given the `+name+` preset,
@@ -621,6 +649,13 @@ func TestHandler_ScheduleRepeatPresets(t *testing.T) {
 			form.Set("every", "3")
 			form.Set("ends", "on")
 			form.Set("ends_on", "2027-01-31")
+			if tt.expected.SeasonEnd != "" {
+				form.Set("unit", "week")
+				form.Set("every", "4")
+				form["weekdays"] = []string{"6"}
+				form.Set("ends", "season")
+				form.Set("season_end", strings.TrimPrefix(tt.expected.SeasonEnd, "-"))
+			}
 
 			resp := e.post(t, "/schedules/new", form, true)
 

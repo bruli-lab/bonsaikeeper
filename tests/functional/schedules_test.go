@@ -130,6 +130,18 @@ func TestSchedules(t *testing.T) {
 		require.Equal(t, "/schedules?saved=finished", page.Path)
 		require.Equal(t, http.StatusNotFound, owner.Get(t, app.BaseURL+"/schedules/"+twice).Status)
 
+		page = owner.Post(t, app.BaseURL+"/schedules/new", url.Values{
+			"product": {sulfatodyo}, "method": {"spray"}, "species": {olive}, "next_on": {date(0)},
+			"repeat": {"custom"}, "unit": {"week"}, "every": {"4"}, "ends": {"season"}, "season_end": {date(0)},
+		})
+		require.Contains(t, page.Body, "Cada 4 setmanes, cada any del")
+		seasonal := scheduleOf(t, groupOf(page.Body, "today"), "Sulfatodyo")
+		page = owner.Post(t, app.BaseURL+"/schedules/"+seasonal+"/done", url.Values{"done_on": {date(0)}, "back": {"agenda"}})
+		require.Equal(t, "/schedules?saved=done", page.Path)
+		require.Contains(t, groupOf(page.Body, "upcoming"), `<time datetime="`+day.AddDate(1, 0, 0).Format(time.DateOnly)+`">`)
+		owner.Post(t, app.BaseURL+"/schedules/"+seasonal+"/delete", url.Values{})
+		require.Equal(t, http.StatusNotFound, owner.Get(t, app.BaseURL+"/schedules/"+seasonal).Status)
+
 		page = owner.Post(t, scheduleURL, url.Values{
 			"product": {calcium}, "method": {"watering"}, "species": {juniper, olive}, "next_on": {date(13)}, "repeat": {"biweekly"},
 		})

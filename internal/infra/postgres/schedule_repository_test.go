@@ -151,11 +151,15 @@ func TestScheduleRepository(t *testing.T) {
 
 	t.Run(`Given custom repetitions,
 	when they are stored and read back,
-	then the weekdays, the month mode and the end are kept`, func(t *testing.T) {
+	then the weekdays, the month mode, the end and the season are kept`, func(t *testing.T) {
 		t.Parallel()
 		w := newCareWorld(t)
 		repo := postgres.NewScheduleRepository(w.pool, tracer())
+		seasonEnd, err := care.ParseMonthDay("06-19")
+		require.NoError(t, err)
 		repeats := []*care.RepeatSpec{
+			{Unit: "week", Every: 4, SeasonEnd: seasonEnd},
+			{Unit: "month", Every: 1, SeasonEnd: seasonEnd},
 			{Unit: "week", Every: 2, Weekdays: []time.Weekday{time.Monday, time.Thursday}, EndsOn: care.DateOf(time.Date(2027, time.June, 30, 0, 0, 0, 0, time.UTC))},
 			{Unit: "month", Every: 1, MonthBy: "last_weekday", Count: 6},
 			{Unit: "day", Every: 10},
@@ -171,6 +175,10 @@ func TestScheduleRepository(t *testing.T) {
 
 			found, err := repo.FindByID(t.Context(), s.ID())
 
+			require.NoError(t, err)
+			require.Equal(t, rep, found.Repeat())
+			require.NoError(t, repo.Update(t.Context(), found))
+			found, err = repo.FindByID(t.Context(), s.ID())
 			require.NoError(t, err)
 			require.Equal(t, rep, found.Repeat())
 		}

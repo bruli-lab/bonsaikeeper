@@ -341,12 +341,13 @@ function syncRepeat(fieldset) {
     }
     custom.hidden = preset.value !== "custom";
     const unit = fieldset.querySelector("[data-repeat-unit]").value;
-    fieldset.querySelectorAll("[data-repeat-for]").forEach(group => {
-        group.hidden = group.dataset.repeatFor !== unit;
-    });
     const ends = fieldset.querySelector("input[name=ends]:checked")?.value;
+    fieldset.querySelectorAll("[data-repeat-for]").forEach(group => {
+        group.hidden = group.dataset.repeatFor !== unit || (unit === "week" && ends === "season");
+    });
     fieldset.querySelector("input[name=ends_on]").disabled = ends !== "on";
     fieldset.querySelector("input[name=count]").disabled = ends !== "after";
+    fieldset.querySelector("input[name=season_end]").disabled = ends !== "season";
 }
 
 document.querySelectorAll("[data-repeat]").forEach(fieldset => {
