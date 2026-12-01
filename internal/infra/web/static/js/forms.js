@@ -93,6 +93,16 @@ const uploadMessage = async (response, fallback) => {
     }
 };
 
+const showUploaded = target => {
+    const url = new URL(target, window.location.href);
+    if (url.pathname + url.search !== window.location.pathname + window.location.search) {
+        window.location.assign(url);
+        return;
+    }
+    window.location.hash = url.hash;
+    window.location.reload();
+};
+
 async function uploadOneByOne(form) {
     const input = form.querySelector("input[type=file]");
     const button = form.querySelector("button[type=submit]");
@@ -107,7 +117,7 @@ async function uploadOneByOne(form) {
         errors.push(...await uploadFile(form, input, file));
     }
     if (errors.length === 0) {
-        window.location.assign(form.dataset.done);
+        showUploaded(form.dataset.done);
         return;
     }
     status.classList.add("text-danger");
@@ -121,6 +131,10 @@ async function uploadOneByOne(form) {
         const link = document.createElement("a");
         link.href = form.dataset.done;
         link.textContent = form.dataset.showSaved;
+        link.addEventListener("click", event => {
+            event.preventDefault();
+            showUploaded(form.dataset.done);
+        });
         status.append(form.dataset.partial + " ", link);
     }
     input.disabled = false;

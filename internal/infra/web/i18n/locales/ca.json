@@ -216,7 +216,7 @@
   "photos.gallery.prev": "Foto anterior",
   "photos.gallery.next": "Foto següent",
   "photos.gallery.error": "No s'ha pogut carregar la foto.",
-  "photos.gallery.details": "Detalls",
+  "photos.gallery.details": "Editar",
   "photos.partial": "Les altres fotos s'han desat.",
   "photos.show_saved": "Mostra les fotos desades",
   "photos.alt": "%s, %s",

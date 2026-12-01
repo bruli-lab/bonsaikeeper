@@ -34,8 +34,13 @@ if (galleryRoot && window.PhotoSwipeLightbox && window.PhotoSwipe) {
             tagName: "a",
             title: texts.details,
             ariaLabel: texts.details,
-            html: '<i class="bi bi-info-circle" aria-hidden="true"></i>',
             onInit: (element, pswp) => {
+                const icon = document.createElement("i");
+                icon.className = "bi bi-pencil";
+                icon.setAttribute("aria-hidden", "true");
+                const label = document.createElement("span");
+                label.textContent = texts.details;
+                element.replaceChildren(icon, label);
                 pswp.on("change", () => {
                     element.href = pswp.currSlide.data.details;
                 });

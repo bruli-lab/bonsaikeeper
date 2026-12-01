@@ -937,14 +937,27 @@ div.bk-species {
     margin-top: .75rem;
 }
 
-.pswp__button--details {
+.pswp .pswp__button--details {
     display: flex;
     align-items: center;
-    justify-content: center;
-    width: 50px;
+    gap: .4rem;
+    width: auto;
+    height: 38px;
+    margin: 11px 8px;
+    padding: 0 1rem;
+    border: 1px solid rgba(255, 255, 255, .6);
+    border-radius: 999px;
     color: #fff;
-    font-size: 1.4rem;
+    font-size: .95rem;
+    font-weight: 600;
     text-decoration: none;
+    background: rgba(255, 255, 255, .16);
+    opacity: 1;
+}
+
+.pswp .pswp__button--details:hover,
+.pswp .pswp__button--details:focus-visible {
+    background: rgba(255, 255, 255, .3);
 }
 
 .bk-pswp-caption {

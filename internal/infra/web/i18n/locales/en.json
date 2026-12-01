@@ -216,7 +216,7 @@
   "photos.gallery.prev": "Previous photo",
   "photos.gallery.next": "Next photo",
   "photos.gallery.error": "The photo could not be loaded.",
-  "photos.gallery.details": "Details",
+  "photos.gallery.details": "Edit",
   "photos.partial": "The other photos have been saved.",
   "photos.show_saved": "Show the saved photos",
   "photos.alt": "%s, %s",
