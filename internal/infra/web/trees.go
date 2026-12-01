@@ -180,9 +180,10 @@ func (a *server) renderTreePage(w http.ResponseWriter, r *http.Request, status i
 }
 
 type speciesChoice struct {
-	ID       string
-	Name     string
-	Selected bool
+	ID             string
+	Name           string
+	ScientificName string
+	Selected       bool
 }
 
 type treeFormInput struct {
@@ -233,7 +234,10 @@ func (a *server) renderTreeForm(w http.ResponseWriter, r *http.Request, status i
 		return
 	}
 	for i := range speciesViews {
-		choice := speciesChoice{ID: speciesViews[i].ID.String(), Name: speciesViews[i].Name, Selected: speciesViews[i].ID.String() == form.Input.SpeciesID}
+		choice := speciesChoice{
+			ID: speciesViews[i].ID.String(), Name: speciesViews[i].Name, ScientificName: speciesViews[i].ScientificName,
+			Selected: speciesViews[i].ID.String() == form.Input.SpeciesID,
+		}
 		if speciesViews[i].Mine {
 			form.MySpecies = append(form.MySpecies, choice)
 			continue

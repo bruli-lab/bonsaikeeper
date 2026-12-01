@@ -148,6 +148,7 @@ func TestHandler_TreeForm(t *testing.T) {
 		require.Equal(t, http.StatusOK, resp.StatusCode)
 		require.Regexp(t, `(?s)label="Les meves espècies">\s*<option value="`+kotobuki.ID.String()+`">`, resp.Body)
 		require.Regexp(t, `(?s)label="Altres espècies">\s*<option value="`+nejikan.ID.String()+`">`, resp.Body)
+		require.Contains(t, resp.Body, `<option value="`+nejikan.ID.String()+`">Magraner &#39;Nejikan&#39; (Punica granatum &#39;Nejikan&#39;)</option>`)
 		require.Contains(t, resp.Body, `<option value="active" selected>Actiu</option>`)
 		require.Regexp(t, `max="\d{4}-\d{2}-\d{2}"`, resp.Body)
 	})

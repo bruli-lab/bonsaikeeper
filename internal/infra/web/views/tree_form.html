@@ -16,10 +16,10 @@
             <select class="form-select" id="species" name="species" required>
                 <option value=""{{if not $in.SpeciesID}} selected{{end}} disabled>{{.T "trees.choose"}}</option>
                 {{with $f.MySpecies}}<optgroup label="{{$.T "trees.my_species"}}">
-                    {{range .}}<option value="{{.ID}}"{{if .Selected}} selected{{end}}>{{.Name}}</option>{{end}}
+                    {{range .}}<option value="{{.ID}}"{{if .Selected}} selected{{end}}>{{.Name}}{{with .ScientificName}} ({{.}}){{end}}</option>{{end}}
                 </optgroup>{{end}}
                 {{with $f.OtherSpecies}}<optgroup label="{{$.T "trees.other_species"}}">
-                    {{range .}}<option value="{{.ID}}"{{if .Selected}} selected{{end}}>{{.Name}}</option>{{end}}
+                    {{range .}}<option value="{{.ID}}"{{if .Selected}} selected{{end}}>{{.Name}}{{with .ScientificName}} ({{.}}){{end}}</option>{{end}}
                 </optgroup>{{end}}
             </select>
         </div>
