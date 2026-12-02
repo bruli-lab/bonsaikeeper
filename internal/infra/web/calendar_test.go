@@ -187,3 +187,53 @@ func TestHandler_ScheduleUpcoming(t *testing.T) {
 		require.Contains(t, resp.Body, `<a class="bk-more" href="/schedules/calendar?month=2027-09">Mira-ho al calendari</a>`)
 	})
 }
+
+func TestHandler_DoneTreePicker(t *testing.T) {
+	t.Parallel()
+	t.Run(`Given a schedule for trees of two species,
+	when the agenda is requested,
+	then its Fet opens a dialog with the trees ticked and grouped by species`, func(t *testing.T) {
+		t.Parallel()
+		pine := app.NamedRef{ID: uuid.New(), Name: "Pi negre"}
+		v := scheduleView(upcomingID, "Re-cobre", dayFrom(t, 0))
+		v.Species = append(v.Species, app.NamedRef{ID: kotobuki.ID, Name: kotobuki.Name})
+		v.Trees = append(v.Trees, pine)
+		v.TreeGroups = append(v.TreeGroups, app.TreeGroup{Species: app.NamedRef{ID: kotobuki.ID, Name: kotobuki.Name}, Trees: []app.NamedRef{pine}})
+		e := newEnv(t, func(o *envOptions) {
+			withApplications(o)
+			o.schedules = []app.ScheduleView{v}
+		})
+
+		resp := e.get(t, "/schedules", true)
+
+		require.Equal(t, http.StatusOK, resp.StatusCode)
+		dialog := "done-dialog-" + upcomingID.String()
+		require.Contains(t, resp.Body, `href="`+schedulePath(upcomingID, "")+`#actions-title" data-dialog-open="`+dialog+`"`)
+		require.Contains(t, resp.Body, `<dialog class="bk-dialog" id="`+dialog+`"`)
+		require.Contains(t, resp.Body, "Quins arbres l&#39;han rebut?")
+		require.Contains(t, resp.Body, `<input type="hidden" name="trees_listed" value="true">`)
+		prefix := "dialog-" + upcomingID.String()
+		require.Contains(t, resp.Body, `id="`+prefix+`-species-`+kotobuki.ID.String()+`" data-check-group checked>`)
+		for _, tr := range v.Trees {
+			require.Contains(t, resp.Body, `name="trees" id="`+prefix+`-tree-`+tr.ID.String()+`" value="`+tr.ID.String()+`" checked>`)
+		}
+		require.Less(t, strings.Index(resp.Body, html.EscapeString(nejikan.Name)+"</label>"), strings.Index(resp.Body, "Pi negre</label>"))
+	})
+
+	t.Run(`Given a schedule for a single tree,
+	when the agenda is requested,
+	then its Fet posts straight away without a dialog`, func(t *testing.T) {
+		t.Parallel()
+		e := newEnv(t, func(o *envOptions) {
+			withApplications(o)
+			o.schedules = []app.ScheduleView{scheduleView(upcomingID, "Re-cobre", dayFrom(t, 0))}
+		})
+
+		resp := e.get(t, "/schedules", true)
+
+		require.Equal(t, http.StatusOK, resp.StatusCode)
+		require.Contains(t, resp.Body, `<form method="post" action="`+schedulePath(upcomingID, "/done")+`">`)
+		require.NotContains(t, resp.Body, "<dialog")
+		require.NotContains(t, resp.Body, "data-dialog-open")
+	})
+}

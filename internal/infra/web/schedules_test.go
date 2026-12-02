@@ -26,7 +26,11 @@ func scheduleView(id uuid.UUID, product, dueOn string) app.ScheduleView {
 		ID: id, Products: app.ProductDoses{{ID: duaxo.ID, Name: product, Brand: "Compo", Type: "fungicide", Dose: "5 ml/L"}}, Method: "spray",
 		Species: []app.NamedRef{{ID: nejikan.ID, Name: nejikan.Name}},
 		Trees:   []app.NamedRef{{ID: balconyPomegranate.ID, Name: balconyPomegranate.Name}},
-		Unit:    "week", Every: 2, Weekdays: []int{int(weekdayOn(dueOn))}, StartOn: dueOn, NextOn: dueOn, DueOn: dueOn,
+		TreeGroups: []app.TreeGroup{{
+			Species: app.NamedRef{ID: nejikan.ID, Name: nejikan.Name},
+			Trees:   []app.NamedRef{{ID: balconyPomegranate.ID, Name: balconyPomegranate.Name}},
+		}},
+		Unit: "week", Every: 2, Weekdays: []int{int(weekdayOn(dueOn))}, StartOn: dueOn, NextOn: dueOn, DueOn: dueOn,
 	}
 }
 

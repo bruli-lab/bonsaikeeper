@@ -486,3 +486,52 @@ document.addEventListener("change", event => {
 document.querySelectorAll("[data-auto-submit-button]").forEach(button => {
     button.hidden = true;
 });
+
+document.querySelectorAll("[data-tree-picker]").forEach(picker => {
+    const form = picker.closest("form");
+    const submit = form.querySelector("[data-tree-submit]") ?? form.querySelector("button[type=submit]");
+    const none = form.querySelector("[data-tree-none]");
+    const trees = [...picker.querySelectorAll("input[name=trees]")];
+    const sync = () => {
+        picker.querySelectorAll("fieldset").forEach(group => {
+            const box = group.querySelector("[data-check-group]");
+            const items = [...group.querySelectorAll("input[name=trees]")];
+            const checked = items.filter(item => item.checked).length;
+            box.checked = checked === items.length;
+            box.indeterminate = checked > 0 && checked < items.length;
+        });
+        const empty = !trees.some(item => item.checked);
+        submit.disabled = empty;
+        none.hidden = !empty;
+    };
+    picker.querySelectorAll("[data-check-group]").forEach(box => box.addEventListener("change", () => {
+        box.closest("fieldset").querySelectorAll("input[name=trees]").forEach(item => {
+            item.checked = box.checked;
+        });
+        sync();
+    }));
+    trees.forEach(item => item.addEventListener("change", sync));
+    sync();
+});
+
+document.addEventListener("click", event => {
+    const opener = event.target.closest("[data-dialog-open]");
+    const dialog = opener && document.getElementById(opener.dataset.dialogOpen);
+    if (dialog?.showModal) {
+        event.preventDefault();
+        dialog.showModal();
+        return;
+    }
+    const closer = event.target.closest("[data-dialog-close]");
+    if (closer) {
+        closer.closest("dialog")?.close();
+    }
+});
+
+document.querySelectorAll("dialog.bk-dialog").forEach(dialog => {
+    dialog.addEventListener("click", event => {
+        if (event.target === dialog) {
+            dialog.close();
+        }
+    });
+});

@@ -1728,3 +1728,68 @@ div.bk-species {
         font-size: .9rem;
     }
 }
+
+.bk-dialog {
+    width: min(32rem, calc(100vw - 2rem));
+    max-height: calc(100vh - 2rem);
+    padding: 0;
+    border: 1px solid var(--bk-border);
+    border-top: 4px solid var(--bk-plan);
+    border-radius: 0.75rem;
+    background: var(--bk-surface);
+    color: inherit;
+}
+
+.bk-dialog > form {
+    padding: 1.25rem;
+}
+
+.bk-dialog::backdrop {
+    background: rgb(0 0 0 / 45%);
+}
+
+.bk-dialog h2 {
+    font-size: 1.25rem;
+    margin-bottom: 0.25rem;
+}
+
+.bk-dialog-subtitle {
+    color: var(--bk-text-muted);
+    margin-bottom: 1rem;
+}
+
+.bk-tree-groups {
+    display: grid;
+    gap: 0.75rem;
+    margin-bottom: 0.5rem;
+}
+
+.bk-tree-group {
+    padding: 0.5rem 0.75rem;
+    border: 1px solid var(--bk-border);
+    border-radius: 0.5rem;
+}
+
+.bk-tree-group legend {
+    float: none;
+    width: auto;
+    margin: 0;
+    padding: 0 0.25rem;
+    font-size: 1rem;
+    font-weight: 600;
+}
+
+.bk-tree-group > .form-check {
+    margin-left: 1rem;
+}
+
+.bk-tree-none {
+    color: var(--bs-danger);
+}
+
+.bk-dialog-buttons {
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.5rem;
+    margin-top: 1rem;
+}

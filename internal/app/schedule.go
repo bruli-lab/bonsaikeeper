@@ -37,6 +37,7 @@ type ScheduleView struct {
 	Notes       string
 	Species     []NamedRef
 	Trees       []NamedRef
+	TreeGroups  []TreeGroup
 	Unit        string
 	Every       int
 	Weekdays    []int
@@ -50,6 +51,11 @@ type ScheduleView struct {
 	PostponedTo string
 	Paused      bool
 	Upcoming    []string
+}
+
+type TreeGroup struct {
+	Species NamedRef
+	Trees   []NamedRef
 }
 
 type schedulePlan struct {
@@ -166,6 +172,11 @@ func (n *applicationNames) scheduleView(s *care.Schedule) ScheduleView {
 		treeIDs = append(treeIDs, n.active[id]...)
 	}
 	v.Trees = n.refs(treeIDs, n.trees)
+	for _, sp := range v.Species {
+		if trees := n.refs(n.active[sp.ID], n.trees); len(trees) > 0 {
+			v.TreeGroups = append(v.TreeGroups, TreeGroup{Species: sp, Trees: trees})
+		}
+	}
 	recipe, ok := p.Recipe()
 	v.Recipe = n.recipeView(&recipe, ok)
 	return v
