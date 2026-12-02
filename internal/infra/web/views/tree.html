@@ -87,7 +87,12 @@
     <ul class="bk-applications">{{range .}}<li>{{template "case_card" (list $ .)}}</li>{{end}}</ul>
 </section>
 {{end}}
+<div class="bk-tree-tasks">
 {{if eq $t.Status "active"}}
+<nav class="bk-tabs bk-tree-tabs" aria-label="{{.T "trees.tasks"}}" data-tabs>
+    <a class="bk-tab bk-tab-agenda" href="#schedules"><i class="bi bi-calendar2-check" aria-hidden="true"></i> {{.T "trees.upcoming"}} <span class="bk-count">{{len $d.Upcoming}}</span></a>
+    <a class="bk-tab bk-tab-history" href="#history"><i class="bi bi-journal-text" aria-hidden="true"></i> {{.T "applications.tab"}} <span class="bk-count">{{$d.HistoryTotal}}</span></a>
+</nav>
 <section class="bk-tree-applications bk-tree-schedules" id="schedules" aria-labelledby="schedules-title">
     <div class="bk-section-header">
         <h2 id="schedules-title">{{.T "trees.upcoming"}}</h2>
@@ -116,6 +121,7 @@
     </ul>
     {{if gt $d.HistoryTotal (len $d.History)}}<a class="bk-more" href="/applications?tree={{$t.ID}}">{{.T "trees.history_all" $d.HistoryTotal}} <i class="bi bi-arrow-right" aria-hidden="true"></i></a>{{end}}
 </section>
+</div>
 <form method="post" action="/trees/{{$t.ID}}/delete" class="bk-danger-zone" data-confirm="{{.T "trees.delete_confirm"}}">
     <button type="submit" class="btn btn-outline-danger"><i class="bi bi-trash" aria-hidden="true"></i> {{.T "trees.delete"}}</button>
 </form>

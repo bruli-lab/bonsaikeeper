@@ -480,3 +480,39 @@ func TestHandler_PlannedWorkOfSeveralTrees(t *testing.T) {
 		require.Equal(t, []uuid.UUID{balconyPomegranate.ID, smallPomegranate.ID}, c.Input.TreeIDs)
 	})
 }
+
+func TestHandler_TreeTaskTabs(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name        string
+		tree        app.TreeView
+		expected    []string
+		notExpected []string
+	}{
+		{
+			name: "an active tree", tree: balconyPomegranate,
+			expected: []string{
+				`data-tabs`, `<a class="bk-tab bk-tab-agenda" href="#schedules">`, `<a class="bk-tab bk-tab-history" href="#history">`,
+				`id="schedules"`, `id="history"`, `aria-label="Feines de l&#39;arbre"`,
+			},
+		},
+		{name: "a dead tree", tree: deadPine, expected: []string{`id="history"`}, notExpected: []string{`data-tabs`, `id="schedules"`}},
+	}
+	for _, tt := range tests {
+		t.Run(`Given `+tt.name+`,
+		when its page is requested,
+		then the upcoming tasks and the history are tabs only when there are upcoming tasks`, func(t *testing.T) {
+			t.Parallel()
+
+			resp := newEnv(t, withWorks).get(t, "/trees/"+tt.tree.ID.String(), true)
+
+			require.Equal(t, http.StatusOK, resp.StatusCode)
+			for _, s := range tt.expected {
+				require.Contains(t, resp.Body, s)
+			}
+			for _, s := range tt.notExpected {
+				require.NotContains(t, resp.Body, s)
+			}
+		})
+	}
+}

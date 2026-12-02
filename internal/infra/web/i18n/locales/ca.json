@@ -793,5 +793,6 @@
   "works.log_trees_hint": "Es registra un treball per a cada arbre marcat.",
   "works.no_trees": "No hi ha cap arbre per triar.",
   "error.work.no_trees": "Marca almenys un arbre.",
-  "error.work.tree_not_planned": "Aquest arbre no és del treball planificat."
+  "error.work.tree_not_planned": "Aquest arbre no és del treball planificat.",
+  "trees.tasks": "Feines de l'arbre"
 }

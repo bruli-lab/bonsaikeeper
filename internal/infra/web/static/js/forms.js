@@ -552,3 +552,32 @@ document.querySelectorAll("[data-diagnosis-problem]").forEach(select => {
     select.addEventListener("change", sync);
     sync();
 });
+
+document.querySelectorAll("[data-tabs]").forEach(nav => {
+    const tabs = [...nav.querySelectorAll("a[href^='#']")];
+    const panels = tabs.map(tab => document.getElementById(tab.hash.slice(1)));
+    const show = id => {
+        const current = tabs.find(tab => tab.hash === "#" + id) ?? tabs[0];
+        tabs.forEach((tab, i) => {
+            const active = tab === current;
+            tab.classList.toggle("active", active);
+            if (active) {
+                tab.setAttribute("aria-current", "page");
+            } else {
+                tab.removeAttribute("aria-current");
+            }
+            panels[i].hidden = !active;
+        });
+    };
+    nav.addEventListener("click", event => {
+        const tab = event.target.closest("a[href^='#']");
+        if (!tab) {
+            return;
+        }
+        event.preventDefault();
+        history.replaceState(null, "", tab.hash);
+        show(tab.hash.slice(1));
+    });
+    window.addEventListener("hashchange", () => show(location.hash.slice(1)));
+    show(location.hash.slice(1));
+});
