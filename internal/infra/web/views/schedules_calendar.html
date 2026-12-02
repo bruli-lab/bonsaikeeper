@@ -1,7 +1,7 @@
 {{define "content"}}{{$d := .Data}}
 <div class="bk-care-page bk-care-agenda">
 <section class="bk-page-header bk-page-header-row">
-    <h1><span class="bk-care-eyebrow">{{.T "applications.title"}}</span>{{.T "schedules.title"}}</h1>
+    <h1><span class="bk-care-eyebrow">{{.T "nav.applications"}}</span>{{.T "schedules.title"}}</h1>
     <div class="bk-header-actions">
         <a class="btn btn-sm btn-outline-secondary" href="/planned-works/new?back=agenda"><i class="bi bi-scissors" aria-hidden="true"></i> {{.T "works.plan"}}</a>
         <a class="btn btn-sm bk-btn-care" href="/schedules/new"><i class="bi bi-plus-lg" aria-hidden="true"></i> {{.T "schedules.new"}}</a>
@@ -11,27 +11,6 @@
 {{template "care_mode" (list . "agenda")}}
 {{template "agenda_views" (list . "calendar" $d.ListHref)}}
 {{template "agenda_filter" (list . $d.Filter)}}
-<section class="bk-calendar" aria-labelledby="calendar-month">
-    <header class="bk-calendar-header">
-        <a class="btn btn-sm btn-outline-secondary" href="{{$d.Prev}}" aria-label="{{.T "schedules.calendar.prev"}}"><i class="bi bi-chevron-left" aria-hidden="true"></i></a>
-        <h2 id="calendar-month">{{$d.Label}}</h2>
-        <a class="btn btn-sm btn-outline-secondary" href="{{$d.Next}}" aria-label="{{.T "schedules.calendar.next"}}"><i class="bi bi-chevron-right" aria-hidden="true"></i></a>
-    </header>
-    <p class="bk-calendar-legend">
-        <span class="bk-calendar-entry bk-calendar-planned">{{.T "care.kind.planned"}}</span>
-        <span class="bk-calendar-entry bk-calendar-overdue">{{.T "schedules.group.overdue"}}</span>
-        <span class="bk-calendar-entry bk-calendar-done">{{.T "care.kind.done"}}</span>
-    </p>
-    {{if $d.Empty}}<p class="bk-empty">{{.T "schedules.calendar.empty"}}</p>{{end}}
-    <div class="bk-calendar-grid" role="table" aria-labelledby="calendar-month">
-        <div class="bk-calendar-row bk-calendar-weekdays" role="row">{{range $d.Weekdays}}<span role="columnheader">{{.}}</span>{{end}}</div>
-        {{range $d.Weeks}}<div class="bk-calendar-row" role="row">
-            {{range .}}<div class="bk-calendar-day{{if not .InMonth}} bk-calendar-outside{{end}}{{if .Today}} bk-calendar-today{{end}}{{if not .Entries}} bk-calendar-free{{end}}" role="cell">
-                <time datetime="{{.Date}}"><span class="bk-calendar-weekday">{{.Weekday}}</span> {{.Day}}</time>
-                {{range .Entries}}<a class="bk-calendar-entry {{if .Overdue}}bk-calendar-overdue{{else if .Planned}}bk-calendar-planned{{else}}bk-calendar-done{{end}}{{if .Treatment}} bk-calendar-treatment{{end}}{{if .Work}} bk-calendar-work{{end}}" href="{{.Href}}" title="{{.Species}}">{{if .Treatment}}<i class="bi bi-bandaid" aria-hidden="true"></i><span class="visually-hidden">{{$.T "care.treatment"}}: </span>{{end}}{{if .Work}}<i class="bi bi-scissors" aria-hidden="true"></i><span class="visually-hidden">{{$.T "works.chip"}}: </span>{{end}}{{.Label}}{{if .Work}} · {{.Species}}{{end}}</a>{{end}}
-            </div>{{end}}
-        </div>{{end}}
-    </div>
-</section>
+{{template "calendar_month" (list . $d)}}
 </div>
 {{end}}

@@ -19,6 +19,17 @@
         {{range $d.Works}}<li>{{template "work_card" (list $ .)}}</li>{{end}}
     </ul>
 </section>
+<section class="bk-tree-applications bk-home-section" id="calendar" aria-labelledby="calendar-title">
+    <div class="bk-section-header">
+        <h2 id="calendar-title">{{.T "home.calendar"}}</h2>
+        <div class="bk-header-actions">
+            <a class="btn btn-sm btn-outline-secondary" href="/planned-works/new?back=home"><i class="bi bi-scissors" aria-hidden="true"></i> {{.T "works.plan"}}</a>
+            <a class="btn btn-sm btn-outline-secondary" href="/schedules/new"><i class="bi bi-plus-lg" aria-hidden="true"></i> {{.T "schedules.new"}}</a>
+        </div>
+    </div>
+    <p class="form-text">{{.T "home.calendar_hint"}}</p>
+    {{template "calendar_month" (list . $d.Calendar)}}
+</section>
 {{if $d.Trees}}<section class="bk-tree-applications bk-home-section" id="last-care" aria-labelledby="last-care-title">
     <div class="bk-section-header">
         <h2 id="last-care-title">{{.T "home.last_care"}}</h2>
@@ -49,21 +60,4 @@
         </li>{{end}}
     </ul>
 </section>{{end}}
-<section class="bk-modules">
-    {{template "module" (list . "bi-tree" "nav.trees" "home.trees" "/trees")}}
-    {{template "module" (list . "bi-flower1" "nav.species" "home.species" "/species")}}
-    {{template "module" (list . "bi-droplet-half" "nav.products" "home.products" "/products")}}
-    {{template "module" (list . "bi-calendar2-check" "schedules.tab" "home.schedules" "/schedules")}}
-    {{template "module" (list . "bi-journal-text" "nav.applications" "home.applications" "/applications")}}
-</section>
-{{end}}
-
-{{define "module"}}{{$p := index . 0}}{{$href := ""}}{{if gt (len .) 4}}{{$href = index . 4}}{{end}}
-{{if $href}}<a class="bk-card bk-card-link" href="{{$href}}">{{else}}<article class="bk-card">{{end}}
-    <div class="bk-card-icon"><i class="bi {{index . 1}}" aria-hidden="true"></i></div>
-    <div>
-        <h2>{{$p.T (index . 2)}}{{if not $href}} <span class="badge text-bg-secondary">{{$p.T "home.soon"}}</span>{{end}}</h2>
-        <p>{{$p.T (index . 3)}}</p>
-    </div>
-{{if $href}}</a>{{else}}</article>{{end}}
 {{end}}

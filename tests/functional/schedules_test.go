@@ -82,7 +82,7 @@ func TestSchedules(t *testing.T) {
 		require.Contains(t, page.Body, "Per ajornar-la, no pot ser anterior a avui.")
 		page = owner.Post(t, scheduleURL+"/postpone", url.Values{"to": {date(1)}, "back": {"tree:" + newJuniper}})
 		require.Equal(t, "/trees/"+newJuniper+"?saved=postponed", page.Path)
-		require.Contains(t, page.Body, "Properes aplicacions")
+		require.Contains(t, page.Body, "Properes feines")
 		require.Contains(t, page.Body, `<time datetime="`+date(1)+`">`)
 		require.Contains(t, page.Body, `<span class="bk-postponed">ajornada</span>`)
 		page = owner.Post(t, scheduleURL+"/done", url.Values{"done_on": {date(0)}, "back": {"schedule"}})
@@ -100,8 +100,8 @@ func TestSchedules(t *testing.T) {
 		require.Contains(t, page.Body, "Deixa marcat com a mínim un dels arbres de la llista.")
 		page = owner.Post(t, scheduleURL+"/done", url.Values{"done_on": {date(0)}, "back": {"schedule"}, "trees_listed": {"true"}, "trees": {newJuniper}})
 		require.Equal(t, "/schedules/"+calciumSchedule+"?saved=done", page.Path)
-		require.Contains(t, treeApplications(owner.Get(t, app.BaseURL+"/trees/"+bigJuniper).Body), `Aplicacions <span class="bk-count">2</span>`)
-		require.Contains(t, treeApplications(owner.Get(t, app.BaseURL+"/trees/"+newJuniper).Body), `Aplicacions <span class="bk-count">2</span>`)
+		require.Contains(t, treeApplications(owner.Get(t, app.BaseURL+"/trees/"+bigJuniper).Body), `Historial <span class="bk-count">2</span>`)
+		require.Contains(t, treeApplications(owner.Get(t, app.BaseURL+"/trees/"+newJuniper).Body), `Historial <span class="bk-count">2</span>`)
 
 		page = owner.Post(t, app.BaseURL+"/applications/new", url.Values{
 			"applied_on": {date(0)}, "product": {sulfatodyo}, "method": {"spray"}, "species": {olive}, "repeat": {"monthly_day"},

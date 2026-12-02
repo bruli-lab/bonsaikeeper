@@ -531,7 +531,7 @@ func TestHandler_SchedulesElsewhere(t *testing.T) {
 		resp := e.get(t, treePath(""), true)
 
 		require.Equal(t, http.StatusOK, resp.StatusCode)
-		require.Contains(t, resp.Body, "Properes aplicacions")
+		require.Contains(t, resp.Body, "Properes feines")
 		require.Equal(t, 3, strings.Count(resp.Body, `bk-panel bk-application bk-schedule`))
 		require.Contains(t, resp.Body, schedulePath(today.ID, "/done"))
 		require.NotContains(t, resp.Body, schedulePath(paused.ID, ""))

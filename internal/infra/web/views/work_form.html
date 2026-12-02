@@ -1,7 +1,7 @@
 {{define "content"}}{{$f := .Data}}{{$in := $f.Input}}
 <div class="bk-care-page {{if $f.Planned}}bk-care-agenda{{else}}bk-care-history{{end}}">
 {{if and $f.Case (eq $f.Back "case")}}<a class="bk-back" href="/health/{{$f.Case.ID}}#works"><i class="bi bi-arrow-left" aria-hidden="true"></i> {{.T "works.back_case"}}</a>
-{{else}}<a class="bk-back" href="{{if $f.Planned}}/schedules{{else}}/works{{end}}"><i class="bi bi-arrow-left" aria-hidden="true"></i> {{if $f.Planned}}{{.T "works.back_agenda"}}{{else}}{{.T "works.back"}}{{end}}</a>{{end}}
+{{else}}<a class="bk-back" href="{{if $f.Planned}}/schedules{{else}}/applications{{end}}"><i class="bi bi-arrow-left" aria-hidden="true"></i> {{if $f.Planned}}{{.T "works.back_agenda"}}{{else}}{{.T "works.back"}}{{end}}</a>{{end}}
 <section class="bk-page-header">
     <h1>{{.Title}}</h1>
     {{with $f.Tree}}<p class="bk-product-brand"><i class="bi bi-tree" aria-hidden="true"></i> <a href="/trees/{{$in.TreeID}}">{{.}}</a></p>{{end}}

@@ -51,16 +51,20 @@ type calendarDay struct {
 	Entries []calendarEntry
 }
 
-type calendarPageData struct {
+type calendarMonthData struct {
 	Label    string
 	Prev     string
 	Next     string
 	Current  string
 	Weekdays []string
 	Weeks    [][]calendarDay
+	Empty    bool
+}
+
+type calendarPageData struct {
+	calendarMonthData
 	Filter   agendaFilter
 	ListHref string
-	Empty    bool
 }
 
 func productOptions(locale string, views []app.ScheduleView, selected uuid.UUID) []productOption {
@@ -171,36 +175,21 @@ func calendarEntryOf(localize func(key string, args ...any) string, e *app.Calen
 	return entry
 }
 
-func (a *server) calendarPage(w http.ResponseWriter, r *http.Request) {
+func (a *server) calendarMonth(r *http.Request, month time.Time, productID uuid.UUID, href func(month string) string) (*calendarMonthData, error) {
 	localizer := localizerFrom(r.Context())
-	q := r.URL.Query()
 	today := userToday(r)
-	productID := optionalID(q.Get("product"))
-	month := calendarMonth(q.Get("month"), today)
 	start, end := calendarGrid(month)
 	entries, err := a.calendarEntries(r, start, end, productID)
 	if err != nil {
-		a.fail(w, r, "Error building the calendar", err)
-		return
-	}
-	views, err := a.listSchedules(r, &app.ListSchedulesQuery{})
-	if err != nil {
-		a.fail(w, r, "Error listing schedules", err)
-		return
+		return nil, err
 	}
 	byDay := map[string][]calendarEntry{}
 	for i := range entries {
 		byDay[entries[i].On] = append(byDay[entries[i].On], calendarEntryOf(localizer.T, &entries[i], today))
 	}
-	current := month.Format(monthLayout)
-	data := &calendarPageData{
-		Label: localizer.T("month."+month.Format("01"), month.Format("2006")), Current: current,
-		Prev: agendaHref(calendarPath, month.AddDate(0, -1, 0).Format(monthLayout), productID),
-		Next: agendaHref(calendarPath, month.AddDate(0, 1, 0).Format(monthLayout), productID),
-		Filter: agendaFilter{
-			Action: calendarPath, Month: current, ProductID: optionalString(productID), Products: productOptions(localizer.Locale(), views, productID),
-		},
-		ListHref: agendaHref(schedulesPath, "", productID), Empty: len(entries) == 0,
+	data := &calendarMonthData{
+		Label: localizer.T("month."+month.Format("01"), month.Format("2006")), Current: month.Format(monthLayout),
+		Prev: href(month.AddDate(0, -1, 0).Format(monthLayout)), Next: href(month.AddDate(0, 1, 0).Format(monthLayout)), Empty: len(entries) == 0,
 	}
 	for _, wd := range []int{1, 2, 3, 4, 5, 6, 0} {
 		data.Weekdays = append(data.Weekdays, localizer.T("date.weekday_short."+strconv.Itoa(wd)))
@@ -216,6 +205,31 @@ func (a *server) calendarPage(w http.ResponseWriter, r *http.Request) {
 			data.Weeks = append(data.Weeks, week)
 			week = nil
 		}
+	}
+	return data, nil
+}
+
+func (a *server) calendarPage(w http.ResponseWriter, r *http.Request) {
+	localizer := localizerFrom(r.Context())
+	q := r.URL.Query()
+	productID := optionalID(q.Get("product"))
+	month := calendarMonth(q.Get("month"), userToday(r))
+	cal, err := a.calendarMonth(r, month, productID, func(m string) string { return agendaHref(calendarPath, m, productID) })
+	if err != nil {
+		a.fail(w, r, "Error building the calendar", err)
+		return
+	}
+	views, err := a.listSchedules(r, &app.ListSchedulesQuery{})
+	if err != nil {
+		a.fail(w, r, "Error listing schedules", err)
+		return
+	}
+	data := &calendarPageData{
+		calendarMonthData: *cal,
+		Filter: agendaFilter{
+			Action: calendarPath, Month: cal.Current, ProductID: optionalString(productID), Products: productOptions(localizer.Locale(), views, productID),
+		},
+		ListHref: agendaHref(schedulesPath, "", productID),
 	}
 	a.render(w, r, http.StatusOK, &view{Template: "schedules_calendar.html", Page: pageApplications, TitleKey: "schedules.calendar.title", Data: data})
 }

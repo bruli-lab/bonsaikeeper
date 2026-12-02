@@ -1078,6 +1078,11 @@ div.bk-species {
     margin-top: .75rem;
 }
 
+.bk-filters-note {
+    grid-column: 1 / -1;
+    margin: 0;
+}
+
 .bk-filters-actions {
     display: flex;
     flex-wrap: wrap;
@@ -2092,12 +2097,6 @@ div.bk-species {
 
 .bk-reuse-list > li:last-child {
     border-bottom: 0;
-}
-
-.bk-care-page .bk-tab-works.active {
-    color: #fff;
-    background: #5b6f8a;
-    border-color: #5b6f8a;
 }
 
 .bk-work-chip {

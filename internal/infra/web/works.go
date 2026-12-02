@@ -3,6 +3,7 @@ package web
 import (
 	"errors"
 	"net/http"
+	"net/url"
 	"strings"
 	"time"
 
@@ -17,13 +18,12 @@ import (
 const (
 	worksPath        = "/works"
 	plannedWorksPath = "/planned-works"
-	treeWorksLimit   = 5
 )
 
 var workSavedMessages = map[string]string{
-	"logged":          "works.saved.logged",
-	"updated":         "works.saved.updated",
-	"deleted":         "works.saved.deleted",
+	"work_logged":     "works.saved.logged",
+	"work_updated":    "works.saved.updated",
+	"work_deleted":    "works.saved.deleted",
 	"planned":         "works.saved.planned",
 	"planned_updated": "works.saved.planned_updated",
 	"planned_deleted": "works.saved.planned_deleted",
@@ -41,33 +41,6 @@ type workCard struct {
 	Back     string
 }
 
-type workMonth struct {
-	Key   string
-	Label string
-	Works []workCard
-}
-
-type workFilters struct {
-	TreeID string
-	Kind   string
-	Active bool
-}
-
-type worksPageData struct {
-	Months  []workMonth
-	Count   int
-	Filters workFilters
-	Kinds   []work.Kind
-	Trees   []app.TreeView
-	Saved   string
-}
-
-type treeWorksData struct {
-	Planned []workCard
-	Done    []workCard
-	Total   int
-}
-
 func (a *server) workCards(r *http.Request, views []app.WorkView, back string) []workCard {
 	locale := localizerFrom(r.Context()).Locale()
 	today := userToday(r)
@@ -83,20 +56,6 @@ func (a *server) workCards(r *http.Request, views []app.WorkView, back string) [
 		})
 	}
 	return cards
-}
-
-func groupWorks(localize func(key string, args ...any) string, cards []workCard) []workMonth {
-	var months []workMonth
-	for i := range cards {
-		key := cards[i].On[:7]
-		if len(months) == 0 || months[len(months)-1].Key != key {
-			year, month, _ := strings.Cut(key, "-")
-			months = append(months, workMonth{Key: key, Label: localize("month."+month, year)})
-		}
-		last := &months[len(months)-1]
-		last.Works = append(last.Works, cards[i])
-	}
-	return months
 }
 
 func (a *server) listWorks(r *http.Request, query cqs.Query) ([]app.WorkView, error) {
@@ -118,46 +77,14 @@ func (a *server) listPlannedWorks(r *http.Request, treeID uuid.UUID) ([]app.Work
 
 func (a *server) worksPage(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
-	filters := workFilters{TreeID: idOrEmpty(optionalID(q.Get("tree"))), Kind: q.Get("kind")}
-	if _, err := work.ParseKind(filters.Kind); err != nil {
-		filters.Kind = ""
+	values := url.Values{"what": {whatWorks}}
+	if kind, err := work.ParseKind(q.Get("kind")); err == nil {
+		values.Set("what", kind.String())
 	}
-	filters.Active = filters.TreeID != "" || filters.Kind != ""
-	u, _ := currentUser(r.Context())
-	views, err := a.listWorks(r, app.ListWorksQuery{OwnerID: u.ID, TreeID: optionalID(filters.TreeID), Kind: filters.Kind})
-	if err != nil {
-		a.fail(w, r, "Error listing works", err)
-		return
+	if treeID := optionalID(q.Get("tree")); treeID != uuid.Nil {
+		values.Set("tree", treeID.String())
 	}
-	trees, err := a.listTreeViews(r)
-	if err != nil {
-		a.fail(w, r, "Error listing trees", err)
-		return
-	}
-	localizer := localizerFrom(r.Context())
-	data := &worksPageData{
-		Months: groupWorks(localizer.T, a.workCards(r, views, "")), Count: len(views), Filters: filters, Kinds: work.Kinds, Trees: trees,
-	}
-	if key, found := workSavedMessages[q.Get("saved")]; found {
-		data.Saved = localizer.T(key)
-	}
-	a.render(w, r, http.StatusOK, &view{Template: "works.html", Page: pageApplications, TitleKey: "works.title", Data: data})
-}
-
-func (a *server) treeWorks(r *http.Request, t *app.TreeView) (*treeWorksData, error) {
-	u, _ := currentUser(r.Context())
-	done, err := a.listWorks(r, app.ListWorksQuery{OwnerID: u.ID, TreeID: t.ID})
-	if err != nil {
-		return nil, err
-	}
-	planned, err := a.listPlannedWorks(r, t.ID)
-	if err != nil {
-		return nil, err
-	}
-	back := backTree + t.ID.String()
-	return &treeWorksData{
-		Planned: a.workCards(r, planned, back), Done: a.workCards(r, done[:min(len(done), treeWorksLimit)], back), Total: len(done),
-	}, nil
+	http.Redirect(w, r, applicationsPath+"?"+values.Encode(), http.StatusMovedPermanently)
 }
 
 type workFormInput struct {
@@ -302,7 +229,7 @@ func (a *server) createWork(w http.ResponseWriter, r *http.Request, planned bool
 	}
 	var (
 		cmd   cqs.Command = app.LogWorkCmd{ID: uuid.New(), OwnerID: u.ID, CaseID: caseID, Input: form.Input.appInput(), At: time.Now()}
-		saved             = "logged"
+		saved             = "work_logged"
 	)
 	if planned {
 		cmd, saved = app.PlanWorkCmd{ID: uuid.New(), OwnerID: u.ID, CaseID: caseID, Input: form.Input.appInput(), At: time.Now()}, "planned"
@@ -320,7 +247,10 @@ func workBack(back string, caseID uuid.UUID, planned bool) string {
 		return casePath(caseID) + "#works"
 	case strings.HasPrefix(back, backTree):
 		if id, err := uuid.Parse(strings.TrimPrefix(back, backTree)); err == nil {
-			return treesPath + "/" + id.String() + "#works"
+			if planned {
+				return treesPath + "/" + id.String() + "#schedules"
+			}
+			return treesPath + "/" + id.String() + "#history"
 		}
 	case back == backHome:
 		return "/"
@@ -330,7 +260,7 @@ func workBack(back string, caseID uuid.UUID, planned bool) string {
 	if planned {
 		return schedulesPath
 	}
-	return worksPath
+	return applicationsPath
 }
 
 func (a *server) findWorkView(w http.ResponseWriter, r *http.Request, planned bool) (*app.WorkView, bool) {
@@ -391,7 +321,7 @@ func (a *server) renderWorkPage(w http.ResponseWriter, r *http.Request, planned 
 func (a *server) updateWork(w http.ResponseWriter, r *http.Request) {
 	a.workAction(w, r, false, func(form *workForm, ownerID uuid.UUID) (cqs.Command, string) {
 		form.Input = workFormInputFrom(r)
-		return app.UpdateWorkCmd{ID: optionalID(form.ID), OwnerID: ownerID, Input: form.Input.appInput(), At: time.Now()}, "updated"
+		return app.UpdateWorkCmd{ID: optionalID(form.ID), OwnerID: ownerID, Input: form.Input.appInput(), At: time.Now()}, "work_updated"
 	})
 }
 
@@ -404,7 +334,7 @@ func (a *server) updatePlannedWork(w http.ResponseWriter, r *http.Request) {
 
 func (a *server) deleteWork(w http.ResponseWriter, r *http.Request) {
 	a.workAction(w, r, false, func(form *workForm, ownerID uuid.UUID) (cqs.Command, string) {
-		return app.DeleteWorkCmd{ID: optionalID(form.ID), OwnerID: ownerID}, "deleted"
+		return app.DeleteWorkCmd{ID: optionalID(form.ID), OwnerID: ownerID}, "work_deleted"
 	})
 }
 
@@ -442,7 +372,7 @@ func (a *server) workAction(w http.ResponseWriter, r *http.Request, planned bool
 	}
 	back := workBack(form.Back, v.CaseID, planned && saved != "work_done")
 	if saved == "work_done" && form.Back == "" {
-		back = treesPath + "/" + v.Tree.ID.String() + "#works"
+		back = treesPath + "/" + v.Tree.ID.String() + "#history"
 	}
 	http.Redirect(w, r, withSaved(back, saved), http.StatusSeeOther)
 }

@@ -18,6 +18,7 @@ type homeData struct {
 	Week      []scheduleCard
 	Works     []workCard
 	WeekCount int
+	Calendar  *calendarMonthData
 	Trees     []treeCare
 	Photos    []homePhoto
 }
@@ -58,6 +59,11 @@ func (a *server) home(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	a.homeWorks(r, data, planned)
+	month := calendarMonth(r.URL.Query().Get("month"), userToday(r))
+	if data.Calendar, err = a.calendarMonth(r, month, uuid.Nil, homeCalendarHref); err != nil {
+		a.fail(w, r, "Error building the calendar", err)
+		return
+	}
 	data.Saved = agendaSavedMessage(r)
 	for i := range dashboard.Trees {
 		c := treeCare{TreeView: dashboard.Trees[i].Tree, Cover: idOrEmpty(dashboard.Trees[i].Tree.CoverID)}
@@ -95,6 +101,10 @@ func (a *server) homeSchedules(r *http.Request, views []app.ScheduleView) *homeD
 	}
 	data.Week = a.scheduleCards(r, week, backHome)
 	return data
+}
+
+func homeCalendarHref(month string) string {
+	return "/?month=" + month + "#calendar"
 }
 
 func weekLimit(today string) string {

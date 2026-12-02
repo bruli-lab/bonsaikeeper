@@ -28,31 +28,73 @@ func withWorks(o *envOptions) {
 func TestHandler_WorksPage(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
+		name             string
+		path             string
+		expectedLocation string
+	}{
+		{name: "the old works page", path: "/works", expectedLocation: "/applications?what=works"},
+		{
+			name: "a kind and a tree", path: "/works?kind=transplant&tree=" + balconyPomegranate.ID.String(),
+			expectedLocation: "/applications?tree=" + balconyPomegranate.ID.String() + "&what=transplant",
+		},
+		{name: "an unknown kind", path: "/works?kind=watering", expectedLocation: "/applications?what=works"},
+	}
+	for _, tt := range tests {
+		t.Run(`Given `+tt.name+`,
+		when it is requested,
+		then it moves to the history`, func(t *testing.T) {
+			t.Parallel()
+
+			resp := newEnv(t, withWorks).get(t, tt.path, true)
+
+			require.Equal(t, http.StatusMovedPermanently, resp.StatusCode)
+			require.Equal(t, tt.expectedLocation, resp.Header.Get("Location"))
+		})
+	}
+}
+
+func TestHandler_HistoryWithWorks(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
 		name        string
 		path        string
 		expected    []string
 		notExpected []string
 	}{
 		{
-			name: "every work", path: "/works?saved=logged",
+			name: "no filter", path: "/applications?saved=work_logged",
 			expected: []string{
-				"S&#39;ha registrat el treball.", "2 treballs", "Novembre de 2026", "Març de 2026", "Poda de manteniment", "Trasplantament",
-				"Akadama and pumice.", `href="/works/` + doneTransplant.ID.String() + `"`, `class="bk-tab bk-tab-works active"`,
+				"S&#39;ha registrat el treball.", "4 registres", "Novembre de 2026", "Març de 2026", "Poda de manteniment", "Trasplantament",
+				"Duaxo <span", `href="/works/` + doneTransplant.ID.String() + `"`, `href="/works/new"`,
 			},
 		},
 		{
-			name: "a kind filter", path: "/works?kind=transplant",
-			expected:    []string{"1 treballs", `<option value="transplant" selected>`},
-			notExpected: []string{"Poda de manteniment</a>"},
+			name: "only works", path: "/applications?what=works",
+			expected:    []string{"2 registres", `<option value="works" selected>`},
+			notExpected: []string{"Duaxo <span"},
 		},
-		{name: "an unknown kind", path: "/works?kind=watering", expected: []string{"2 treballs"}},
+		{
+			name: "a kind of work", path: "/applications?what=transplant",
+			expected:    []string{"1 registres", `<option value="transplant" selected>Trasplantament</option>`},
+			notExpected: []string{"Poda de manteniment</a>", "Duaxo <span"},
+		},
+		{
+			name: "only applications", path: "/applications?what=applications",
+			expected:    []string{"2 registres", "Duaxo <span"},
+			notExpected: []string{"Trasplantament</a>"},
+		},
+		{name: "a product", path: "/applications?product=" + duaxo.ID.String(), notExpected: []string{"Trasplantament</a>"}},
+		{name: "a date range", path: "/applications?what=works&from=2026-11-01", expected: []string{"1 registres", "Poda de manteniment</a>"}},
 	}
 	for _, tt := range tests {
-		t.Run(`Given `+tt.name+`,
-		when the works page is requested,
-		then it lists the works grouped by month`, func(t *testing.T) {
+		t.Run(`Given applications and works and `+tt.name+`,
+		when the history is requested,
+		then it lists the expected entries`, func(t *testing.T) {
 			t.Parallel()
-			e := newEnv(t, withWorks)
+			e := newEnv(t, func(o *envOptions) {
+				withApplications(o)
+				withWorks(o)
+			})
 
 			resp := e.get(t, tt.path, true)
 
@@ -65,17 +107,6 @@ func TestHandler_WorksPage(t *testing.T) {
 			}
 		})
 	}
-
-	t.Run(`Given no works,
-	when the works page is requested,
-	then it says there are none yet`, func(t *testing.T) {
-		t.Parallel()
-
-		resp := newEnv(t, withTrees).get(t, "/works", true)
-
-		require.Equal(t, http.StatusOK, resp.StatusCode)
-		require.Contains(t, resp.Body, "Encara no has registrat cap treball.")
-	})
 }
 
 func TestHandler_WorkForms(t *testing.T) {
@@ -163,7 +194,7 @@ func TestHandler_WorkCommands(t *testing.T) {
 	}{
 		{
 			name: "a work logged from the tree page", path: "/works/new", form: withBack("tree:" + tree), cmdName: app.LogWorkCmdName,
-			expectedLocation: "/trees/" + tree + "?saved=logged#works",
+			expectedLocation: "/trees/" + tree + "?saved=work_logged#history",
 			check: func(t *testing.T, cmd any) {
 				t.Helper()
 				c, ok := cmd.(app.LogWorkCmd)
@@ -171,14 +202,14 @@ func TestHandler_WorkCommands(t *testing.T) {
 				require.Equal(t, app.WorkInput{TreeID: balconyPomegranate.ID, Kind: "transplant", On: "2026-12-01", Notes: "Bigger pot"}, c.Input)
 			},
 		},
-		{name: "a work logged from the works page", path: "/works/new", form: form, cmdName: app.LogWorkCmdName, expectedLocation: "/works?saved=logged"},
+		{name: "a work logged from the history", path: "/works/new", form: form, cmdName: app.LogWorkCmdName, expectedLocation: "/applications?saved=work_logged"},
 		{
 			name: "a work planned from the agenda", path: "/planned-works/new", form: withBack("agenda"), cmdName: app.PlanWorkCmdName,
 			expectedLocation: "/schedules?saved=planned",
 		},
 		{
 			name: "an edited work", path: "/works/" + doneTransplant.ID.String(), form: form, cmdName: app.UpdateWorkCmdName,
-			expectedLocation: "/works?saved=updated",
+			expectedLocation: "/applications?saved=work_updated",
 			check: func(t *testing.T, cmd any) {
 				t.Helper()
 				c, ok := cmd.(app.UpdateWorkCmd)
@@ -188,7 +219,7 @@ func TestHandler_WorkCommands(t *testing.T) {
 		},
 		{
 			name: "a deleted work", path: "/works/" + doneTransplant.ID.String() + "/delete", form: url.Values{"back": {"tree:" + tree}},
-			cmdName: app.DeleteWorkCmdName, expectedLocation: "/trees/" + tree + "?saved=deleted#works",
+			cmdName: app.DeleteWorkCmdName, expectedLocation: "/trees/" + tree + "?saved=work_deleted#history",
 		},
 		{
 			name: "an edited planned work", path: "/planned-works/" + plannedPruning.ID.String(), form: withBack("agenda"),
@@ -208,7 +239,7 @@ func TestHandler_WorkCommands(t *testing.T) {
 		},
 		{
 			name: "a planned work done from its page", path: "/planned-works/" + plannedPruning.ID.String() + "/done",
-			form: url.Values{"done_on": {"2026-12-01"}}, cmdName: app.DoPlannedWorkCmdName, expectedLocation: "/trees/" + tree + "?saved=work_done#works",
+			form: url.Values{"done_on": {"2026-12-01"}}, cmdName: app.DoPlannedWorkCmdName, expectedLocation: "/trees/" + tree + "?saved=work_done#history",
 		},
 		{
 			name: "a planned work postponed from home", path: "/planned-works/" + plannedPruning.ID.String() + "/postpone",
@@ -296,8 +327,8 @@ func TestHandler_WorksElsewhere(t *testing.T) {
 		resp := e.get(t, "/trees/"+balconyPomegranate.ID.String(), true)
 
 		require.Equal(t, http.StatusOK, resp.StatusCode)
-		require.Contains(t, resp.Body, `id="works"`)
-		require.Contains(t, resp.Body, "Planificats")
+		require.Contains(t, resp.Body, "Properes feines")
+		require.Contains(t, resp.Body, `id="history"`)
 		require.Contains(t, resp.Body, "Poda d&#39;estructura")
 		require.Contains(t, resp.Body, "Treure filferro")
 		require.Contains(t, resp.Body, "Akadama and pumice.")

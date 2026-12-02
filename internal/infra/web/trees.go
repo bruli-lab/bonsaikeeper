@@ -105,20 +105,38 @@ func formatDate(locale, value string) string {
 }
 
 type treeDetailData struct {
-	Tree              app.TreeView
-	AcquiredOn        string
-	Applications      []applicationCard
-	ApplicationsTotal int
-	Schedules         []scheduleCard
-	Works             *treeWorksData
-	OpenCases         []app.CaseView
-	ClosedCases       []app.CaseView
-	Cover             *photoCard
-	Years             []photoYear
-	Count             int
-	Limits            uploadLimits
-	Saved             string
-	Error             string
+	Tree         app.TreeView
+	AcquiredOn   string
+	History      []historyEntry
+	HistoryTotal int
+	Upcoming     []upcomingEntry
+	plannedWorks []workCard
+	OpenCases    []app.CaseView
+	ClosedCases  []app.CaseView
+	Cover        *photoCard
+	Years        []photoYear
+	Count        int
+	Limits       uploadLimits
+	Saved        string
+	Error        string
+}
+
+type upcomingEntry struct {
+	On       string
+	Schedule *scheduleCard
+	Work     *workCard
+}
+
+func mergeUpcoming(schedules []scheduleCard, works []workCard) []upcomingEntry {
+	entries := make([]upcomingEntry, 0, len(schedules)+len(works))
+	for i := range schedules {
+		entries = append(entries, upcomingEntry{On: schedules[i].DueOn, Schedule: &schedules[i]})
+	}
+	for i := range works {
+		entries = append(entries, upcomingEntry{On: works[i].On, Work: &works[i]})
+	}
+	slices.SortStableFunc(entries, func(a, b upcomingEntry) int { return strings.Compare(a.On, b.On) })
+	return entries
 }
 
 func (a *server) findTree(w http.ResponseWriter, r *http.Request) (app.TreeView, bool) {
@@ -164,20 +182,17 @@ func (a *server) renderTreePage(w http.ResponseWriter, r *http.Request, status i
 	if !ok {
 		return
 	}
-	applications, total, err := a.treeApplications(r, v.ID)
-	if err != nil {
-		a.fail(w, r, "Error listing applications", err)
+	data.Tree = *v
+	if err := a.treeHistory(r, data); err != nil {
+		a.fail(w, r, "Error listing the history", err)
 		return
 	}
-	data.Applications, data.ApplicationsTotal = applications, total
-	if data.Schedules, err = a.treeSchedules(r, v); err != nil {
+	schedules, err := a.treeSchedules(r, v)
+	if err != nil {
 		a.fail(w, r, "Error listing schedules", err)
 		return
 	}
-	if data.Works, err = a.treeWorks(r, v); err != nil {
-		a.fail(w, r, "Error listing works", err)
-		return
-	}
+	data.Upcoming = mergeUpcoming(schedules, data.plannedWorks)
 	cases, err := a.listCases(r, v.ID)
 	if err != nil {
 		a.fail(w, r, "Error listing cases", err)

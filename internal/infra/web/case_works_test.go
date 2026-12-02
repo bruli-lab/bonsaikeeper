@@ -114,7 +114,7 @@ func TestHandler_CreateCaseWork(t *testing.T) {
 		expectedLocation string
 	}{
 		{name: "a planned inspection", path: "/planned-works/new", cmdName: app.PlanWorkCmdName, expectedLocation: "?saved=planned#works"},
-		{name: "an inspection done", path: "/works/new", cmdName: app.LogWorkCmdName, expectedLocation: "?saved=logged#works"},
+		{name: "an inspection done", path: "/works/new", cmdName: app.LogWorkCmdName, expectedLocation: "?saved=work_logged#works"},
 	}
 	for _, tt := range tests {
 		t.Run(`Given `+tt.name+` for a case,

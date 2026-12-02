@@ -3,6 +3,7 @@ package web
 import (
 	"errors"
 	"net/http"
+	"net/url"
 	"slices"
 	"strings"
 	"time"
@@ -11,6 +12,7 @@ import (
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/care"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/product"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/tree"
+	"github.com/bruli-lab/bonsaiKeeper/internal/domain/work"
 	"github.com/google/uuid"
 	"golang.org/x/text/collate"
 	"golang.org/x/text/language"
@@ -19,7 +21,7 @@ import (
 const (
 	pageApplications = "applications"
 	applicationsPath = "/applications"
-	treeHistoryLimit = 5
+	treeHistoryLimit = 10
 )
 
 var applicationSavedMessages = map[string]string{
@@ -34,15 +36,22 @@ type applicationCard struct {
 	CaseHref string
 }
 
-type applicationMonth struct {
-	Key          string
-	Label        string
-	Applications []applicationCard
+type historyEntry struct {
+	On          string
+	Application *applicationCard
+	Work        *workCard
+}
+
+type historyMonth struct {
+	Key     string
+	Label   string
+	Entries []historyEntry
 }
 
 type applicationFilters struct {
 	From      string
 	To        string
+	What      string
 	Type      string
 	ProductID string
 	TreeID    string
@@ -50,15 +59,21 @@ type applicationFilters struct {
 }
 
 type applicationsPageData struct {
-	Months   []applicationMonth
+	Months   []historyMonth
 	Count    int
 	Filters  applicationFilters
+	Kinds    []work.Kind
 	Types    []product.Type
 	Products []app.ProductView
 	Trees    []app.TreeView
 	Today    string
 	Saved    string
 }
+
+const (
+	whatApplications = "applications"
+	whatWorks        = "works"
+)
 
 func applicationCards(locale string, views []app.ApplicationView) []applicationCard {
 	cards := make([]applicationCard, 0, len(views))
@@ -72,18 +87,95 @@ func applicationCards(locale string, views []app.ApplicationView) []applicationC
 	return cards
 }
 
-func groupApplications(localize func(key string, args ...any) string, cards []applicationCard) []applicationMonth {
-	var months []applicationMonth
-	for i := range cards {
-		key := cards[i].AppliedOn[:7]
+func mergeHistory(applications []applicationCard, works []workCard) []historyEntry {
+	entries := make([]historyEntry, 0, len(applications)+len(works))
+	i, j := 0, 0
+	for i < len(applications) || j < len(works) {
+		if j >= len(works) || (i < len(applications) && applications[i].AppliedOn >= works[j].On) {
+			entries = append(entries, historyEntry{On: applications[i].AppliedOn, Application: &applications[i]})
+			i++
+			continue
+		}
+		entries = append(entries, historyEntry{On: works[j].On, Work: &works[j]})
+		j++
+	}
+	return entries
+}
+
+func groupHistory(localize func(key string, args ...any) string, entries []historyEntry) []historyMonth {
+	var months []historyMonth
+	for i := range entries {
+		key := entries[i].On[:7]
 		if len(months) == 0 || months[len(months)-1].Key != key {
 			year, month, _ := strings.Cut(key, "-")
-			months = append(months, applicationMonth{Key: key, Label: localize("month."+month, year)})
+			months = append(months, historyMonth{Key: key, Label: localize("month."+month, year)})
 		}
 		last := &months[len(months)-1]
-		last.Applications = append(last.Applications, cards[i])
+		last.Entries = append(last.Entries, entries[i])
 	}
 	return months
+}
+
+func historyFilters(q url.Values) applicationFilters {
+	filters := applicationFilters{
+		From: validDate(q.Get("from")), To: validDate(q.Get("to")), What: q.Get("what"), Type: q.Get("type"),
+		ProductID: idOrEmpty(optionalID(q.Get("product"))), TreeID: idOrEmpty(optionalID(q.Get("tree"))),
+	}
+	if _, err := product.ParseType(filters.Type); err != nil {
+		filters.Type = ""
+	}
+	if _, err := work.ParseKind(filters.What); err != nil && filters.What != whatApplications && filters.What != whatWorks {
+		filters.What = ""
+	}
+	filters.Active = filters.From != "" || filters.To != "" || filters.What != "" || filters.Type != "" || filters.ProductID != "" || filters.TreeID != ""
+	return filters
+}
+
+func (f *applicationFilters) wantsApplications() bool {
+	return f.What == "" || f.What == whatApplications
+}
+
+func (f *applicationFilters) wantsWorks() bool {
+	return f.What != whatApplications && f.Type == "" && f.ProductID == ""
+}
+
+func (f *applicationFilters) keepsWork(v *app.WorkView) bool {
+	return (f.From == "" || v.On >= f.From) && (f.To == "" || v.On <= f.To)
+}
+
+func (a *server) historyApplications(r *http.Request, filters *applicationFilters) ([]applicationCard, error) {
+	if !filters.wantsApplications() {
+		return nil, nil
+	}
+	views, err := a.listApplications(r, &app.ListApplicationsQuery{
+		From: filters.From, To: filters.To, Type: filters.Type, ProductID: optionalID(filters.ProductID), TreeID: optionalID(filters.TreeID),
+	})
+	if err != nil {
+		return nil, err
+	}
+	return applicationCards(localizerFrom(r.Context()).Locale(), views), nil
+}
+
+func (a *server) historyWorks(r *http.Request, filters *applicationFilters) ([]workCard, error) {
+	if !filters.wantsWorks() {
+		return nil, nil
+	}
+	kind := ""
+	if filters.What != whatWorks {
+		kind = filters.What
+	}
+	u, _ := currentUser(r.Context())
+	views, err := a.listWorks(r, app.ListWorksQuery{OwnerID: u.ID, TreeID: optionalID(filters.TreeID), Kind: kind})
+	if err != nil {
+		return nil, err
+	}
+	kept := make([]app.WorkView, 0, len(views))
+	for i := range views {
+		if filters.keepsWork(&views[i]) {
+			kept = append(kept, views[i])
+		}
+	}
+	return a.workCards(r, kept, ""), nil
 }
 
 func optionalID(value string) uuid.UUID {
@@ -136,19 +228,15 @@ func (a *server) listTreeViews(r *http.Request) ([]app.TreeView, error) {
 
 func (a *server) applicationsPage(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
-	filters := applicationFilters{
-		From: validDate(q.Get("from")), To: validDate(q.Get("to")), Type: q.Get("type"),
-		ProductID: idOrEmpty(optionalID(q.Get("product"))), TreeID: idOrEmpty(optionalID(q.Get("tree"))),
-	}
-	if _, err := product.ParseType(filters.Type); err != nil {
-		filters.Type = ""
-	}
-	filters.Active = filters.From != "" || filters.To != "" || filters.Type != "" || filters.ProductID != "" || filters.TreeID != ""
-	views, err := a.listApplications(r, &app.ListApplicationsQuery{
-		From: filters.From, To: filters.To, Type: filters.Type, ProductID: optionalID(filters.ProductID), TreeID: optionalID(filters.TreeID),
-	})
+	filters := historyFilters(q)
+	applications, err := a.historyApplications(r, &filters)
 	if err != nil {
 		a.fail(w, r, "Error listing applications", err)
+		return
+	}
+	works, err := a.historyWorks(r, &filters)
+	if err != nil {
+		a.fail(w, r, "Error listing works", err)
 		return
 	}
 	products, err := a.listProductViews(r)
@@ -162,14 +250,16 @@ func (a *server) applicationsPage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	localizer := localizerFrom(r.Context())
+	entries := mergeHistory(applications, works)
 	data := &applicationsPageData{
-		Months: groupApplications(localizer.T, applicationCards(localizer.Locale(), views)), Count: len(views), Filters: filters,
-		Types: product.Types, Products: products, Trees: trees, Today: userToday(r),
+		Months: groupHistory(localizer.T, entries), Count: len(entries), Filters: filters,
+		Kinds: work.Kinds, Types: product.Types, Products: products, Trees: trees, Today: userToday(r),
 	}
-	if key, found := applicationSavedMessages[q.Get("saved")]; found {
-		data.Saved = localizer.T(key)
+	data.Saved = savedMessage(r, applicationSavedMessages)
+	if data.Saved == "" {
+		data.Saved = savedMessage(r, workSavedMessages)
 	}
-	a.render(w, r, http.StatusOK, &view{Template: "applications.html", Page: pageApplications, TitleKey: "applications.title", Data: data})
+	a.render(w, r, http.StatusOK, &view{Template: "applications.html", Page: pageApplications, TitleKey: "applications.tab", Data: data})
 }
 
 func validDate(value string) string {
@@ -588,11 +678,24 @@ func (a *server) applicationCommandError(w http.ResponseWriter, r *http.Request,
 	a.formError(w, r, err, form, func(status int) { a.renderApplicationForm(w, r, status, form) })
 }
 
-func (a *server) treeApplications(r *http.Request, treeID uuid.UUID) ([]applicationCard, int, error) {
+func (a *server) treeHistory(r *http.Request, data *treeDetailData) error {
+	treeID := data.Tree.ID
 	views, err := a.listApplications(r, &app.ListApplicationsQuery{TreeID: treeID})
 	if err != nil {
-		return nil, 0, err
+		return err
 	}
-	cards := applicationCards(localizerFrom(r.Context()).Locale(), views)
-	return cards[:min(len(cards), treeHistoryLimit)], len(cards), nil
+	u, _ := currentUser(r.Context())
+	done, err := a.listWorks(r, app.ListWorksQuery{OwnerID: u.ID, TreeID: treeID})
+	if err != nil {
+		return err
+	}
+	planned, err := a.listPlannedWorks(r, treeID)
+	if err != nil {
+		return err
+	}
+	back := backTree + treeID.String()
+	entries := mergeHistory(applicationCards(localizerFrom(r.Context()).Locale(), views), a.workCards(r, done, back))
+	data.History, data.HistoryTotal = entries[:min(len(entries), treeHistoryLimit)], len(entries)
+	data.plannedWorks = a.workCards(r, planned, back)
+	return nil
 }

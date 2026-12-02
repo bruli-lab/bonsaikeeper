@@ -38,7 +38,7 @@ func TestTreeWork(t *testing.T) {
 		page = owner.Post(t, app.BaseURL+"/works/new", url.Values{
 			"tree": {bigJuniper}, "kind": {"maintenance_pruning"}, "on": {date(-2)}, "notes": {"Long shoots."}, "back": {"tree:" + bigJuniper},
 		})
-		require.Equal(t, "/trees/"+bigJuniper+"?saved=logged", page.Path)
+		require.Equal(t, "/trees/"+bigJuniper+"?saved=work_logged", page.Path)
 		require.Contains(t, page.Body, "S&#39;ha registrat el treball.")
 		require.Contains(t, page.Body, "Poda de manteniment")
 		require.Contains(t, page.Body, "Long shoots.")
@@ -77,11 +77,13 @@ func TestTreeWork(t *testing.T) {
 		require.Equal(t, http.StatusNotFound, owner.Get(t, plannedURL).Status)
 		require.NotContains(t, owner.Get(t, app.BaseURL+"/schedules").Body, "Trasplantament")
 
-		works := owner.Get(t, app.BaseURL+"/works").Body
-		require.Contains(t, works, "2 treballs")
-		require.Contains(t, works, "Trasplantament")
-		require.Contains(t, owner.Get(t, app.BaseURL+"/works?kind=transplant").Body, "1 treballs")
-		require.Contains(t, anna.Get(t, app.BaseURL+"/works").Body, "Encara no has registrat cap treball.")
+		works := owner.Get(t, app.BaseURL+"/works")
+		require.Equal(t, "/applications?what=works", works.Path)
+		require.Contains(t, works.Body, "2 registres")
+		require.Contains(t, works.Body, "Trasplantament")
+		require.Contains(t, owner.Get(t, app.BaseURL+"/applications").Body, "2 registres")
+		require.Contains(t, owner.Get(t, app.BaseURL+"/applications?what=transplant").Body, "1 registres")
+		require.Contains(t, anna.Get(t, app.BaseURL+"/applications").Body, "Encara no has apuntat cap aplicació ni cap treball.")
 
 		page = owner.Post(t, app.BaseURL+"/planned-works/new", url.Values{"tree": {olive}, "kind": {"structural_pruning"}, "on": {date(30)}})
 		require.Equal(t, "/schedules?saved=planned", page.Path)
@@ -93,7 +95,7 @@ func TestTreeWork(t *testing.T) {
 		require.Contains(t, page.Body, "arbres actius")
 
 		owner.Post(t, treeURL+"/delete", url.Values{})
-		require.Contains(t, owner.Get(t, app.BaseURL+"/works").Body, "Encara no has registrat cap treball.")
+		require.Contains(t, owner.Get(t, app.BaseURL+"/applications").Body, "Encara no has apuntat cap aplicació ni cap treball.")
 	})
 }
 
@@ -147,7 +149,7 @@ func TestCaseWork(t *testing.T) {
 		page = owner.Post(t, caseURL+"/close", url.Values{"closed_on": {date(0)}, "result-" + pine: {"improved"}})
 		require.Equal(t, "/health/"+caseID+"?saved=closed", page.Path)
 		require.NotContains(t, owner.Get(t, app.BaseURL+"/schedules").Body, "Inspecció")
-		require.Contains(t, owner.Get(t, app.BaseURL+"/works?kind=inspection").Body, "1 treballs")
+		require.Contains(t, owner.Get(t, app.BaseURL+"/applications?what=inspection").Body, "1 registres")
 		require.Contains(t, owner.Get(t, caseURL).Body, `href="/works/`)
 		require.Equal(t, "/health/"+caseID, owner.Get(t, app.BaseURL+"/planned-works/new?case="+caseID).Path)
 	})
