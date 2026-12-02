@@ -703,5 +703,21 @@
   "health.close_steps_hint": "Closing it deletes its pending steps (%d). The applications done stay.",
   "health.saved.step": "The step was added to the treatment.",
   "health.saved.step_finished": "Done. That was the last time for this step.",
-  "health.saved.step_deleted": "The step was deleted."
+  "health.saved.step_deleted": "The step was deleted.",
+  "knowledge.title": "What you have learnt",
+  "knowledge.empty": "You have not closed any case of this problem yet. Once you do, you will see here what worked.",
+  "knowledge.open": "You have %d open cases of it now.",
+  "knowledge.treatments": "Treatments",
+  "knowledge.no_treatments": "No closed case has linked applications.",
+  "knowledge.untreated": "Without treatment:",
+  "knowledge.closed": "Closed cases",
+  "knowledge.case_untreated": "No linked applications.",
+  "knowledge.times_every": "%d times, every %d days",
+  "knowledge.once": "once",
+  "knowledge.worked": "%d of %d trees cured or improved",
+  "knowledge.cases": "%d cases",
+  "knowledge.reuse_title": "What worked before",
+  "knowledge.reuse": "Reuse this treatment",
+  "knowledge.see_all": "See all you have learnt",
+  "knowledge.reused": "Copied from an earlier treatment. Check it and save it as a step."
 }

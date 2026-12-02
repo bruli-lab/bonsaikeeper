@@ -159,6 +159,9 @@ func run() error {
 	queryBus.Subscribe(app.FindProblemQueryName, app.NewFindProblem(users, problemRepo, tracer))
 	queryBus.Subscribe(app.ListCasesQueryName, app.NewListCases(users, speciesRepo, treeRepo, problemRepo, caseRepo, tracer))
 	queryBus.Subscribe(app.FindCaseQueryName, app.NewFindCase(users, speciesRepo, treeRepo, problemRepo, caseRepo, photoRepo, tracer))
+	queryBus.Subscribe(app.ProblemKnowledgeQueryName, app.NewProblemKnowledge(
+		users, speciesRepo, productRepo, treeRepo, problemRepo, caseRepo, applicationRepo, tracer,
+	))
 
 	workers := &reminderWorkers{commands: commandBus, queries: queryBus}
 	if conf.Ntfy.Enabled() {

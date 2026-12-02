@@ -7,6 +7,7 @@
     {{with $f.Case}}<p class="bk-step-case"><i class="bi bi-bandaid" aria-hidden="true"></i> {{$.T "schedules.step_of"}} <a href="/health/{{.ID}}">{{template "case_problem" (list $ .Diagnosis)}}</a></p>{{end}}
 </section>
 {{template "care_mode" (list . "agenda")}}
+{{if $f.Reused}}<div class="alert alert-info" role="status"><i class="bi bi-arrow-repeat" aria-hidden="true"></i> {{.T "knowledge.reused"}}</div>{{end}}
 {{with $f.Saved}}<div class="alert alert-success" role="status"><i class="bi bi-check-circle" aria-hidden="true"></i> {{.}}</div>{{end}}
 {{with $f.Card}}
 {{template "alert" $f.Error}}

@@ -385,6 +385,16 @@
 <p class="form-text bk-tree-none" data-tree-none hidden>{{$p.T "schedules.done_trees_none"}}</p>
 {{end}}
 
+{{define "course_line"}}{{$p := index . 0}}{{$c := index . 1}}{{template "product_names" $c.Products}} · {{$p.T (print "product.method." $c.Method)}}{{with (index $c.Products 0).Dose}}{{if eq (len $c.Products) 1}} · {{.}}{{end}}{{end}} · {{if gt $c.Times 1}}{{$p.T "knowledge.times_every" $c.Times $c.EveryDays}}{{else}}{{$p.T "knowledge.once"}}{{end}}{{end}}
+
+{{define "result_counts"}}{{$p := index . 0}}{{range index . 1}}<span class="bk-result bk-result-{{.Result}}">{{$p.T (print "health.result." .Result)}} {{.Count}}</span> {{end}}{{end}}
+
+{{define "treatment_summary"}}{{$p := index . 0}}{{$t := index . 1}}
+<p class="bk-treatment-line"><strong>{{template "course_line" (list $p $t.Course)}}</strong></p>
+<p class="bk-treatment-results">{{$p.T "knowledge.worked" $t.Worked $t.Trees}} · {{$p.T "knowledge.cases" $t.Cases}}</p>
+<p class="bk-treatment-results">{{template "result_counts" (list $p $t.Results)}}</p>
+{{end}}
+
 {{define "case_problem"}}{{$p := index . 0}}{{$d := index . 1}}{{with $d.Problem}}{{.}}{{else}}{{$p.T "health.unknown_problem"}}{{end}}{{end}}
 
 {{define "case_card"}}{{$p := index . 0}}{{$c := index . 1}}

@@ -3,6 +3,7 @@ package web
 import (
 	"errors"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
@@ -179,6 +180,7 @@ type scheduleForm struct {
 	Today     string
 	Saved     string
 	Error     string
+	Reused    bool
 }
 
 func (f *scheduleForm) setError(message string) { f.Error = message }
@@ -329,8 +331,48 @@ func (a *server) newScheduleForm(w http.ResponseWriter, r *http.Request) {
 				form.Input.Trees = append(form.Input.Trees, t.ID.String())
 			}
 		}
+		if value := q.Get("from"); value != "" && !a.reuseTreatment(w, r, form, value) {
+			return
+		}
 	}
 	a.renderScheduleForm(w, r, http.StatusOK, form)
+}
+
+func (a *server) reuseTreatment(w http.ResponseWriter, r *http.Request, form *scheduleForm, value string) bool {
+	id, err := uuid.Parse(value)
+	if err != nil {
+		a.notFound(w, r)
+		return false
+	}
+	u, _ := currentUser(r.Context())
+	result, err := a.opts.Queries.Handle(r.Context(), app.FindApplicationQuery{ID: id, OwnerID: u.ID, Locale: localizerFrom(r.Context()).Locale()})
+	switch {
+	case errors.Is(err, care.ErrNotFound):
+		a.notFound(w, r)
+		return false
+	case err != nil:
+		a.fail(w, r, "Error finding application", err)
+		return false
+	}
+	v, ok := result.(app.ApplicationView)
+	if !ok {
+		a.fail(w, r, "Error finding application", errUnexpectedResult)
+		return false
+	}
+	q := r.URL.Query()
+	form.Reused = true
+	form.Input.Products, form.Input.Method, form.Input.Dosing = productDoseInputsOf(v.Products), v.Method, dosingInputOf(r, v.Recipe)
+	form.Input.Repeat = reusedRepeat(parseEvery(q.Get("times")), parseEvery(q.Get("every")))
+	return true
+}
+
+func reusedRepeat(times, every int) repeatFormInput {
+	if times < 2 || every < 1 {
+		return defaultRepeatInput(presetOnce)
+	}
+	in := defaultRepeatInput(presetCustom)
+	in.Unit, in.Every, in.Ends, in.Count = care.Days.String(), strconv.Itoa(every), endsAfter, strconv.Itoa(times)
+	return in
 }
 
 func (a *server) createSchedule(w http.ResponseWriter, r *http.Request) {

@@ -345,6 +345,7 @@ type caseDetailData struct {
 	Section     string
 	Steps       []scheduleCard
 	Treatments  []applicationCard
+	Reuse       []app.TreatmentView
 }
 
 func (d *caseDetailData) setError(message string) { d.Error = message }
@@ -516,9 +517,27 @@ func (a *server) problemsPage(w http.ResponseWriter, r *http.Request) {
 }
 
 type problemDetailData struct {
-	Problem app.ProblemView
-	Saved   string
-	Error   string
+	Problem   app.ProblemView
+	Knowledge app.KnowledgeView
+	Saved     string
+	Error     string
+}
+
+const reuseLimit = 3
+
+func (a *server) problemKnowledge(r *http.Request, problemID uuid.UUID) (app.KnowledgeView, error) {
+	u, _ := currentUser(r.Context())
+	result, err := a.opts.Queries.Handle(r.Context(), app.ProblemKnowledgeQuery{
+		ProblemID: problemID, OwnerID: u.ID, Locale: localizerFrom(r.Context()).Locale(), At: time.Now(),
+	})
+	if err != nil {
+		return app.KnowledgeView{}, err
+	}
+	k, ok := result.(app.KnowledgeView)
+	if !ok {
+		return app.KnowledgeView{}, errUnexpectedResult
+	}
+	return k, nil
 }
 
 func (a *server) findProblem(w http.ResponseWriter, r *http.Request) (app.ProblemView, bool) {
@@ -554,6 +573,12 @@ func (a *server) problemPage(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *server) renderProblemDetail(w http.ResponseWriter, r *http.Request, status int, data *problemDetailData) {
+	k, err := a.problemKnowledge(r, data.Problem.ID)
+	if err != nil {
+		a.fail(w, r, "Error building the problem knowledge", err)
+		return
+	}
+	data.Knowledge = k
 	a.render(w, r, status, &view{Template: "problem.html", Page: pageHealth, TitleKey: "problems.details", Data: data})
 }
 
@@ -694,5 +719,16 @@ func (a *server) caseTreatment(r *http.Request, v *app.CaseView, data *caseDetai
 	for i := range data.Treatments {
 		data.Treatments[i].CaseHref = ""
 	}
+	if !v.Open || !v.Diagnosis.Catalog() {
+		return nil
+	}
+	k, err := a.problemKnowledge(r, v.Diagnosis.ProblemID)
+	switch {
+	case errors.Is(err, health.ErrProblemNotFound):
+		return nil
+	case err != nil:
+		return err
+	}
+	data.Reuse = k.Treatments[:min(len(k.Treatments), reuseLimit)]
 	return nil
 }

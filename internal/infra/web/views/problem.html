@@ -21,6 +21,36 @@
         <a class="btn btn-sm btn-outline-secondary" href="/products"><i class="bi bi-droplet-half" aria-hidden="true"></i> {{.T "problems.see_products"}}</a>
     </div>
 </section>
+{{$k := $d.Knowledge}}
+<section class="bk-tree-applications bk-knowledge" id="knowledge" aria-labelledby="knowledge-title">
+    <div class="bk-section-header">
+        <h2 id="knowledge-title">{{.T "knowledge.title"}}</h2>
+    </div>
+    {{if $k.Open}}<p class="bk-product-meta">{{.T "knowledge.open" $k.Open}}</p>{{end}}
+    {{if not $k.Closed}}<p class="bk-empty">{{.T "knowledge.empty"}}</p>{{else}}
+    {{with $k.Species}}<p class="bk-application-species"><i class="bi bi-flower1" aria-hidden="true"></i> {{range $i, $s := .}}{{if $i}}, {{end}}{{$s.Name}} ({{$s.Trees}}){{end}}</p>{{end}}
+    <h3 class="bk-form-section">{{.T "knowledge.treatments"}}</h3>
+    {{if $k.Treatments}}<ul class="bk-applications">
+        {{range $k.Treatments}}<li class="bk-panel bk-treatment">{{template "treatment_summary" (list $ .)}}</li>{{end}}
+    </ul>{{else}}<p class="bk-empty">{{.T "knowledge.no_treatments"}}</p>{{end}}
+    {{with $k.Untreated}}<p class="bk-treatment-results">{{$.T "knowledge.untreated"}} {{template "result_counts" (list $ .)}}</p>{{end}}
+    <h3 class="bk-form-section">{{.T "knowledge.closed"}} <span class="bk-count">{{len $k.Closed}}</span></h3>
+    <ul class="bk-applications">
+        {{range $k.Closed}}{{$c := .Case}}<li><article class="bk-panel bk-application bk-case">
+            <header>
+                <a class="bk-application-title" href="/health/{{$c.ID}}">{{$.T "health.closed_on" ($.FormatDate $c.ClosedOn)}}</a>
+                <span class="bk-card-when">{{$.T "health.days_lasted" $c.Days}}</span>
+            </header>
+            <ul class="bk-case-trees">
+                {{range $c.Trees}}<li><i class="bi bi-tree" aria-hidden="true"></i> <a href="/trees/{{.ID}}">{{.Name}}</a> <span class="bk-product-meta">{{.Species}}</span>{{with .Result}} <span class="bk-result bk-result-{{.}}">{{$.T (print "health.result." .)}}</span>{{end}}</li>{{end}}
+            </ul>
+            {{if .Courses}}<ul class="bk-knowledge-courses">{{range .Courses}}<li><i class="bi bi-droplet-half" aria-hidden="true"></i> {{template "course_line" (list $ .)}}</li>{{end}}</ul>
+            {{else}}<p class="bk-product-meta">{{$.T "knowledge.case_untreated"}}</p>{{end}}
+            {{with $c.Lessons}}<p class="bk-multiline bk-application-notes">{{.}}</p>{{end}}
+        </article></li>{{end}}
+    </ul>
+    {{end}}
+</section>
 {{if $p.Editable}}
 <form method="post" action="/problems/{{$p.ID}}/delete" class="bk-danger-zone" data-confirm="{{.T "problems.delete_confirm"}}">
     <button type="submit" class="btn btn-outline-danger"><i class="bi bi-trash" aria-hidden="true"></i> {{.T "problems.delete"}}</button>

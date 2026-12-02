@@ -703,5 +703,21 @@
   "health.close_steps_hint": "En tancar-lo s'esborraran els passos pendents (%d). Les aplicacions fetes es queden.",
   "health.saved.step": "S'ha afegit el pas al tractament.",
   "health.saved.step_finished": "Fet. Era l'últim cop d'aquest pas.",
-  "health.saved.step_deleted": "S'ha esborrat el pas."
+  "health.saved.step_deleted": "S'ha esborrat el pas.",
+  "knowledge.title": "Què n'has après",
+  "knowledge.empty": "Encara no has tancat cap cas d'aquest problema. Quan en tanquis un, aquí veuràs què va funcionar.",
+  "knowledge.open": "Ara en tens %d casos oberts.",
+  "knowledge.treatments": "Tractaments",
+  "knowledge.no_treatments": "Cap cas tancat no té aplicacions enllaçades.",
+  "knowledge.untreated": "Sense tractament:",
+  "knowledge.closed": "Casos tancats",
+  "knowledge.case_untreated": "Sense aplicacions enllaçades.",
+  "knowledge.times_every": "%d cops, cada %d dies",
+  "knowledge.once": "1 cop",
+  "knowledge.worked": "%d de %d arbres curats o millorats",
+  "knowledge.cases": "%d casos",
+  "knowledge.reuse_title": "Què t'ha funcionat abans",
+  "knowledge.reuse": "Reutilitza aquest tractament",
+  "knowledge.see_all": "Mira tot el que n'has après",
+  "knowledge.reused": "Copiat d'un tractament anterior. Revisa'l i desa'l com a pas."
 }

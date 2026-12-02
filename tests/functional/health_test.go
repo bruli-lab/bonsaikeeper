@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"strings"
 	"testing"
 	"time"
 
@@ -178,5 +179,60 @@ func TestHealthCases(t *testing.T) {
 		require.Equal(t, http.StatusNotFound, owner.Get(t, app.BaseURL+"/schedules/"+stepID).Status)
 		page = owner.Get(t, app.BaseURL+"/schedules/new?case="+caseID)
 		require.Equal(t, "/health/"+caseID, page.Path)
+	})
+
+	t.Run(`Given a mildew case treated twice with Sulfatodyo and closed with both junipers better,
+	when mildew shows up again,
+	then the problem page sums the treatment up and the new case reuses it as a step`, func(t *testing.T) {
+		t.Parallel()
+		app := harness.Start(t, &harness.Options{DatabaseURL: harness.NewDatabase(t, adminURL), Registration: true})
+		owner := setUpOwner(t, app)
+		juniper := speciesOption(t, owner.Get(t, app.BaseURL+"/trees/new").Body, "Savina pudenta")
+		bigJuniper := addTree(t, owner, app, "Savina gran", juniper, "active")
+		smallJuniper := addTree(t, owner, app, "Savina petita", juniper, "active")
+		day := today(t)
+		date := func(days int) string { return day.AddDate(0, 0, days).Format(time.DateOnly) }
+		mildew := problemOption(t, owner.Get(t, app.BaseURL+"/health/new").Body, "Oïdi")
+		openMildew := func(trees ...string) string {
+			page := owner.Post(t, app.BaseURL+"/health/new", url.Values{"trees": trees, "noticed_on": {date(-20)}, "problem": {mildew}, "certainty": {"confirmed"}})
+			match := openedCase.FindStringSubmatch(page.Path)
+			require.NotNil(t, match, page.Path)
+			return match[1]
+		}
+
+		first := openMildew(bigJuniper, smallJuniper)
+		sulfatodyo := productOption(t, owner.Get(t, app.BaseURL+"/schedules/new?case="+first).Body, "Sulfatodyo")
+		page := owner.Post(t, app.BaseURL+"/schedules/new", url.Values{
+			"case": {first}, "trees": {bigJuniper, smallJuniper}, "product": {sulfatodyo}, "dose": {"2 ml/L"}, "method": {"spray"},
+			"next_on": {date(-14)}, "repeat": {"weekly"},
+		})
+		step := scheduleOf(t, page.Body, "Sulfatodyo")
+		owner.Post(t, app.BaseURL+"/schedules/"+step+"/done", url.Values{"done_on": {date(-14)}, "back": {"case"}})
+		owner.Post(t, app.BaseURL+"/schedules/"+step+"/done", url.Values{"done_on": {date(-7)}, "back": {"case"}})
+		page = owner.Post(t, app.BaseURL+"/health/"+first+"/close", url.Values{
+			"closed_on": {date(0)}, "result-" + bigJuniper: {"cured"}, "result-" + smallJuniper: {"improved"}, "lessons": {"Two sprays a week apart."},
+		})
+		require.Equal(t, "/health/"+first+"?saved=closed", page.Path)
+
+		page = owner.Get(t, app.BaseURL+"/problems/"+mildew)
+		require.Contains(t, page.Body, "Sulfatodyo")
+		require.Contains(t, page.Body, "2 cops, cada 7 dies")
+		require.Contains(t, page.Body, "2 de 2 arbres curats o millorats · 1 casos")
+		require.Contains(t, page.Body, "Two sprays a week apart.")
+
+		second := openMildew(bigJuniper)
+		page = owner.Get(t, app.BaseURL+"/health/"+second)
+		reuse := regexp.MustCompile(`href="(/schedules/new\?case=` + second + `&amp;from=[0-9a-f-]{36}&amp;times=2&amp;every=7)"`).FindStringSubmatch(page.Body)
+		require.NotNil(t, reuse)
+		page = owner.Get(t, app.BaseURL+strings.ReplaceAll(reuse[1], "&amp;", "&"))
+		require.Contains(t, page.Body, "Copiat d&#39;un tractament anterior.")
+		require.Contains(t, page.Body, `name="every" value="7"`)
+		require.Contains(t, page.Body, `name="count" value="2"`)
+		page = owner.Post(t, app.BaseURL+"/schedules/new", url.Values{
+			"case": {second}, "trees": {bigJuniper}, "product": {sulfatodyo}, "dose": {"2 ml/L"}, "method": {"spray"}, "next_on": {date(0)},
+			"repeat": {"custom"}, "unit": {"day"}, "every": {"7"}, "ends": {"after"}, "count": {"2"},
+		})
+		require.Equal(t, "/health/"+second+"?saved=step", page.Path)
+		require.Contains(t, page.Body, "Cada 7 dies, 2 vegades")
 	})
 }

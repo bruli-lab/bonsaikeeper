@@ -80,6 +80,16 @@
         <h2 id="treatment-title">{{.T "health.treatment"}}</h2>
         {{if $c.Open}}<a class="btn btn-sm btn-success" href="/schedules/new?case={{$c.ID}}"><i class="bi bi-plus-lg" aria-hidden="true"></i> {{.T "health.add_step"}}</a>{{end}}
     </div>
+    {{if $d.Reuse}}<div class="bk-panel bk-reuse" id="reuse">
+        <h3 class="bk-form-section"><i class="bi bi-lightbulb" aria-hidden="true"></i> {{.T "knowledge.reuse_title"}}</h3>
+        <ul class="bk-reuse-list">
+            {{range $d.Reuse}}<li>
+                {{template "treatment_summary" (list $ .)}}
+                <a class="btn btn-sm btn-outline-success" href="/schedules/new?case={{$c.ID}}&amp;from={{.Course.ApplicationID}}&amp;times={{.Course.Times}}&amp;every={{.Course.EveryDays}}"><i class="bi bi-arrow-repeat" aria-hidden="true"></i> {{$.T "knowledge.reuse"}}</a>
+            </li>{{end}}
+        </ul>
+        <a class="bk-more" href="/problems/{{$c.Diagnosis.ProblemID}}#knowledge">{{.T "knowledge.see_all"}} <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
+    </div>{{end}}
     {{if $c.Open}}
     <h3 class="bk-form-section">{{.T "health.steps"}} <span class="bk-count">{{len $d.Steps}}</span></h3>
     {{if $d.Steps}}<ul class="bk-applications">

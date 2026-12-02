@@ -46,6 +46,7 @@ type envOptions struct {
 	dashboard     app.DashboardView
 	cases         []app.CaseView
 	problems      []app.ProblemView
+	knowledge     app.KnowledgeView
 }
 
 type env struct {
@@ -243,6 +244,8 @@ func (o *envOptions) answerHealth(query cqs.Query) (any, error) {
 		return findView(o.cases, q.ID, func(v app.CaseView) uuid.UUID { return v.ID }, health.ErrCaseNotFound)
 	case app.FindProblemQuery:
 		return findView(o.problems, q.ID, func(v app.ProblemView) uuid.UUID { return v.ID }, health.ErrProblemNotFound)
+	case app.ProblemKnowledgeQuery:
+		return o.knowledge, nil
 	}
 	return o.problems, nil
 }
@@ -268,7 +271,7 @@ func (o *envOptions) answer(query cqs.Query) (any, error) {
 		return o.photos, nil
 	case app.ListApplicationsQuery, app.FindApplicationQuery, app.ListSchedulesQuery, app.FindScheduleQuery, app.DashboardQuery, app.AgendaCalendarQuery:
 		return o.answerCare(query)
-	case app.ListCasesQuery, app.FindCaseQuery, app.ListProblemsQuery, app.FindProblemQuery:
+	case app.ListCasesQuery, app.FindCaseQuery, app.ListProblemsQuery, app.FindProblemQuery, app.ProblemKnowledgeQuery:
 		return o.answerHealth(query)
 	case app.ReadPhotoQuery:
 		contentType, ok := o.files[q.ID]

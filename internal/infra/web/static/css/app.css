@@ -2043,3 +2043,53 @@ div.bk-species {
     margin: 1rem 0 .5rem;
     font-size: 1rem;
 }
+
+.bk-treatment {
+    padding: .75rem 1rem;
+}
+
+.bk-treatment-line,
+.bk-treatment-results {
+    margin: 0 0 .25rem;
+}
+
+.bk-treatment-results {
+    color: var(--bk-text-muted);
+    font-size: .9rem;
+}
+
+.bk-treatment-results .bk-result {
+    margin-right: .25rem;
+}
+
+.bk-knowledge-courses {
+    margin: .5rem 0;
+    padding: 0;
+    list-style: none;
+    font-size: .9rem;
+}
+
+.bk-reuse {
+    margin-bottom: 1rem;
+    padding: .75rem 1rem;
+    border-left: 3px solid var(--bk-moss);
+}
+
+.bk-reuse .bk-form-section {
+    margin-top: 0;
+}
+
+.bk-reuse-list {
+    margin: 0 0 .5rem;
+    padding: 0;
+    list-style: none;
+}
+
+.bk-reuse-list > li {
+    padding: .5rem 0;
+    border-bottom: 1px solid var(--bk-border);
+}
+
+.bk-reuse-list > li:last-child {
+    border-bottom: 0;
+}
