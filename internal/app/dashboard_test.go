@@ -85,7 +85,7 @@ func TestDashboard_Handle(t *testing.T) {
 			}
 			deps := newCareDeps(&tt.errs)
 			if tt.applications != nil {
-				deps.applications.FindByOwnerFunc = func(context.Context, uuid.UUID, app.ApplicationFilter) ([]*care.Application, error) {
+				deps.applications.FindByOwnerFunc = func(context.Context, uuid.UUID, *app.ApplicationFilter) ([]*care.Application, error) {
 					return tt.applications, nil
 				}
 			}
@@ -134,7 +134,7 @@ func TestDashboard_Handle(t *testing.T) {
 			latest := photos.FindLatestCalls()[0]
 			require.Equal(t, careOwnerID, latest.OwnerID)
 			require.Equal(t, app.DashboardPhotos, latest.Limit)
-			require.Equal(t, app.ApplicationFilter{}, deps.applications.FindByOwnerCalls()[0].Filter)
+			require.Equal(t, app.ApplicationFilter{}, *deps.applications.FindByOwnerCalls()[0].Filter)
 		})
 	}
 }

@@ -20,6 +20,8 @@ type CreateScheduleCmd struct {
 	OwnerID    uuid.UUID
 	Input      ScheduleInput
 	SpeciesIDs []uuid.UUID
+	CaseID     uuid.UUID
+	TreeIDs    []uuid.UUID
 	DoneOn     string
 	At         time.Time
 }
@@ -45,11 +47,11 @@ func (c *CreateSchedule) Handle(ctx context.Context, cmd cqs.Command) ([]event.E
 	if err != nil {
 		return nil, recordError(span, err)
 	}
-	s, err := care.NewSchedule(co.ID, co.OwnerID, &parsed.plan, co.SpeciesIDs, parsed.repeat, parsed.nextOn, now)
+	s, err := c.newSchedule(ctx, &co, &parsed, now)
 	if err != nil {
 		return nil, recordError(span, err)
 	}
-	if co.DoneOn != "" {
+	if co.DoneOn != "" && !s.IsStep() {
 		doneOn, err := care.ParseDate(co.DoneOn)
 		if err != nil {
 			return nil, recordError(span, err)
@@ -70,6 +72,19 @@ func (c *CreateSchedule) Handle(ctx context.Context, cmd cqs.Command) ([]event.E
 	return nil, nil
 }
 
-func NewCreateSchedule(users UserRepository, products ProductRepository, schedules ScheduleRepository, tracer trace.Tracer) *CreateSchedule {
-	return &CreateSchedule{writer: scheduleWriter{users: users, products: products, schedules: schedules}, tracer: tracer}
+func (c *CreateSchedule) newSchedule(ctx context.Context, co *CreateScheduleCmd, parsed *schedulePlan, now time.Time) (*care.Schedule, error) {
+	if co.CaseID == uuid.Nil {
+		return care.NewSchedule(co.ID, co.OwnerID, &parsed.plan, co.SpeciesIDs, parsed.repeat, parsed.nextOn, now)
+	}
+	speciesIDs, err := c.writer.stepSpecies(ctx, co.OwnerID, co.CaseID, co.TreeIDs)
+	if err != nil {
+		return nil, err
+	}
+	return care.NewStep(co.ID, co.OwnerID, co.CaseID, &parsed.plan, speciesIDs, co.TreeIDs, parsed.repeat, parsed.nextOn, now)
+}
+
+func NewCreateSchedule(
+	users UserRepository, products ProductRepository, trees TreeRepository, cases CaseRepository, schedules ScheduleRepository, tracer trace.Tracer,
+) *CreateSchedule {
+	return &CreateSchedule{writer: scheduleWriter{users: users, products: products, trees: trees, cases: cases, schedules: schedules}, tracer: tracer}
 }

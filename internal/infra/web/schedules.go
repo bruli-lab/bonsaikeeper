@@ -3,10 +3,12 @@ package web
 import (
 	"errors"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/bruli-lab/bonsaiKeeper/internal/app"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/care"
+	"github.com/bruli-lab/bonsaiKeeper/internal/domain/health"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/product"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/tree"
 	"github.com/bruli-lab/go-core/cqs"
@@ -15,6 +17,7 @@ import (
 
 const (
 	backAgenda        = "agenda"
+	backCase          = "case"
 	backHome          = "home"
 	backSchedule      = "schedule"
 	backTree          = "tree:"
@@ -44,6 +47,7 @@ type scheduleCard struct {
 	Back          string
 	UpcomingDates []string
 	CalendarHref  string
+	CaseHref      string
 }
 
 type scheduleGroup struct {
@@ -83,6 +87,9 @@ func (a *server) scheduleCards(r *http.Request, views []app.ScheduleView, back s
 		}
 		if due, err := time.Parse(time.DateOnly, v.DueOn); err == nil {
 			card.CalendarHref = agendaHref(calendarPath, due.Format(monthLayout), uuid.Nil)
+		}
+		if v.CaseID != uuid.Nil {
+			card.CaseHref = casePath(v.CaseID)
 		}
 		cards = append(cards, card)
 	}
@@ -153,21 +160,25 @@ type scheduleFormInput struct {
 	Notes    string
 	NextOn   string
 	Species  []string
+	Trees    []string
+	CaseID   string
 	Repeat   repeatFormInput
 }
 
 type scheduleForm struct {
-	ID       string
-	Input    scheduleFormInput
-	View     *app.ScheduleView
-	Card     *scheduleCard
-	Products productRows
-	Species  []speciesTrees
-	Methods  []product.Method
-	Repeat   repeatFields
-	Today    string
-	Saved    string
-	Error    string
+	ID        string
+	Input     scheduleFormInput
+	View      *app.ScheduleView
+	Card      *scheduleCard
+	Case      *app.CaseView
+	CaseTrees []caseTreeOption
+	Products  productRows
+	Species   []speciesTrees
+	Methods   []product.Method
+	Repeat    repeatFields
+	Today     string
+	Saved     string
+	Error     string
 }
 
 func (f *scheduleForm) setError(message string) { f.Error = message }
@@ -180,6 +191,8 @@ func scheduleFormInputFrom(r *http.Request) scheduleFormInput {
 		Notes:    r.PostFormValue("notes"),
 		NextOn:   r.PostFormValue("next_on"),
 		Species:  r.PostForm["species"],
+		Trees:    r.PostForm[treesField],
+		CaseID:   r.PostFormValue("case"),
 		Repeat:   repeatFormInputFrom(r),
 	}
 }
@@ -208,24 +221,71 @@ func (a *server) renderScheduleForm(w http.ResponseWriter, r *http.Request, stat
 		a.fail(w, r, "Error listing products", err)
 		return
 	}
-	trees, err := a.listTreeViews(r)
-	if err != nil {
-		a.fail(w, r, "Error listing trees", err)
+	if !a.scheduleTargets(w, r, form) {
 		return
 	}
-	form.Species = activeSpecies(localizerFrom(r.Context()).Locale(), trees, form.Input.Species)
 	if form.View != nil {
-		form.Species = withScheduledSpecies(form.Species, form.View.Species, form.Input.Species)
 		card := a.scheduleCards(r, []app.ScheduleView{*form.View}, backSchedule)[0]
 		form.Card = &card
 	}
 	form.Methods, form.Today = care.Methods, userToday(r)
 	form.Repeat = newRepeatFields(localizerFrom(r.Context()).T, &form.Input.Repeat, form.Input.NextOn, "next_on")
 	titleKey := "schedules.new"
+	if form.Case != nil {
+		titleKey = "schedules.new_step"
+	}
 	if form.ID != "" {
 		titleKey = "schedules.details"
 	}
 	a.render(w, r, status, &view{Template: "schedule_form.html", Page: pageApplications, TitleKey: titleKey, Data: form})
+}
+
+func (a *server) scheduleTargets(w http.ResponseWriter, r *http.Request, form *scheduleForm) bool {
+	if form.Input.CaseID == "" {
+		trees, err := a.listTreeViews(r)
+		if err != nil {
+			a.fail(w, r, "Error listing trees", err)
+			return false
+		}
+		form.Species = activeSpecies(localizerFrom(r.Context()).Locale(), trees, form.Input.Species)
+		if form.View != nil {
+			form.Species = withScheduledSpecies(form.Species, form.View.Species, form.Input.Species)
+		}
+		return true
+	}
+	if form.Case == nil {
+		c, ok := a.stepCase(w, r, form.Input.CaseID)
+		if !ok {
+			return false
+		}
+		form.Case = &c
+	}
+	form.CaseTrees = stepTrees(form.Case, form.Input.Trees)
+	return true
+}
+
+func (a *server) stepCase(w http.ResponseWriter, r *http.Request, value string) (app.CaseView, bool) {
+	id, err := uuid.Parse(value)
+	if err != nil {
+		a.notFound(w, r)
+		return app.CaseView{}, false
+	}
+	c, ok := a.findCaseByID(w, r, id)
+	if ok && !c.Open {
+		http.Redirect(w, r, casePath(c.ID), http.StatusSeeOther)
+		return app.CaseView{}, false
+	}
+	return c, ok
+}
+
+func stepTrees(c *app.CaseView, checked []string) []caseTreeOption {
+	options := make([]caseTreeOption, 0, len(c.Trees))
+	for _, t := range c.Trees {
+		if t.Active {
+			options = append(options, caseTreeOption{ID: t.ID, Name: t.Name, Checked: containsString(checked, t.ID.String())})
+		}
+	}
+	return options
 }
 
 func withScheduledSpecies(species []speciesTrees, scheduled []app.NamedRef, selected []string) []speciesTrees {
@@ -256,15 +316,40 @@ func (a *server) newScheduleForm(w http.ResponseWriter, r *http.Request) {
 	input := scheduleFormInput{
 		NextOn: userToday(r), Repeat: defaultRepeatInput(presetMonthlyDay), Products: initialProducts(r), Species: q["species"], Dosing: defaultDosingInput(r),
 	}
-	a.renderScheduleForm(w, r, http.StatusOK, &scheduleForm{Input: input})
+	form := &scheduleForm{Input: input}
+	if value := q.Get("case"); value != "" {
+		c, ok := a.stepCase(w, r, value)
+		if !ok {
+			return
+		}
+		form.Case, form.Input.CaseID = &c, c.ID.String()
+		form.Input.Repeat = defaultRepeatInput(presetWeekly)
+		for _, t := range c.Trees {
+			if t.Active {
+				form.Input.Trees = append(form.Input.Trees, t.ID.String())
+			}
+		}
+	}
+	a.renderScheduleForm(w, r, http.StatusOK, form)
 }
 
 func (a *server) createSchedule(w http.ResponseWriter, r *http.Request) {
 	u, _ := currentUser(r.Context())
 	form := &scheduleForm{Input: scheduleFormInputFrom(r)}
-	cmd := app.CreateScheduleCmd{ID: uuid.New(), OwnerID: u.ID, Input: form.Input.appInput(), SpeciesIDs: form.Input.speciesIDs(), At: time.Now()}
+	caseID := optionalID(form.Input.CaseID)
+	if form.Input.CaseID != "" && caseID == uuid.Nil {
+		a.notFound(w, r)
+		return
+	}
+	cmd := app.CreateScheduleCmd{
+		ID: uuid.New(), OwnerID: u.ID, Input: form.Input.appInput(), SpeciesIDs: form.Input.speciesIDs(), CaseID: caseID, TreeIDs: formIDs(form.Input.Trees), At: time.Now(),
+	}
 	if _, err := a.opts.Commands.Handle(r.Context(), cmd); err != nil {
 		a.scheduleCommandError(w, r, err, form)
+		return
+	}
+	if caseID != uuid.Nil {
+		http.Redirect(w, r, casePath(caseID)+"?saved=step#treatment", http.StatusSeeOther)
 		return
 	}
 	http.Redirect(w, r, schedulesPath+"?saved=created", http.StatusSeeOther)
@@ -299,10 +384,17 @@ func scheduleFormOf(r *http.Request, v *app.ScheduleView) *scheduleForm {
 	for _, s := range v.Species {
 		species = append(species, s.ID.String())
 	}
-	return &scheduleForm{ID: v.ID.String(), View: v, Input: scheduleFormInput{
+	form := &scheduleForm{ID: v.ID.String(), View: v, Input: scheduleFormInput{
 		Products: productDoseInputsOf(v.Products), Method: v.Method, Notes: v.Notes, NextOn: v.DueOn, Species: species, Repeat: repeatFormOf(v),
 		Dosing: dosingInputOf(r, v.Recipe),
 	}}
+	if v.CaseID != uuid.Nil {
+		form.Input.CaseID = v.CaseID.String()
+		for _, t := range v.Trees {
+			form.Input.Trees = append(form.Input.Trees, t.ID.String())
+		}
+	}
+	return form
 }
 
 func (a *server) schedulePage(w http.ResponseWriter, r *http.Request) {
@@ -324,8 +416,12 @@ func (a *server) updateSchedule(w http.ResponseWriter, r *http.Request) {
 	}
 	u, _ := currentUser(r.Context())
 	form := scheduleFormOf(r, v)
+	caseID := form.Input.CaseID
 	form.Input = scheduleFormInputFrom(r)
-	cmd := app.UpdateScheduleCmd{ID: v.ID, OwnerID: u.ID, Input: form.Input.appInput(), SpeciesIDs: form.Input.speciesIDs(), At: time.Now()}
+	form.Input.CaseID = caseID
+	cmd := app.UpdateScheduleCmd{
+		ID: v.ID, OwnerID: u.ID, Input: form.Input.appInput(), SpeciesIDs: form.Input.speciesIDs(), TreeIDs: formIDs(form.Input.Trees), At: time.Now(),
+	}
 	if _, err := a.opts.Commands.Handle(r.Context(), cmd); err != nil {
 		a.scheduleCommandError(w, r, err, form)
 		return
@@ -340,6 +436,10 @@ func backTarget(r *http.Request, v *app.ScheduleView) string {
 		return schedulesPath + "/" + v.ID.String()
 	case backHome:
 		return "/"
+	case backCase:
+		if v.CaseID != uuid.Nil {
+			return casePath(v.CaseID) + "#treatment"
+		}
 	}
 	for _, ref := range v.Trees {
 		if value == backTree+ref.ID.String() {
@@ -350,7 +450,11 @@ func backTarget(r *http.Request, v *app.ScheduleView) string {
 }
 
 func withSaved(path, saved string) string {
-	return path + "?saved=" + saved
+	path, fragment, found := strings.Cut(path, "#")
+	if found {
+		fragment = "#" + fragment
+	}
+	return path + "?saved=" + saved + fragment
 }
 
 func (a *server) scheduleAction(w http.ResponseWriter, r *http.Request, command func(id, ownerID uuid.UUID) (cqs.Command, string)) {
@@ -374,6 +478,9 @@ func (a *server) scheduleAction(w http.ResponseWriter, r *http.Request, command 
 	back := backTarget(r, v)
 	if saved == "finished" || saved == "deleted" {
 		back = schedulesPath
+		if v.CaseID != uuid.Nil {
+			back, saved = casePath(v.CaseID)+"#treatment", "step_"+saved
+		}
 	}
 	http.Redirect(w, r, withSaved(back, saved), http.StatusSeeOther)
 }
@@ -416,8 +523,12 @@ func (a *server) deleteSchedule(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *server) scheduleCommandError(w http.ResponseWriter, r *http.Request, err error, form *scheduleForm) {
-	if errors.Is(err, care.ErrScheduleNotFound) {
+	switch {
+	case errors.Is(err, care.ErrScheduleNotFound), errors.Is(err, health.ErrCaseNotFound):
 		a.notFound(w, r)
+		return
+	case errors.Is(err, health.ErrCaseClosed) && form.Input.CaseID != "":
+		http.Redirect(w, r, healthPath+"/"+form.Input.CaseID, http.StatusSeeOther)
 		return
 	}
 	a.formError(w, r, err, form, func(status int) { a.renderScheduleForm(w, r, status, form) })
@@ -427,7 +538,7 @@ func (a *server) treeSchedules(r *http.Request, t *app.TreeView) ([]scheduleCard
 	if t.Status != tree.Active.String() {
 		return nil, nil
 	}
-	views, err := a.listSchedules(r, &app.ListSchedulesQuery{SpeciesID: t.SpeciesID})
+	views, err := a.listSchedules(r, &app.ListSchedulesQuery{SpeciesID: t.SpeciesID, TreeID: t.ID})
 	if err != nil {
 		return nil, err
 	}

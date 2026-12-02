@@ -21,6 +21,7 @@ type ListApplicationsQuery struct {
 	Type      string
 	ProductID uuid.UUID
 	TreeID    uuid.UUID
+	CaseID    uuid.UUID
 }
 
 func (ListApplicationsQuery) Name() string {
@@ -40,10 +41,10 @@ func (l *ListApplications) Handle(ctx context.Context, query cqs.Query) (any, er
 		return nil, recordError(span, cqs.NewInvalidQueryError(ListApplicationsQueryName, query.Name()))
 	}
 	span.SetAttributes(attribute.String("user.id", q.OwnerID.String()), attribute.String("locale", q.Locale))
-	filter := ApplicationFilter{TreeID: q.TreeID}
+	filter := ApplicationFilter{TreeID: q.TreeID, CaseID: q.CaseID}
 	filter.From, _ = care.ParseDate(q.From)
 	filter.To, _ = care.ParseDate(q.To)
-	applications, err := l.reader.applications.FindByOwner(ctx, q.OwnerID, filter)
+	applications, err := l.reader.applications.FindByOwner(ctx, q.OwnerID, &filter)
 	if err != nil {
 		return nil, recordError(span, err)
 	}

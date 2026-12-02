@@ -4,6 +4,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/bruli-lab/bonsaiKeeper/internal/domain/care"
 	"github.com/bruli-lab/go-core/cqs"
 	"github.com/bruli-lab/go-core/event"
 	"github.com/google/uuid"
@@ -19,6 +20,7 @@ type UpdateScheduleCmd struct {
 	OwnerID    uuid.UUID
 	Input      ScheduleInput
 	SpeciesIDs []uuid.UUID
+	TreeIDs    []uuid.UUID
 	At         time.Time
 }
 
@@ -47,7 +49,7 @@ func (u *UpdateSchedule) Handle(ctx context.Context, cmd cqs.Command) ([]event.E
 	if err != nil {
 		return nil, recordError(span, err)
 	}
-	if err = s.Update(&parsed.plan, co.SpeciesIDs, parsed.repeat, parsed.nextOn, now); err != nil {
+	if err = u.update(ctx, s, &co, &parsed, now); err != nil {
 		return nil, recordError(span, err)
 	}
 	if err = u.writer.schedules.Update(ctx, s); err != nil {
@@ -57,6 +59,19 @@ func (u *UpdateSchedule) Handle(ctx context.Context, cmd cqs.Command) ([]event.E
 	return nil, nil
 }
 
-func NewUpdateSchedule(users UserRepository, products ProductRepository, schedules ScheduleRepository, tracer trace.Tracer) *UpdateSchedule {
-	return &UpdateSchedule{writer: scheduleWriter{users: users, products: products, schedules: schedules}, tracer: tracer}
+func (u *UpdateSchedule) update(ctx context.Context, s *care.Schedule, co *UpdateScheduleCmd, parsed *schedulePlan, now time.Time) error {
+	if !s.IsStep() {
+		return s.Update(&parsed.plan, co.SpeciesIDs, parsed.repeat, parsed.nextOn, now)
+	}
+	speciesIDs, err := u.writer.stepSpecies(ctx, co.OwnerID, s.CaseID(), co.TreeIDs)
+	if err != nil {
+		return err
+	}
+	return s.UpdateStep(&parsed.plan, speciesIDs, co.TreeIDs, parsed.repeat, parsed.nextOn, now)
+}
+
+func NewUpdateSchedule(
+	users UserRepository, products ProductRepository, trees TreeRepository, cases CaseRepository, schedules ScheduleRepository, tracer trace.Tracer,
+) *UpdateSchedule {
+	return &UpdateSchedule{writer: scheduleWriter{users: users, products: products, trees: trees, cases: cases, schedules: schedules}, tracer: tracer}
 }

@@ -19,6 +19,8 @@ type ListSchedulesQuery struct {
 	Locale    string
 	ProductID uuid.UUID
 	SpeciesID uuid.UUID
+	CaseID    uuid.UUID
+	TreeID    uuid.UUID
 }
 
 func (ListSchedulesQuery) Name() string {
@@ -49,7 +51,9 @@ func (l *ListSchedules) Handle(ctx context.Context, query cqs.Query) (any, error
 	views := make([]ScheduleView, 0, len(schedules))
 	for _, s := range schedules {
 		if (q.ProductID != uuid.Nil && !slices.Contains(care.ProductIDs(s.Plan().Products), q.ProductID)) ||
-			(q.SpeciesID != uuid.Nil && !slices.Contains(s.SpeciesIDs(), q.SpeciesID)) {
+			(q.SpeciesID != uuid.Nil && !slices.Contains(s.SpeciesIDs(), q.SpeciesID)) ||
+			(q.CaseID != uuid.Nil && s.CaseID() != q.CaseID) ||
+			(q.TreeID != uuid.Nil && s.IsStep() && !slices.Contains(s.TreeIDs(), q.TreeID)) {
 			continue
 		}
 		views = append(views, names.scheduleView(s))

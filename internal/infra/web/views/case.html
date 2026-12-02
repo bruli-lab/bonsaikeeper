@@ -75,6 +75,23 @@
     {{else}}<p class="bk-empty">{{.T "health.photos_empty"}}</p>{{end}}
 </section>
 
+<section class="bk-tree-applications bk-case-treatment" id="treatment" aria-labelledby="treatment-title">
+    <div class="bk-section-header">
+        <h2 id="treatment-title">{{.T "health.treatment"}}</h2>
+        {{if $c.Open}}<a class="btn btn-sm btn-success" href="/schedules/new?case={{$c.ID}}"><i class="bi bi-plus-lg" aria-hidden="true"></i> {{.T "health.add_step"}}</a>{{end}}
+    </div>
+    {{if $c.Open}}
+    <h3 class="bk-form-section">{{.T "health.steps"}} <span class="bk-count">{{len $d.Steps}}</span></h3>
+    {{if $d.Steps}}<ul class="bk-applications">
+        {{range $d.Steps}}<li>{{template "schedule_card" (list $ .)}}</li>{{end}}
+    </ul>{{else}}<p class="bk-empty">{{.T "health.steps_empty"}}</p>{{end}}
+    {{end}}
+    <h3 class="bk-form-section">{{.T "health.treatments_done"}} <span class="bk-count">{{len $d.Treatments}}</span></h3>
+    {{if $d.Treatments}}<ul class="bk-applications">
+        {{range $d.Treatments}}<li>{{template "application_card" (list $ .)}}</li>{{end}}
+    </ul>{{else}}<p class="bk-empty">{{.T "health.treatments_empty"}}</p>{{end}}
+</section>
+
 <section class="bk-tree-applications" id="observations" aria-labelledby="observations-title">
     <div class="bk-section-header">
         <h2 id="observations-title">{{.T "health.observations"}} <span class="bk-count">{{len $c.Observations}}</span></h2>
@@ -148,6 +165,7 @@
     <form method="post" action="/health/{{$c.ID}}/close#close" class="bk-form" novalidate>
         {{if eq $d.Section "close"}}{{template "alert" $d.Error}}{{end}}
         <p class="form-text">{{.T "health.close_hint"}}</p>
+        {{if $d.Steps}}<p class="form-text">{{.T "health.close_steps_hint" (len $d.Steps)}}</p>{{end}}
         <div class="bk-form-row">
             <div>
                 <label class="form-label" for="closed_on">{{.T "field.closed_on"}}</label>

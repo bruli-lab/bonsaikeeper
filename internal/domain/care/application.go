@@ -47,6 +47,7 @@ type Data struct {
 	Details    Details
 	SpeciesIDs []uuid.UUID
 	TreeIDs    []uuid.UUID
+	CaseID     uuid.UUID
 	CreatedAt  time.Time
 	UpdatedAt  time.Time
 }
@@ -57,6 +58,7 @@ type Application struct {
 	details    Details
 	speciesIDs []uuid.UUID
 	treeIDs    []uuid.UUID
+	caseID     uuid.UUID
 	createdAt  time.Time
 	updatedAt  time.Time
 }
@@ -82,7 +84,7 @@ func New(id, ownerID uuid.UUID, details *Details, speciesIDs, treeIDs []uuid.UUI
 func Restore(data *Data) *Application {
 	return &Application{
 		id: data.ID, ownerID: data.OwnerID, details: data.Details.clone(), speciesIDs: slices.Clone(data.SpeciesIDs), treeIDs: slices.Clone(data.TreeIDs),
-		createdAt: data.CreatedAt, updatedAt: data.UpdatedAt,
+		caseID: data.CaseID, createdAt: data.CreatedAt, updatedAt: data.UpdatedAt,
 	}
 }
 
@@ -99,6 +101,10 @@ func (a *Application) SpeciesIDs() []uuid.UUID { return slices.Clone(a.speciesID
 func (a *Application) TreeIDs() []uuid.UUID { return slices.Clone(a.treeIDs) }
 
 func (a *Application) Includes(treeID uuid.UUID) bool { return slices.Contains(a.treeIDs, treeID) }
+
+func (a *Application) CaseID() uuid.UUID { return a.caseID }
+
+func (a *Application) LinkCase(caseID uuid.UUID) { a.caseID = caseID }
 
 func (a *Application) CreatedAt() time.Time { return a.createdAt }
 

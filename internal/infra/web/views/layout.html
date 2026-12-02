@@ -219,6 +219,7 @@
         <a class="bk-application-title" href="/applications/{{$a.ID}}">{{template "product_names" $a.Products}}</a>
         <span class="bk-card-when"><span class="bk-card-kind"><i class="bi bi-check2-circle" aria-hidden="true"></i> {{$p.T "care.kind.done"}}</span> <time datetime="{{$a.AppliedOn}}">{{$a.Date}}</time></span>
     </header>
+    {{with $a.CaseHref}}<a class="bk-treatment-chip" href="{{.}}"><i class="bi bi-bandaid" aria-hidden="true"></i> {{$p.T "care.treatment"}}</a>{{end}}
     {{template "product_meta" (list $p $a.Products $a.Method)}}
     {{template "recipe" (list $p $a.Recipe)}}
     <p class="bk-application-species"><i class="bi bi-flower1" aria-hidden="true"></i> {{range $i, $s := $a.Species}}{{if $i}}, {{end}}{{$s.Name}}{{end}}</p>
@@ -325,6 +326,7 @@
         <a class="bk-application-title" href="/schedules/{{$s.ID}}">{{template "product_names" $s.Products}}</a>
         <span class="bk-card-when"><span class="bk-card-kind"><i class="bi bi-calendar2-week" aria-hidden="true"></i> {{$p.T "care.kind.planned"}}</span> <time datetime="{{$s.DueOn}}">{{$s.Date}}</time></span>
     </header>
+    {{with $s.CaseHref}}<a class="bk-treatment-chip" href="{{.}}"><i class="bi bi-bandaid" aria-hidden="true"></i> {{$p.T "care.treatment"}}</a>{{end}}
     {{template "product_meta" (list $p $s.Products $s.Method)}}
     {{template "recipe" (list $p $s.Recipe)}}
     <p class="bk-schedule-repeat"><i class="bi bi-arrow-repeat" aria-hidden="true"></i> {{$s.Repeat}}{{if $s.PostponedTo}} · <span class="bk-postponed">{{$p.T "schedules.postponed"}}</span>{{end}}{{if $s.Paused}} · {{$p.T "schedules.paused"}}{{end}}</p>

@@ -101,11 +101,12 @@ type ApplicationFilter struct {
 	From   care.Date
 	To     care.Date
 	TreeID uuid.UUID
+	CaseID uuid.UUID
 }
 
 type ApplicationRepository interface {
 	FindByID(ctx context.Context, id uuid.UUID) (*care.Application, error)
-	FindByOwner(ctx context.Context, ownerID uuid.UUID, filter ApplicationFilter) ([]*care.Application, error)
+	FindByOwner(ctx context.Context, ownerID uuid.UUID, filter *ApplicationFilter) ([]*care.Application, error)
 	Add(ctx context.Context, a *care.Application) error
 	Update(ctx context.Context, a *care.Application) error
 	Delete(ctx context.Context, id uuid.UUID) error

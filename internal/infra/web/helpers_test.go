@@ -198,12 +198,27 @@ func findView[T any](views []T, id uuid.UUID, idOf func(T) uuid.UUID, notFound e
 	return nil, notFound
 }
 
+func byCase[T any](views []T, caseID uuid.UUID, caseOf func(T) uuid.UUID) []T {
+	if caseID == uuid.Nil {
+		return views
+	}
+	out := make([]T, 0, len(views))
+	for _, v := range views {
+		if caseOf(v) == caseID {
+			out = append(out, v)
+		}
+	}
+	return out
+}
+
 func (o *envOptions) answerCare(query cqs.Query) (any, error) {
 	switch q := query.(type) {
 	case app.FindApplicationQuery:
 		return findView(o.applications, q.ID, func(v app.ApplicationView) uuid.UUID { return v.ID }, care.ErrNotFound)
 	case app.ListSchedulesQuery:
-		return o.schedules, nil
+		return byCase(o.schedules, q.CaseID, func(v app.ScheduleView) uuid.UUID { return v.CaseID }), nil
+	case app.ListApplicationsQuery:
+		return byCase(o.applications, q.CaseID, func(v app.ApplicationView) uuid.UUID { return v.CaseID }), nil
 	case app.DashboardQuery:
 		return o.dashboard, nil
 	case app.FindScheduleQuery:

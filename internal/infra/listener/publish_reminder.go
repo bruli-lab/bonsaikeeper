@@ -9,6 +9,7 @@ import (
 	"github.com/bruli-lab/bonsaiKeeper/internal/app"
 	"github.com/bruli-lab/bonsaiKeeper/internal/infra/web/i18n"
 	"github.com/bruli-lab/go-core/event"
+	"github.com/google/uuid"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
 	"go.opentelemetry.io/otel/trace"
@@ -73,6 +74,9 @@ func (p *PublishReminder) reminder(due *app.ReminderDue) *Reminder {
 
 func reminderBody(localizer i18n.Localizer, s *app.ScheduleView) string {
 	var lines []string
+	if s.CaseID != uuid.Nil {
+		lines = append(lines, "**"+localizer.T("care.treatment")+"**")
+	}
 	method := localizer.T("product.method." + s.Method)
 	if len(s.Products) == 1 && s.Products[0].Dose != "" {
 		method += " · " + s.Products[0].Dose

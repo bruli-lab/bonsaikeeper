@@ -39,6 +39,7 @@ type CalendarEntry struct {
 	Planned       bool
 	ScheduleID    uuid.UUID
 	ApplicationID uuid.UUID
+	CaseID        uuid.UUID
 	Products      ProductDoses
 	Species       []NamedRef
 }
@@ -64,7 +65,7 @@ func (c *AgendaCalendar) Handle(ctx context.Context, query cqs.Query) (any, erro
 	if err != nil {
 		return nil, recordError(span, err)
 	}
-	applications, err := c.reader.names.applications.FindByOwner(ctx, q.OwnerID, ApplicationFilter{From: from, To: to})
+	applications, err := c.reader.names.applications.FindByOwner(ctx, q.OwnerID, &ApplicationFilter{From: from, To: to})
 	if err != nil {
 		return nil, recordError(span, err)
 	}
@@ -79,7 +80,7 @@ func (c *AgendaCalendar) Handle(ctx context.Context, query cqs.Query) (any, erro
 			continue
 		}
 		entries = append(entries, CalendarEntry{
-			On: d.AppliedOn.String(), ApplicationID: a.ID(), Products: names.productViews(d.Products), Species: names.refs(a.SpeciesIDs(), names.species),
+			On: d.AppliedOn.String(), ApplicationID: a.ID(), CaseID: a.CaseID(), Products: names.productViews(d.Products), Species: names.refs(a.SpeciesIDs(), names.species),
 		})
 	}
 	names.sortEntries(entries)
@@ -116,7 +117,7 @@ func (n *applicationNames) plannedEntries(schedules []*care.Schedule, from, to c
 				continue
 			}
 			entries = append(entries, CalendarEntry{
-				On: on.String(), Planned: true, ScheduleID: s.ID(), Products: n.productViews(p.Products), Species: n.refs(s.SpeciesIDs(), n.species),
+				On: on.String(), Planned: true, ScheduleID: s.ID(), CaseID: s.CaseID(), Products: n.productViews(p.Products), Species: n.refs(s.SpeciesIDs(), n.species),
 			})
 		}
 	}

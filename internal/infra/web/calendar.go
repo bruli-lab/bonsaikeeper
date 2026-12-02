@@ -33,11 +33,12 @@ type agendaFilter struct {
 }
 
 type calendarEntry struct {
-	Href    string
-	Label   string
-	Species string
-	Planned bool
-	Overdue bool
+	Href      string
+	Label     string
+	Species   string
+	Planned   bool
+	Overdue   bool
+	Treatment bool
 }
 
 type calendarDay struct {
@@ -151,6 +152,7 @@ func calendarEntryOf(e *app.CalendarEntry, today string) calendarEntry {
 		names = append(names, s.Name)
 	}
 	entry := calendarEntry{Label: e.Products.Names(), Species: strings.Join(names, ", "), Planned: e.Planned, Overdue: e.Planned && e.On < today}
+	entry.Treatment = e.CaseID != uuid.Nil
 	entry.Href = "/applications/" + e.ApplicationID.String()
 	if e.Planned {
 		entry.Href = schedulesPath + "/" + e.ScheduleID.String()

@@ -1996,3 +1996,50 @@ div.bk-species {
 .bk-case-link {
     margin-top: .75rem;
 }
+
+.bk-treatment-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: .3rem;
+    align-self: flex-start;
+    width: fit-content;
+    margin-bottom: .4rem;
+    padding: .1rem .55rem;
+    border-radius: 999px;
+    background: #f8e8dc;
+    color: #8a4a1e;
+    font-size: .8rem;
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.bk-treatment-chip:hover,
+.bk-treatment-chip:focus-visible {
+    background: #f1d6c2;
+    color: #6e3a16;
+}
+
+[data-bs-theme="dark"] .bk-treatment-chip {
+    background: #3a2618;
+    color: #f0bb92;
+}
+
+[data-bs-theme="dark"] .bk-treatment-chip:hover,
+[data-bs-theme="dark"] .bk-treatment-chip:focus-visible {
+    background: #4a3120;
+    color: #f6cfb0;
+}
+
+.bk-calendar-treatment .bi {
+    margin-right: .2rem;
+}
+
+.bk-step-case {
+    margin: .25rem 0 0;
+    color: var(--bk-text-muted);
+}
+
+.bk-case-treatment .bk-form-section {
+    margin: 1rem 0 .5rem;
+    font-size: 1rem;
+}

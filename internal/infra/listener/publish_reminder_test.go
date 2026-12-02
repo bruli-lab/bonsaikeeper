@@ -85,6 +85,19 @@ func TestPublishReminder_Listen(t *testing.T) {
 			},
 		},
 		{
+			name: "a step of a treatment",
+			ev: func() app.ReminderDue {
+				due := dueReminder("ca", false)
+				due.Schedule.CaseID = uuid.New()
+				return due
+			}(),
+			expected: &listener.Reminder{
+				Topic: "bonsai-pau", Title: "🌱 Calci",
+				Body:  "**Tractament**  \nReg · 5 ml/L  \nEspècies: Savina, Ullastre  \nArbres: Savina gran\n\nEvening \\*only\\*  \nNo wind.\n\n_Programada per al 05/12/2026_",
+				DueOn: "2026-12-05", DoneLabel: "Fet", PostponeLabel: "Demà",
+			},
+		},
+		{
 			name: "a repeated reminder in English", ev: dueReminder("en", true),
 			expected: &listener.Reminder{
 				Topic: "bonsai-pau", Title: "🔁 Calci",

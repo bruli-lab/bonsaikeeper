@@ -7,6 +7,8 @@ import (
 	"time"
 
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/care"
+	"github.com/bruli-lab/bonsaiKeeper/internal/domain/health"
+	"github.com/bruli-lab/bonsaiKeeper/internal/domain/tree"
 	"github.com/google/uuid"
 )
 
@@ -51,6 +53,7 @@ type ScheduleView struct {
 	PostponedTo string
 	Paused      bool
 	Upcoming    []string
+	CaseID      uuid.UUID
 }
 
 type TreeGroup struct {
@@ -117,10 +120,37 @@ func (in *RepeatInput) repeat() (care.Repeat, error) {
 type scheduleWriter struct {
 	users     UserRepository
 	products  ProductRepository
+	trees     TreeRepository
+	cases     CaseRepository
 	schedules ScheduleRepository
 }
 
-func (w scheduleWriter) prepare(ctx context.Context, ownerID uuid.UUID, input *ScheduleInput, at time.Time) (schedulePlan, time.Time, error) {
+func (w *scheduleWriter) stepSpecies(ctx context.Context, ownerID, caseID uuid.UUID, treeIDs []uuid.UUID) ([]uuid.UUID, error) {
+	c, err := findOwnCase(ctx, w.cases, caseID, ownerID)
+	if err != nil {
+		return nil, err
+	}
+	if !c.IsOpen() {
+		return nil, health.ErrCaseClosed
+	}
+	trees, err := w.trees.FindByOwner(ctx, ownerID)
+	if err != nil {
+		return nil, err
+	}
+	var speciesIDs []uuid.UUID
+	for _, id := range treeIDs {
+		at := slices.IndexFunc(trees, func(t *tree.Tree) bool { return t.ID() == id })
+		if at < 0 || !c.Includes(id) {
+			return nil, health.ErrTreeNotInCase
+		}
+		if sp := trees[at].Details().SpeciesID; !slices.Contains(speciesIDs, sp) {
+			speciesIDs = append(speciesIDs, sp)
+		}
+	}
+	return speciesIDs, nil
+}
+
+func (w *scheduleWriter) prepare(ctx context.Context, ownerID uuid.UUID, input *ScheduleInput, at time.Time) (schedulePlan, time.Time, error) {
 	parsed, err := input.parse()
 	if err != nil {
 		return schedulePlan{}, time.Time{}, err
@@ -167,13 +197,21 @@ func (n *applicationNames) scheduleView(s *care.Schedule) ScheduleView {
 	for _, wd := range r.Weekdays(s.StartOn()) {
 		v.Weekdays = append(v.Weekdays, int(wd))
 	}
-	var treeIDs []uuid.UUID
+	v.CaseID = s.CaseID()
+	targets := func(speciesID uuid.UUID) []uuid.UUID {
+		active := n.active[speciesID]
+		if !s.IsStep() {
+			return active
+		}
+		return slices.DeleteFunc(slices.Clone(active), func(id uuid.UUID) bool { return !slices.Contains(s.TreeIDs(), id) })
+	}
+	treeIDs := make([]uuid.UUID, 0, len(s.SpeciesIDs()))
 	for _, id := range s.SpeciesIDs() {
-		treeIDs = append(treeIDs, n.active[id]...)
+		treeIDs = append(treeIDs, targets(id)...)
 	}
 	v.Trees = n.refs(treeIDs, n.trees)
 	for _, sp := range v.Species {
-		if trees := n.refs(n.active[sp.ID], n.trees); len(trees) > 0 {
+		if trees := n.refs(targets(sp.ID), n.trees); len(trees) > 0 {
 			v.TreeGroups = append(v.TreeGroups, TreeGroup{Species: sp, Trees: trees})
 		}
 	}

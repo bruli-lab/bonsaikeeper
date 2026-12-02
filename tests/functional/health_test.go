@@ -132,4 +132,51 @@ func TestHealthCases(t *testing.T) {
 		require.Equal(t, http.StatusConflict, page.Status)
 		require.Contains(t, page.Body, "No el pots esborrar: algun cas l&#39;utilitza.")
 	})
+
+	t.Run(`Given an open case of two junipers,
+	when the owner adds a treatment step for one of them, does it and closes the case,
+	then the application belongs to the case and that tree only, and closing deletes the step`, func(t *testing.T) {
+		t.Parallel()
+		app := harness.Start(t, &harness.Options{DatabaseURL: harness.NewDatabase(t, adminURL), Registration: true})
+		owner := setUpOwner(t, app)
+		juniper := speciesOption(t, owner.Get(t, app.BaseURL+"/trees/new").Body, "Savina pudenta")
+		bigJuniper := addTree(t, owner, app, "Savina gran", juniper, "active")
+		smallJuniper := addTree(t, owner, app, "Savina petita", juniper, "active")
+		day := today(t).Format(time.DateOnly)
+		page := owner.Post(t, app.BaseURL+"/health/new", url.Values{
+			"trees": {bigJuniper, smallJuniper}, "noticed_on": {day}, "problem_name": {"Scale"}, "kind": {"pest"}, "certainty": {"confirmed"},
+		})
+		match := openedCase.FindStringSubmatch(page.Path)
+		require.NotNil(t, match, page.Path)
+		caseID := match[1]
+		caseURL := app.BaseURL + "/health/" + caseID
+
+		page = owner.Get(t, app.BaseURL+"/schedules/new?case="+caseID)
+		require.Contains(t, page.Body, "<h1>Nou pas de tractament</h1>")
+		sulfatodyo := productOption(t, page.Body, "Sulfatodyo")
+		step := url.Values{"case": {caseID}, "product": {sulfatodyo}, "method": {"spray"}, "next_on": {day}, "repeat": {"weekly"}}
+		page = owner.Post(t, app.BaseURL+"/schedules/new", step)
+		require.Equal(t, http.StatusUnprocessableEntity, page.Status)
+		step.Set("trees", bigJuniper)
+		page = owner.Post(t, app.BaseURL+"/schedules/new", step)
+		require.Equal(t, "/health/"+caseID+"?saved=step", page.Path)
+		require.Contains(t, page.Body, "S&#39;ha afegit el pas al tractament.")
+		stepID := scheduleOf(t, page.Body, "Sulfatodyo")
+		require.Contains(t, owner.Get(t, app.BaseURL+"/schedules").Body, `<a class="bk-treatment-chip" href="/health/`+caseID+`">`)
+
+		page = owner.Post(t, app.BaseURL+"/schedules/"+stepID+"/done", url.Values{"done_on": {day}, "back": {"case"}})
+		require.Equal(t, "/health/"+caseID+"?saved=done", page.Path)
+		require.Contains(t, page.Body, `Aplicacions fetes <span class="bk-count">1</span>`)
+		require.Contains(t, owner.Get(t, app.BaseURL+"/applications").Body, `<a class="bk-treatment-chip" href="/health/`+caseID+`">`)
+		require.Contains(t, owner.Get(t, app.BaseURL+"/trees/"+bigJuniper).Body, "Sulfatodyo")
+		require.NotContains(t, owner.Get(t, app.BaseURL+"/trees/"+smallJuniper).Body, "Sulfatodyo")
+
+		page = owner.Post(t, caseURL+"/close", url.Values{"closed_on": {day}, "result-" + bigJuniper: {"cured"}, "result-" + smallJuniper: {"cured"}})
+		require.Equal(t, "/health/"+caseID+"?saved=closed", page.Path)
+		require.NotContains(t, page.Body, "/schedules/"+stepID)
+		require.Contains(t, page.Body, `Aplicacions fetes <span class="bk-count">1</span>`)
+		require.Equal(t, http.StatusNotFound, owner.Get(t, app.BaseURL+"/schedules/"+stepID).Status)
+		page = owner.Get(t, app.BaseURL+"/schedules/new?case="+caseID)
+		require.Equal(t, "/health/"+caseID, page.Path)
+	})
 }

@@ -21,7 +21,8 @@ const applicationSelect = `SELECT a.id, a.owner_id, a.applied_on, a.method, a.no
 	ARRAY(SELECT p.product_id FROM care_application_products p WHERE p.application_id = a.id ORDER BY p.position),
 	ARRAY(SELECT p.dose FROM care_application_products p WHERE p.application_id = a.id ORDER BY p.position),
 	ARRAY(SELECT s.species_id FROM care_application_species s WHERE s.application_id = a.id ORDER BY s.species_id),
-	ARRAY(SELECT t.tree_id FROM care_application_trees t WHERE t.application_id = a.id ORDER BY t.tree_id)
+	ARRAY(SELECT t.tree_id FROM care_application_trees t WHERE t.application_id = a.id ORDER BY t.tree_id),
+	a.case_id
 	FROM care_applications a`
 
 type ApplicationRepository struct {
@@ -44,7 +45,7 @@ func (r *ApplicationRepository) FindByID(ctx context.Context, id uuid.UUID) (*ca
 	return a, nil
 }
 
-func (r *ApplicationRepository) FindByOwner(ctx context.Context, ownerID uuid.UUID, filter app.ApplicationFilter) ([]*care.Application, error) {
+func (r *ApplicationRepository) FindByOwner(ctx context.Context, ownerID uuid.UUID, filter *app.ApplicationFilter) ([]*care.Application, error) {
 	ctx, span := r.tracer.Start(ctx, "ApplicationRepository.FindByOwner", trace.WithAttributes(attribute.String("user.id", ownerID.String())))
 	defer span.End()
 	rows, err := r.pool.Query(ctx, applicationSelect+`
@@ -52,8 +53,9 @@ func (r *ApplicationRepository) FindByOwner(ctx context.Context, ownerID uuid.UU
 		AND ($2::date IS NULL OR a.applied_on >= $2)
 		AND ($3::date IS NULL OR a.applied_on <= $3)
 		AND ($4::uuid IS NULL OR EXISTS (SELECT 1 FROM care_application_trees t WHERE t.application_id = a.id AND t.tree_id = $4))
+		AND ($5::uuid IS NULL OR a.case_id = $5)
 		ORDER BY a.applied_on DESC, a.created_at DESC, a.id`,
-		ownerID, careDateArg(filter.From), careDateArg(filter.To), nullableID(filter.TreeID),
+		ownerID, careDateArg(filter.From), careDateArg(filter.To), nullableID(filter.TreeID), nullableID(filter.CaseID),
 	)
 	if err != nil {
 		return nil, recordError(span, fmt.Errorf("failed to list applications: %w", err))
@@ -129,10 +131,10 @@ func (r *ApplicationRepository) Delete(ctx context.Context, id uuid.UUID) error 
 func insertApplication(ctx context.Context, tx pgx.Tx, a *care.Application) error {
 	d := a.Details()
 	_, err := tx.Exec(ctx,
-		`INSERT INTO care_applications (id, owner_id, applied_on, method, notes, created_at, updated_at, dosing_water_litres, dosing_mix_ml)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+		`INSERT INTO care_applications (id, owner_id, applied_on, method, notes, created_at, updated_at, dosing_water_litres, dosing_mix_ml, case_id)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
 		a.ID(), a.OwnerID(), d.AppliedOn.Time(), d.Method.String(), d.Notes.String(), a.CreatedAt(), a.UpdatedAt(),
-		dosingWaterArg(d.Dosing), dosingMixArg(d.Dosing),
+		dosingWaterArg(d.Dosing), dosingMixArg(d.Dosing), nullableID(a.CaseID()),
 	)
 	if err != nil {
 		return err
@@ -234,9 +236,11 @@ func scanApplication(row pgx.Row) (*care.Application, error) {
 		water, mix           *float64
 		doses                []string
 		speciesIDs, treeIDs  []uuid.UUID
+		caseID               *uuid.UUID
 		createdAt, updatedAt time.Time
 	)
-	err := row.Scan(&data.ID, &data.OwnerID, &appliedOn, &method, &notes, &createdAt, &updatedAt, &water, &mix, &productIDs, &doses, &speciesIDs, &treeIDs)
+	err := row.Scan(&data.ID, &data.OwnerID, &appliedOn, &method, &notes, &createdAt, &updatedAt, &water, &mix, &productIDs, &doses, &speciesIDs, &treeIDs,
+		&caseID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, care.ErrNotFound
 	}
@@ -255,6 +259,9 @@ func scanApplication(row pgx.Row) (*care.Application, error) {
 	}
 	if data.Details.Notes, err = care.ParseNotes(notes); err != nil {
 		return nil, fmt.Errorf("invalid stored application %s: %w", data.ID, err)
+	}
+	if caseID != nil {
+		data.CaseID = *caseID
 	}
 	data.SpeciesIDs, data.TreeIDs, data.CreatedAt, data.UpdatedAt = speciesIDs, treeIDs, createdAt, updatedAt
 	return care.Restore(&data), nil

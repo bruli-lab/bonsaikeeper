@@ -66,7 +66,7 @@ func (d *Dashboard) Handle(ctx context.Context, query cqs.Query) (any, error) {
 	if err != nil {
 		return nil, recordError(span, err)
 	}
-	applications, err := d.reader.applications.FindByOwner(ctx, q.OwnerID, ApplicationFilter{})
+	applications, err := d.reader.applications.FindByOwner(ctx, q.OwnerID, &ApplicationFilter{})
 	if err != nil {
 		return nil, recordError(span, err)
 	}

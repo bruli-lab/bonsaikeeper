@@ -2529,7 +2529,7 @@ var _ app.ApplicationRepository = &ApplicationRepositoryMock{}
 //			FindByIDFunc: func(ctx context.Context, id uuid.UUID) (*care.Application, error) {
 //				panic("mock out the FindByID method")
 //			},
-//			FindByOwnerFunc: func(ctx context.Context, ownerID uuid.UUID, filter app.ApplicationFilter) ([]*care.Application, error) {
+//			FindByOwnerFunc: func(ctx context.Context, ownerID uuid.UUID, filter *app.ApplicationFilter) ([]*care.Application, error) {
 //				panic("mock out the FindByOwner method")
 //			},
 //			UpdateFunc: func(ctx context.Context, a *care.Application) error {
@@ -2552,7 +2552,7 @@ type ApplicationRepositoryMock struct {
 	FindByIDFunc func(ctx context.Context, id uuid.UUID) (*care.Application, error)
 
 	// FindByOwnerFunc mocks the FindByOwner method.
-	FindByOwnerFunc func(ctx context.Context, ownerID uuid.UUID, filter app.ApplicationFilter) ([]*care.Application, error)
+	FindByOwnerFunc func(ctx context.Context, ownerID uuid.UUID, filter *app.ApplicationFilter) ([]*care.Application, error)
 
 	// UpdateFunc mocks the Update method.
 	UpdateFunc func(ctx context.Context, a *care.Application) error
@@ -2587,7 +2587,7 @@ type ApplicationRepositoryMock struct {
 			// OwnerID is the ownerID argument value.
 			OwnerID uuid.UUID
 			// Filter is the filter argument value.
-			Filter app.ApplicationFilter
+			Filter *app.ApplicationFilter
 		}
 		// Update holds details about calls to the Update method.
 		Update []struct {
@@ -2713,14 +2713,14 @@ func (mock *ApplicationRepositoryMock) FindByIDCalls() []struct {
 }
 
 // FindByOwner calls FindByOwnerFunc.
-func (mock *ApplicationRepositoryMock) FindByOwner(ctx context.Context, ownerID uuid.UUID, filter app.ApplicationFilter) ([]*care.Application, error) {
+func (mock *ApplicationRepositoryMock) FindByOwner(ctx context.Context, ownerID uuid.UUID, filter *app.ApplicationFilter) ([]*care.Application, error) {
 	if mock.FindByOwnerFunc == nil {
 		panic("ApplicationRepositoryMock.FindByOwnerFunc: method is nil but ApplicationRepository.FindByOwner was just called")
 	}
 	callInfo := struct {
 		Ctx     context.Context
 		OwnerID uuid.UUID
-		Filter  app.ApplicationFilter
+		Filter  *app.ApplicationFilter
 	}{
 		Ctx:     ctx,
 		OwnerID: ownerID,
@@ -2739,12 +2739,12 @@ func (mock *ApplicationRepositoryMock) FindByOwner(ctx context.Context, ownerID 
 func (mock *ApplicationRepositoryMock) FindByOwnerCalls() []struct {
 	Ctx     context.Context
 	OwnerID uuid.UUID
-	Filter  app.ApplicationFilter
+	Filter  *app.ApplicationFilter
 } {
 	var calls []struct {
 		Ctx     context.Context
 		OwnerID uuid.UUID
-		Filter  app.ApplicationFilter
+		Filter  *app.ApplicationFilter
 	}
 	mock.lockFindByOwner.RLock()
 	calls = mock.calls.FindByOwner

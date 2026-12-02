@@ -25,6 +25,8 @@ type ScheduleData struct {
 	OwnerID     uuid.UUID
 	Plan        Plan
 	SpeciesIDs  []uuid.UUID
+	CaseID      uuid.UUID
+	TreeIDs     []uuid.UUID
 	Repeat      Repeat
 	StartOn     Date
 	NextOn      Date
@@ -50,9 +52,28 @@ func NewSchedule(id, ownerID uuid.UUID, plan *Plan, speciesIDs []uuid.UUID, repe
 	return s, nil
 }
 
+func NewStep(
+	id, ownerID, caseID uuid.UUID, plan *Plan, speciesIDs, treeIDs []uuid.UUID, repeat Repeat, nextOn Date, now time.Time,
+) (*Schedule, error) {
+	if caseID == uuid.Nil {
+		return nil, ErrInvalidCase
+	}
+	trees := uniqueIDs(treeIDs)
+	if len(trees) == 0 {
+		return nil, ErrNoTrees
+	}
+	s, err := NewSchedule(id, ownerID, plan, speciesIDs, repeat, nextOn, now)
+	if err != nil {
+		return nil, err
+	}
+	s.data.CaseID, s.data.TreeIDs = caseID, trees
+	return s, nil
+}
+
 func RestoreSchedule(data *ScheduleData) *Schedule {
 	d := *data
 	d.SpeciesIDs = slices.Clone(data.SpeciesIDs)
+	d.TreeIDs = slices.Clone(data.TreeIDs)
 	d.Plan.Products = slices.Clone(data.Plan.Products)
 	return &Schedule{data: d}
 }
@@ -70,6 +91,12 @@ func (s *Schedule) Plan() Plan {
 }
 
 func (s *Schedule) SpeciesIDs() []uuid.UUID { return slices.Clone(s.data.SpeciesIDs) }
+
+func (s *Schedule) CaseID() uuid.UUID { return s.data.CaseID }
+
+func (s *Schedule) IsStep() bool { return s.data.CaseID != uuid.Nil }
+
+func (s *Schedule) TreeIDs() []uuid.UUID { return slices.Clone(s.data.TreeIDs) }
 
 func (s *Schedule) Repeat() Repeat { return s.data.Repeat }
 
@@ -108,6 +135,21 @@ func (s *Schedule) Update(plan *Plan, speciesIDs []uuid.UUID, repeat Repeat, nex
 	if keep {
 		s.data.NextOn, s.data.PostponedTo = previous.NextOn, previous.PostponedTo
 	}
+	return nil
+}
+
+func (s *Schedule) UpdateStep(plan *Plan, speciesIDs, treeIDs []uuid.UUID, repeat Repeat, nextOn Date, now time.Time) error {
+	if !s.IsStep() {
+		return ErrInvalidCase
+	}
+	trees := uniqueIDs(treeIDs)
+	if len(trees) == 0 {
+		return ErrNoTrees
+	}
+	if err := s.Update(plan, speciesIDs, repeat, nextOn, now); err != nil {
+		return err
+	}
+	s.data.TreeIDs = trees
 	return nil
 }
 

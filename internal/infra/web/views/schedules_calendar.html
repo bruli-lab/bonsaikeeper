@@ -25,7 +25,7 @@
         {{range $d.Weeks}}<div class="bk-calendar-row" role="row">
             {{range .}}<div class="bk-calendar-day{{if not .InMonth}} bk-calendar-outside{{end}}{{if .Today}} bk-calendar-today{{end}}{{if not .Entries}} bk-calendar-free{{end}}" role="cell">
                 <time datetime="{{.Date}}"><span class="bk-calendar-weekday">{{.Weekday}}</span> {{.Day}}</time>
-                {{range .Entries}}<a class="bk-calendar-entry {{if .Overdue}}bk-calendar-overdue{{else if .Planned}}bk-calendar-planned{{else}}bk-calendar-done{{end}}" href="{{.Href}}" title="{{.Species}}">{{.Label}}</a>{{end}}
+                {{range .Entries}}<a class="bk-calendar-entry {{if .Overdue}}bk-calendar-overdue{{else if .Planned}}bk-calendar-planned{{else}}bk-calendar-done{{end}}{{if .Treatment}} bk-calendar-treatment{{end}}" href="{{.Href}}" title="{{.Species}}">{{if .Treatment}}<i class="bi bi-bandaid" aria-hidden="true"></i><span class="visually-hidden">{{$.T "care.treatment"}}: </span>{{end}}{{.Label}}</a>{{end}}
             </div>{{end}}
         </div>{{end}}
     </div>

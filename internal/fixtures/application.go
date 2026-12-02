@@ -16,6 +16,7 @@ type ApplicationBuilder struct {
 	Notes      *string
 	SpeciesIDs *[]uuid.UUID
 	TreeIDs    *[]uuid.UUID
+	CaseID     *uuid.UUID
 }
 
 func (b ApplicationBuilder) Details() care.Details {
@@ -38,6 +39,7 @@ func (b ApplicationBuilder) Build() *care.Application {
 		Details:    b.Details(),
 		SpeciesIDs: setData([]uuid.UUID{uuid.MustParse("3a7b9c1d-2e4f-4a6b-8c0d-1e2f3a4b5c6d")}, b.SpeciesIDs),
 		TreeIDs:    setData([]uuid.UUID{uuid.MustParse("5d1e3f5a-7b9c-4d1e-8f2a-4b6c8d0e2f4a")}, b.TreeIDs),
+		CaseID:     setData(uuid.Nil, b.CaseID),
 		CreatedAt:  CreatedAt,
 		UpdatedAt:  CreatedAt,
 	})

@@ -23,4 +23,5 @@ var (
 	ErrReminderOutdated = errors.New("the reminder is for an occurrence that is no longer due")
 	ErrInvalidNextOn    = errors.New("invalid schedule date")
 	ErrScheduleNotFound = errors.New("schedule not found")
+	ErrInvalidCase      = errors.New("the treatment step has no case")
 )

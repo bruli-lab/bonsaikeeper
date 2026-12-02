@@ -539,7 +539,7 @@ func TestHandler_SchedulesElsewhere(t *testing.T) {
 		require.Contains(t, resp.Body, `href="/schedules/new?species=`+nejikan.ID.String()+`"`)
 		query, ok := e.queriesOf(app.ListSchedulesQueryName)[0].(app.ListSchedulesQuery)
 		require.True(t, ok)
-		require.Equal(t, app.ListSchedulesQuery{OwnerID: e.user.ID, Locale: "ca", SpeciesID: nejikan.ID}, query)
+		require.Equal(t, app.ListSchedulesQuery{OwnerID: e.user.ID, Locale: "ca", SpeciesID: nejikan.ID, TreeID: balconyPomegranate.ID}, query)
 	})
 
 	t.Run(`Given a dead tree,

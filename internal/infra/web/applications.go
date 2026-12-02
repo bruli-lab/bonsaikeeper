@@ -30,7 +30,8 @@ var applicationSavedMessages = map[string]string{
 
 type applicationCard struct {
 	app.ApplicationView
-	Date string
+	Date     string
+	CaseHref string
 }
 
 type applicationMonth struct {
@@ -62,7 +63,11 @@ type applicationsPageData struct {
 func applicationCards(locale string, views []app.ApplicationView) []applicationCard {
 	cards := make([]applicationCard, 0, len(views))
 	for i := range views {
-		cards = append(cards, applicationCard{ApplicationView: views[i], Date: formatDate(locale, views[i].AppliedOn)})
+		card := applicationCard{ApplicationView: views[i], Date: formatDate(locale, views[i].AppliedOn)}
+		if views[i].CaseID != uuid.Nil {
+			card.CaseHref = casePath(views[i].CaseID)
+		}
+		cards = append(cards, card)
 	}
 	return cards
 }

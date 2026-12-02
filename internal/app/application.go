@@ -80,6 +80,7 @@ type ApplicationView struct {
 	Notes     string
 	Species   []NamedRef
 	Trees     []NamedRef
+	CaseID    uuid.UUID
 }
 
 func parseProducts(inputs []ProductDoseInput) ([]care.ProductDose, error) {
@@ -261,7 +262,7 @@ func (n *applicationNames) view(a *care.Application) ApplicationView {
 	d := a.Details()
 	v := ApplicationView{
 		ID: a.ID(), AppliedOn: d.AppliedOn.String(), Products: n.productViews(d.Products), Method: d.Method.String(), Notes: d.Notes.String(),
-		Species: n.refs(a.SpeciesIDs(), n.species), Trees: n.refs(a.TreeIDs(), n.trees),
+		Species: n.refs(a.SpeciesIDs(), n.species), Trees: n.refs(a.TreeIDs(), n.trees), CaseID: a.CaseID(),
 	}
 	recipe, ok := d.Recipe()
 	v.Recipe = n.recipeView(&recipe, ok)
@@ -279,6 +280,24 @@ func (n *applicationNames) productViews(products []care.ProductDose) ProductDose
 		views = append(views, v)
 	}
 	return views
+}
+
+func targetTrees(trees []*tree.Tree, s *care.Schedule) (treeIDs, withTrees []uuid.UUID) {
+	if !s.IsStep() {
+		return activeTreesOf(trees, s.SpeciesIDs())
+	}
+	chosen := s.TreeIDs()
+	for _, t := range trees {
+		d := t.Details()
+		if d.Status != tree.Active || !slices.Contains(chosen, t.ID()) {
+			continue
+		}
+		treeIDs = append(treeIDs, t.ID())
+		if !slices.Contains(withTrees, d.SpeciesID) {
+			withTrees = append(withTrees, d.SpeciesID)
+		}
+	}
+	return treeIDs, withTrees
 }
 
 func activeTreesOf(trees []*tree.Tree, speciesIDs []uuid.UUID) (treeIDs, withTrees []uuid.UUID) {

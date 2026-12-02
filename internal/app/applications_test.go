@@ -140,7 +140,7 @@ func newCareDeps(errs *careErrs) careDeps {
 				}
 				return stored, nil
 			},
-			FindByOwnerFunc: func(context.Context, uuid.UUID, app.ApplicationFilter) ([]*care.Application, error) {
+			FindByOwnerFunc: func(context.Context, uuid.UUID, *app.ApplicationFilter) ([]*care.Application, error) {
 				if errs.list != nil {
 					return nil, errs.list
 				}
@@ -453,7 +453,7 @@ func TestListApplications_Handle(t *testing.T) {
 			require.Equal(t, tt.expectedIDs, ids)
 			call := deps.applications.FindByOwnerCalls()[0]
 			require.Equal(t, careOwnerID, call.OwnerID)
-			require.Equal(t, tt.expectedFilter, call.Filter)
+			require.Equal(t, tt.expectedFilter, *call.Filter)
 			if len(views) > 0 && views[0].ID == secondApplied {
 				require.Equal(t, soapView("ca"), views[0])
 			}

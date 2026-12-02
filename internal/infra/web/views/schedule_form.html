@@ -1,8 +1,10 @@
 {{define "content"}}{{$f := .Data}}{{$in := $f.Input}}
 <div class="bk-care-page bk-care-agenda">
-<a class="bk-back" href="/schedules"><i class="bi bi-arrow-left" aria-hidden="true"></i> {{.T "schedules.back"}}</a>
+{{with $f.Case}}<a class="bk-back" href="/health/{{.ID}}#treatment"><i class="bi bi-arrow-left" aria-hidden="true"></i> {{$.T "schedules.back_case"}}</a>
+{{else}}<a class="bk-back" href="/schedules"><i class="bi bi-arrow-left" aria-hidden="true"></i> {{.T "schedules.back"}}</a>{{end}}
 <section class="bk-page-header">
     <h1>{{.Title}}</h1>
+    {{with $f.Case}}<p class="bk-step-case"><i class="bi bi-bandaid" aria-hidden="true"></i> {{$.T "schedules.step_of"}} <a href="/health/{{.ID}}">{{template "case_problem" (list $ .Diagnosis)}}</a></p>{{end}}
 </section>
 {{template "care_mode" (list . "agenda")}}
 {{with $f.Saved}}<div class="alert alert-success" role="status"><i class="bi bi-check-circle" aria-hidden="true"></i> {{.}}</div>{{end}}
@@ -47,6 +49,7 @@
 <section class="bk-panel bk-form-panel">
     {{if not $f.Card}}{{template "alert" $f.Error}}{{end}}
     <form method="post" action="/schedules/{{with $f.ID}}{{.}}{{else}}new{{end}}" class="bk-form" novalidate data-application-form>
+        {{if and $f.Case (not $f.ID)}}<input type="hidden" name="case" value="{{$f.Case.ID}}">{{end}}
         {{template "product_rows" (list . $f.Products)}}
         <div class="bk-form-row">
             <div>
@@ -58,7 +61,18 @@
             </div>
         </div>
         {{template "dosing_fields" (list . $in)}}
-        <fieldset>
+        {{if $f.Case}}<fieldset>
+            <legend class="form-label">{{.T "field.trees"}}</legend>
+            {{if not $f.CaseTrees}}<p class="bk-empty">{{.T "schedules.step_no_trees"}}</p>{{end}}
+            <div class="bk-species-checks">
+                {{range $f.CaseTrees}}<div class="form-check bk-species-check">
+                    <input class="form-check-input" type="checkbox" name="trees" id="tree-{{.ID}}" value="{{.ID}}"{{if .Checked}} checked{{end}}>
+                    <label class="form-check-label" for="tree-{{.ID}}"><span class="bk-species-name">{{.Name}}</span></label>
+                </div>{{end}}
+            </div>
+            <div class="form-text">{{.T "schedules.step_trees_hint"}}</div>
+        </fieldset>
+        {{else}}<fieldset>
             <legend class="form-label">{{.T "field.species"}}</legend>
             {{if not $f.Species}}<p class="bk-empty">{{.T "applications.no_active_trees"}}</p>{{end}}
             {{if gt (len $f.Species) 1}}<div class="form-check bk-species-all" data-check-all hidden>
@@ -75,13 +89,13 @@
                 </div>{{end}}
             </div>
             <div class="form-text">{{.T "schedules.species_hint"}}</div>
-        </fieldset>
+        </fieldset>{{end}}
         {{template "repeat_fields" (list . $f.Repeat)}}
         <div>
             <label class="form-label" for="notes">{{.T "field.notes"}}</label>
             <textarea class="form-control" id="notes" name="notes" rows="3" maxlength="1000">{{$in.Notes}}</textarea>
         </div>
-        <button type="submit" class="btn bk-btn-care"><i class="bi bi-check2" aria-hidden="true"></i> {{if $f.ID}}{{.T "applications.save"}}{{else}}{{.T "schedules.create"}}{{end}}</button>
+        <button type="submit" class="btn bk-btn-care"><i class="bi bi-check2" aria-hidden="true"></i> {{if $f.ID}}{{.T "applications.save"}}{{else if $f.Case}}{{.T "schedules.create_step"}}{{else}}{{.T "schedules.create"}}{{end}}</button>
     </form>
 </section>
 {{if $f.ID}}

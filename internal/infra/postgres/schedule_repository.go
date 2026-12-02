@@ -21,7 +21,8 @@ const scheduleSelect = `SELECT s.id, s.owner_id, s.method, s.notes, s.dosing_wat
 	s.reminded_at, s.created_at, s.updated_at,
 	ARRAY(SELECT sp.species_id FROM care_schedule_species sp WHERE sp.schedule_id = s.id ORDER BY sp.species_id),
 	ARRAY(SELECT p.product_id FROM care_schedule_products p WHERE p.schedule_id = s.id ORDER BY p.position),
-	ARRAY(SELECT p.dose FROM care_schedule_products p WHERE p.schedule_id = s.id ORDER BY p.position)
+	ARRAY(SELECT p.dose FROM care_schedule_products p WHERE p.schedule_id = s.id ORDER BY p.position),
+	s.case_id, ARRAY(SELECT t.tree_id FROM care_schedule_trees t WHERE t.schedule_id = s.id ORDER BY t.tree_id)
 	FROM care_schedules s`
 
 type ScheduleRepository struct {
@@ -68,12 +69,12 @@ func (r *ScheduleRepository) Add(ctx context.Context, s *care.Schedule) error {
 		_, err := tx.Exec(ctx,
 			`INSERT INTO care_schedules (id, owner_id, method, notes, repeat_unit, repeat_every, repeat_weekdays,
 			repeat_month_by, repeat_ends_on, repeat_count, start_on, next_on, postponed_to, paused, created_at, updated_at, dosing_water_litres, dosing_mix_ml,
-			repeat_season_end)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19)`,
+			repeat_season_end, case_id)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20)`,
 			s.ID(), s.OwnerID(), p.Method.String(), p.Notes.String(), rep.Unit().String(), rep.Every(),
 			repeatWeekdaysArg(&rep, s.StartOn()), rep.MonthBy().String(), careDateArg(rep.EndsOn()), repeatCountArg(&rep),
 			s.StartOn().Time(), s.NextOn().Time(), careDateArg(s.PostponedTo()), s.Paused(), s.CreatedAt(), s.UpdatedAt(),
-			dosingWaterArg(p.Dosing), dosingMixArg(p.Dosing), rep.SeasonEnd().String(),
+			dosingWaterArg(p.Dosing), dosingMixArg(p.Dosing), rep.SeasonEnd().String(), nullableID(s.CaseID()),
 		)
 		if err != nil {
 			return err
@@ -81,7 +82,7 @@ func (r *ScheduleRepository) Add(ctx context.Context, s *care.Schedule) error {
 		if err := insertProducts(ctx, tx, "care_schedule_products", "schedule_id", s.ID(), p.Products); err != nil {
 			return err
 		}
-		return insertScheduleSpecies(ctx, tx, s)
+		return insertScheduleTargets(ctx, tx, s)
 	})
 	if err != nil {
 		return recordError(span, scheduleWriteError(err))
@@ -197,12 +198,27 @@ func updateSchedule(ctx context.Context, tx pgx.Tx, s *care.Schedule) error {
 	if _, err = tx.Exec(ctx, "DELETE FROM care_schedule_species WHERE schedule_id = $1", s.ID()); err != nil {
 		return err
 	}
-	return insertScheduleSpecies(ctx, tx, s)
+	if _, err = tx.Exec(ctx, "DELETE FROM care_schedule_trees WHERE schedule_id = $1", s.ID()); err != nil {
+		return err
+	}
+	return insertScheduleTargets(ctx, tx, s)
 }
 
-func insertScheduleSpecies(ctx context.Context, tx pgx.Tx, s *care.Schedule) error {
-	_, err := tx.Exec(ctx, "INSERT INTO care_schedule_species (schedule_id, species_id) SELECT $1, unnest($2::uuid[])", s.ID(), s.SpeciesIDs())
+func insertScheduleTargets(ctx context.Context, tx pgx.Tx, s *care.Schedule) error {
+	if _, err := tx.Exec(ctx, "INSERT INTO care_schedule_species (schedule_id, species_id) SELECT $1, unnest($2::uuid[])", s.ID(), s.SpeciesIDs()); err != nil {
+		return err
+	}
+	_, err := tx.Exec(ctx, "INSERT INTO care_schedule_trees (schedule_id, tree_id) SELECT $1, unnest($2::uuid[])", s.ID(), s.TreeIDs())
 	return err
+}
+
+var scheduleForeignKeys = map[string]error{
+	"care_schedule_products_product_id_fkey":    care.ErrInvalidProduct,
+	"care_application_products_product_id_fkey": care.ErrInvalidProduct,
+	"care_schedule_species_species_id_fkey":     care.ErrInvalidSpecies,
+	"care_schedule_trees_tree_id_fkey":          care.ErrInvalidTrees,
+	"care_schedules_case_id_fkey":               care.ErrInvalidCase,
+	"care_applications_case_id_fkey":            care.ErrInvalidCase,
 }
 
 func scheduleWriteError(err error) error {
@@ -211,15 +227,12 @@ func scheduleWriteError(err error) error {
 		return care.ErrDuplicateProduct
 	}
 	if errors.As(err, &pgErr) && pgErr.Code == foreignKeyViolation {
-		switch pgErr.ConstraintName {
-		case "care_schedule_products_product_id_fkey", "care_application_products_product_id_fkey":
-			return care.ErrInvalidProduct
-		case "care_schedule_species_species_id_fkey":
-			return care.ErrInvalidSpecies
+		if known, found := scheduleForeignKeys[pgErr.ConstraintName]; found {
+			return known
 		}
 	}
 	if errors.Is(err, care.ErrScheduleNotFound) || errors.Is(err, care.ErrInvalidProduct) || errors.Is(err, care.ErrInvalidSpecies) ||
-		errors.Is(err, care.ErrNoTrees) {
+		errors.Is(err, care.ErrNoTrees) || errors.Is(err, care.ErrInvalidTrees) || errors.Is(err, care.ErrInvalidCase) {
 		return err
 	}
 	return fmt.Errorf("failed to write schedule: %w", err)
@@ -239,10 +252,11 @@ func scanSchedule(row pgx.Row) (*care.Schedule, error) {
 		startOn, nextOn      time.Time
 		postponedTo, endsOn  *time.Time
 		remindedAt           *time.Time
+		caseID               *uuid.UUID
 		createdAt, updatedAt time.Time
 	)
 	err := row.Scan(&data.ID, &data.OwnerID, &method, &notes, &water, &mix, &unit, &every, &weekdays, &monthBy, &endsOn, &count, &seasonEnd, &startOn, &nextOn,
-		&postponedTo, &data.Paused, &remindedAt, &createdAt, &updatedAt, &data.SpeciesIDs, &productIDs, &doses)
+		&postponedTo, &data.Paused, &remindedAt, &createdAt, &updatedAt, &data.SpeciesIDs, &productIDs, &doses, &caseID, &data.TreeIDs)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, care.ErrScheduleNotFound
 	}
@@ -272,6 +286,12 @@ func scanSchedule(row pgx.Row) (*care.Schedule, error) {
 	}
 	if remindedAt != nil {
 		data.RemindedAt = *remindedAt
+	}
+	if caseID != nil {
+		data.CaseID = *caseID
+	}
+	if len(data.TreeIDs) == 0 {
+		data.TreeIDs = nil
 	}
 	data.CreatedAt, data.UpdatedAt = createdAt, updatedAt
 	return care.RestoreSchedule(&data), nil

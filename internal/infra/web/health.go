@@ -33,6 +33,13 @@ var caseSavedMessages = map[string]string{
 	"reopened":            "health.saved.reopened",
 	"deleted":             "health.saved.deleted",
 	"photos":              "health.saved.photos",
+	"step":                "health.saved.step",
+	"step_finished":       "health.saved.step_finished",
+	"step_deleted":        "health.saved.step_deleted",
+	"done":                "schedules.saved.done",
+	"postponed":           "schedules.saved.postponed",
+	"paused":              "schedules.saved.paused",
+	"resumed":             "schedules.saved.resumed",
 }
 
 var problemSavedMessages = map[string]string{
@@ -254,6 +261,10 @@ func (a *server) findCase(w http.ResponseWriter, r *http.Request) (app.CaseView,
 		a.notFound(w, r)
 		return app.CaseView{}, false
 	}
+	return a.findCaseByID(w, r, id)
+}
+
+func (a *server) findCaseByID(w http.ResponseWriter, r *http.Request, id uuid.UUID) (app.CaseView, bool) {
 	u, _ := currentUser(r.Context())
 	result, err := a.opts.Queries.Handle(r.Context(), app.FindCaseQuery{ID: id, OwnerID: u.ID, Locale: localizerFrom(r.Context()).Locale(), At: time.Now()})
 	switch {
@@ -332,6 +343,8 @@ type caseDetailData struct {
 	Saved       string
 	Error       string
 	Section     string
+	Steps       []scheduleCard
+	Treatments  []applicationCard
 }
 
 func (d *caseDetailData) setError(message string) { d.Error = message }
@@ -362,6 +375,10 @@ func (a *server) renderCaseDetail(w http.ResponseWriter, r *http.Request, status
 	}
 	if data.Close.ClosedOn == "" {
 		data.Close.ClosedOn = data.Today
+	}
+	if err = a.caseTreatment(r, &v, data); err != nil {
+		a.fail(w, r, "Error listing the treatment", err)
+		return
 	}
 	a.render(w, r, status, &view{Template: "case.html", Page: pageHealth, TitleKey: "health.case_title", Data: data})
 }
@@ -656,4 +673,26 @@ func (a *server) problemCommandError(w http.ResponseWriter, r *http.Request, err
 		return
 	}
 	a.formError(w, r, err, form, func(status int) { a.renderProblemForm(w, r, status, form) })
+}
+
+func (a *server) caseTreatment(r *http.Request, v *app.CaseView, data *caseDetailData) error {
+	if v.Open {
+		steps, err := a.listSchedules(r, &app.ListSchedulesQuery{CaseID: v.ID})
+		if err != nil {
+			return err
+		}
+		data.Steps = a.scheduleCards(r, steps, backCase)
+		for i := range data.Steps {
+			data.Steps[i].CaseHref = ""
+		}
+	}
+	applied, err := a.listApplications(r, &app.ListApplicationsQuery{CaseID: v.ID})
+	if err != nil {
+		return err
+	}
+	data.Treatments = applicationCards(localizerFrom(r.Context()).Locale(), applied)
+	for i := range data.Treatments {
+		data.Treatments[i].CaseHref = ""
+	}
+	return nil
 }

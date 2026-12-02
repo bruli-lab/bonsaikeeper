@@ -157,6 +157,9 @@ func (r *CaseRepository) Update(ctx context.Context, c *health.Case, o *health.O
 		if err := writeCaseTrees(ctx, tx, &d); err != nil {
 			return err
 		}
+		if err := syncCaseSteps(ctx, tx, c); err != nil {
+			return err
+		}
 		if o == nil {
 			return nil
 		}
@@ -365,4 +368,30 @@ func scanObservation(row pgx.Row) (*health.Observation, error) {
 		}
 	}
 	return health.RestoreObservation(&d), nil
+}
+
+func syncCaseSteps(ctx context.Context, tx pgx.Tx, c *health.Case) error {
+	if !c.IsOpen() {
+		if _, err := tx.Exec(ctx, "DELETE FROM care_schedules WHERE case_id = $1", c.ID()); err != nil {
+			return fmt.Errorf("failed to delete the treatment steps: %w", err)
+		}
+		return nil
+	}
+	_, err := tx.Exec(ctx, `DELETE FROM care_schedule_trees st USING care_schedules s
+		WHERE st.schedule_id = s.id AND s.case_id = $1 AND st.tree_id <> ALL($2::uuid[])`, c.ID(), c.TreeIDs())
+	if err != nil {
+		return fmt.Errorf("failed to update the trees of the treatment steps: %w", err)
+	}
+	statements := []string{
+		`DELETE FROM care_schedules s WHERE s.case_id = $1 AND NOT EXISTS (SELECT 1 FROM care_schedule_trees st WHERE st.schedule_id = s.id)`,
+		`DELETE FROM care_schedule_species ss USING care_schedules s
+		WHERE ss.schedule_id = s.id AND s.case_id = $1 AND NOT EXISTS (
+			SELECT 1 FROM care_schedule_trees st JOIN trees t ON t.id = st.tree_id WHERE st.schedule_id = s.id AND t.species_id = ss.species_id)`,
+	}
+	for _, statement := range statements {
+		if _, err = tx.Exec(ctx, statement, c.ID()); err != nil {
+			return fmt.Errorf("failed to update the treatment steps: %w", err)
+		}
+	}
+	return nil
 }

@@ -192,7 +192,7 @@ func TestCreateSchedule_Handle(t *testing.T) {
 			deps := newCareDeps(&tt.errs.careErrs)
 			schedules := newScheduleRepo(&tt.errs)
 
-			_, err := app.NewCreateSchedule(deps.users, deps.products, schedules, tracer()).Handle(t.Context(), cmd)
+			_, err := app.NewCreateSchedule(deps.users, deps.products, deps.trees, newHealthDeps(&healthErrs{}).cases, schedules, tracer()).Handle(t.Context(), cmd)
 
 			if tt.expectedErr != nil {
 				requireError(t, tt.expectedErr, err)
@@ -272,7 +272,7 @@ func TestUpdateSchedule_Handle(t *testing.T) {
 			deps := newCareDeps(&tt.errs.careErrs)
 			schedules := newScheduleRepo(&tt.errs)
 
-			_, err := app.NewUpdateSchedule(deps.users, deps.products, schedules, tracer()).Handle(t.Context(), cmd)
+			_, err := app.NewUpdateSchedule(deps.users, deps.products, deps.trees, newHealthDeps(&healthErrs{}).cases, schedules, tracer()).Handle(t.Context(), cmd)
 
 			if tt.expectedErr != nil {
 				requireError(t, tt.expectedErr, err)

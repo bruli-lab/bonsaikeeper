@@ -65,7 +65,7 @@ func (d *DoSchedule) Handle(ctx context.Context, cmd cqs.Command) ([]event.Event
 	if err != nil {
 		return nil, recordError(span, err)
 	}
-	treeIDs, speciesIDs := activeTreesOf(trees, s.SpeciesIDs())
+	treeIDs, speciesIDs := targetTrees(trees, s)
 	if len(treeIDs) == 0 {
 		return nil, recordError(span, care.ErrNoTrees)
 	}
@@ -74,6 +74,7 @@ func (d *DoSchedule) Handle(ctx context.Context, cmd cqs.Command) ([]event.Event
 	if err != nil {
 		return nil, recordError(span, err)
 	}
+	a.LinkCase(s.CaseID())
 	if co.TreeIDs != nil {
 		if err = a.KeepTrees(co.TreeIDs, now); err != nil {
 			return nil, recordError(span, err)

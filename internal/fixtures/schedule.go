@@ -16,6 +16,8 @@ type ScheduleBuilder struct {
 	NextOn      *string
 	PostponedTo *string
 	Paused      *bool
+	CaseID      *uuid.UUID
+	TreeIDs     *[]uuid.UUID
 }
 
 func (b ScheduleBuilder) Build() *care.Schedule {
@@ -42,6 +44,8 @@ func (b ScheduleBuilder) Build() *care.Schedule {
 		NextOn:      nextOn,
 		PostponedTo: postponed,
 		Paused:      setData(false, b.Paused),
+		CaseID:      setData(uuid.Nil, b.CaseID),
+		TreeIDs:     setData([]uuid.UUID(nil), b.TreeIDs),
 		CreatedAt:   CreatedAt,
 		UpdatedAt:   CreatedAt,
 	})
