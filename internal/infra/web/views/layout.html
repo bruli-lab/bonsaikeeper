@@ -239,21 +239,47 @@
     </header>
     <span class="bk-work-chip"><i class="bi bi-scissors" aria-hidden="true"></i> {{$p.T "works.chip"}}</span>
     {{with $w.CaseHref}}<a class="bk-treatment-chip" href="{{.}}"><i class="bi bi-bandaid" aria-hidden="true"></i> {{$p.T "works.case_chip"}}</a>{{end}}
-    <p class="bk-application-species"><i class="bi bi-tree" aria-hidden="true"></i> <a href="/trees/{{$w.Tree.ID}}">{{$w.Tree.Name}}</a></p>
+    <p class="bk-application-species"><i class="bi bi-tree" aria-hidden="true"></i> {{range $i, $t := $w.Trees}}{{if $i}}, {{end}}<a href="/trees/{{$t.ID}}">{{$t.Name}}</a>{{end}}</p>
     {{with $w.Notes}}<p class="bk-multiline bk-application-notes">{{.}}</p>{{end}}
     {{if $w.Planned}}<div class="bk-schedule-buttons">
-        <form method="post" action="/planned-works/{{$w.ID}}/done">
+        {{if gt (len $w.Trees) 1}}<a class="btn btn-sm btn-success" href="/planned-works/{{$w.ID}}#work-actions-title" data-dialog-open="work-done-dialog-{{$w.ID}}"><i class="bi bi-check2" aria-hidden="true"></i> {{$p.T "works.done"}}</a>
+        {{else}}<form method="post" action="/planned-works/{{$w.ID}}/done">
             <input type="hidden" name="back" value="{{$w.Back}}">
             <input type="hidden" name="done_on" value="{{$w.Today}}">
             <button type="submit" class="btn btn-sm btn-success"><i class="bi bi-check2" aria-hidden="true"></i> {{$p.T "works.done"}}</button>
-        </form>
+        </form>{{end}}
         <form method="post" action="/planned-works/{{$w.ID}}/postpone">
             <input type="hidden" name="back" value="{{$w.Back}}">
             <input type="hidden" name="to" value="{{$w.Tomorrow}}">
             <button type="submit" class="btn btn-sm btn-outline-secondary"><i class="bi bi-calendar-plus" aria-hidden="true"></i> {{$p.T "works.tomorrow"}}</button>
         </form>
-    </div>{{end}}
+    </div>
+    {{if gt (len $w.Trees) 1}}<dialog class="bk-dialog" id="work-done-dialog-{{$w.ID}}" aria-labelledby="work-done-dialog-{{$w.ID}}-title">
+        <form method="post" action="/planned-works/{{$w.ID}}/done">
+            <input type="hidden" name="back" value="{{$w.Back}}">
+            <input type="hidden" name="done_on" value="{{$w.Today}}">
+            <h2 id="work-done-dialog-{{$w.ID}}-title">{{$p.T "works.done_dialog_title"}}</h2>
+            <p class="bk-dialog-subtitle">{{$p.T (print "works.kind." $w.Kind)}} · <time datetime="{{$w.On}}">{{$w.Date}}</time></p>
+            {{template "work_done_trees" (list $p $w.Trees (printf "work-dialog-%s" $w.ID))}}
+            <div class="bk-dialog-buttons">
+                <button type="button" class="btn btn-outline-secondary" data-dialog-close>{{$p.T "schedules.done_dialog_cancel"}}</button>
+                <button type="submit" class="btn btn-success" data-tree-submit><i class="bi bi-check2" aria-hidden="true"></i> {{$p.T "works.do"}}</button>
+            </div>
+        </form>
+    </dialog>{{end}}{{end}}
 </article>
+{{end}}
+
+{{define "work_done_trees"}}{{$p := index . 0}}{{$trees := index . 1}}{{$prefix := index . 2}}
+<input type="hidden" name="trees_listed" value="true">
+<div class="bk-tree-groups" data-tree-picker>
+    {{range $trees}}<div class="form-check">
+        <input class="form-check-input" type="checkbox" name="trees" id="{{$prefix}}-tree-{{.ID}}" value="{{.ID}}" checked>
+        <label class="form-check-label" for="{{$prefix}}-tree-{{.ID}}">{{.Name}}</label>
+    </div>{{end}}
+</div>
+<p class="form-text">{{$p.T "works.done_trees_hint"}}</p>
+<p class="form-text bk-tree-none" data-tree-none hidden>{{$p.T "works.done_trees_none"}}</p>
 {{end}}
 
 {{define "care_mode"}}{{$p := index . 0}}{{$mode := index . 1}}

@@ -32,25 +32,25 @@ func TestTreeWork(t *testing.T) {
 		date := func(days int) string { return day.AddDate(0, 0, days).Format(time.DateOnly) }
 		treeURL := app.BaseURL + "/trees/" + bigJuniper
 
-		page := owner.Post(t, app.BaseURL+"/works/new", url.Values{"tree": {bigJuniper}, "kind": {"maintenance_pruning"}, "on": {date(1)}})
+		page := owner.Post(t, app.BaseURL+"/works/new", url.Values{"trees": {bigJuniper}, "kind": {"maintenance_pruning"}, "on": {date(1)}})
 		require.Equal(t, http.StatusUnprocessableEntity, page.Status)
 		require.Contains(t, page.Body, "que no sigui futura")
 		page = owner.Post(t, app.BaseURL+"/works/new", url.Values{
-			"tree": {bigJuniper}, "kind": {"maintenance_pruning"}, "on": {date(-2)}, "notes": {"Long shoots."}, "back": {"tree:" + bigJuniper},
+			"trees": {bigJuniper}, "kind": {"maintenance_pruning"}, "on": {date(-2)}, "notes": {"Long shoots."}, "back": {"tree:" + bigJuniper},
 		})
 		require.Equal(t, "/trees/"+bigJuniper+"?saved=work_logged", page.Path)
 		require.Contains(t, page.Body, "S&#39;ha registrat el treball.")
 		require.Contains(t, page.Body, "Poda de manteniment")
 		require.Contains(t, page.Body, "Long shoots.")
 		require.Equal(t, http.StatusUnprocessableEntity, anna.Post(t, app.BaseURL+"/works/new", url.Values{
-			"tree": {bigJuniper}, "kind": {"pinching"}, "on": {date(0)},
+			"trees": {bigJuniper}, "kind": {"pinching"}, "on": {date(0)},
 		}).Status)
 
-		page = owner.Post(t, app.BaseURL+"/planned-works/new", url.Values{"tree": {bigJuniper}, "kind": {"transplant"}, "on": {date(-1)}})
+		page = owner.Post(t, app.BaseURL+"/planned-works/new", url.Values{"trees": {bigJuniper}, "kind": {"transplant"}, "on": {date(-1)}})
 		require.Equal(t, http.StatusUnprocessableEntity, page.Status)
 		require.Contains(t, page.Body, "a partir d&#39;avui")
 		page = owner.Post(t, app.BaseURL+"/planned-works/new", url.Values{
-			"tree": {bigJuniper}, "kind": {"transplant"}, "on": {date(0)}, "notes": {"Bigger pot."}, "back": {"agenda"},
+			"trees": {bigJuniper}, "kind": {"transplant"}, "on": {date(0)}, "notes": {"Bigger pot."}, "back": {"agenda"},
 		})
 		require.Equal(t, "/schedules?saved=planned", page.Path)
 		require.Contains(t, page.Body, "Trasplantament")
@@ -85,12 +85,12 @@ func TestTreeWork(t *testing.T) {
 		require.Contains(t, owner.Get(t, app.BaseURL+"/applications?what=transplant").Body, "1 registres")
 		require.Contains(t, anna.Get(t, app.BaseURL+"/applications").Body, "Encara no has apuntat cap aplicació ni cap treball.")
 
-		page = owner.Post(t, app.BaseURL+"/planned-works/new", url.Values{"tree": {olive}, "kind": {"structural_pruning"}, "on": {date(30)}})
+		page = owner.Post(t, app.BaseURL+"/planned-works/new", url.Values{"trees": {olive}, "kind": {"structural_pruning"}, "on": {date(30)}})
 		require.Equal(t, "/schedules?saved=planned", page.Path)
 		require.Contains(t, page.Body, "Poda d&#39;estructura")
 		owner.Post(t, app.BaseURL+"/trees/"+olive+"/edit", url.Values{"name": {"Ullastre"}, "species": {juniper}, "source": {"nursery"}, "status": {"sold"}})
 		require.NotContains(t, owner.Get(t, app.BaseURL+"/schedules").Body, "Poda d&#39;estructura")
-		page = owner.Post(t, app.BaseURL+"/planned-works/new", url.Values{"tree": {olive}, "kind": {"structural_pruning"}, "on": {date(30)}})
+		page = owner.Post(t, app.BaseURL+"/planned-works/new", url.Values{"trees": {olive}, "kind": {"structural_pruning"}, "on": {date(30)}})
 		require.Equal(t, http.StatusUnprocessableEntity, page.Status)
 		require.Contains(t, page.Body, "arbres actius")
 
@@ -124,18 +124,18 @@ func TestCaseWork(t *testing.T) {
 		require.Contains(t, form, `<option value="inspection" selected>Inspecció</option>`)
 		require.NotContains(t, form, `<option value="`+other+`"`)
 		page = owner.Post(t, app.BaseURL+"/planned-works/new", url.Values{
-			"case": {caseID}, "back": {"case"}, "tree": {other}, "kind": {"inspection"}, "on": {date(90)},
+			"case": {caseID}, "back": {"case"}, "trees": {other}, "kind": {"inspection"}, "on": {date(90)},
 		})
 		require.Equal(t, http.StatusUnprocessableEntity, page.Status)
 		page = owner.Post(t, app.BaseURL+"/planned-works/new", url.Values{
-			"case": {caseID}, "back": {"case"}, "tree": {pine}, "kind": {"inspection"}, "on": {date(90)}, "notes": {"Before the transplant: better or not?"},
+			"case": {caseID}, "back": {"case"}, "trees": {pine}, "kind": {"inspection"}, "on": {date(90)}, "notes": {"Before the transplant: better or not?"},
 		})
 		require.Equal(t, "/health/"+caseID+"?saved=planned", page.Path)
 		require.Contains(t, page.Body, "Before the transplant: better or not?")
 		require.Contains(t, page.Body, "També s&#39;esborraran els treballs planificats del cas (1).")
 		require.Contains(t, owner.Get(t, app.BaseURL+"/trees/"+pine).Body, `<a class="bk-treatment-chip" href="/health/`+caseID+`">`)
 
-		page = owner.Post(t, app.BaseURL+"/planned-works/new", url.Values{"case": {caseID}, "back": {"case"}, "tree": {pine}, "kind": {"inspection"}, "on": {date(0)}})
+		page = owner.Post(t, app.BaseURL+"/planned-works/new", url.Values{"case": {caseID}, "back": {"case"}, "trees": {pine}, "kind": {"inspection"}, "on": {date(0)}})
 		require.Equal(t, "/health/"+caseID+"?saved=planned", page.Path)
 		agenda := owner.Get(t, app.BaseURL+"/schedules").Body
 		require.Contains(t, agenda, "Inspecció")
@@ -152,5 +152,58 @@ func TestCaseWork(t *testing.T) {
 		require.Contains(t, owner.Get(t, app.BaseURL+"/applications?what=inspection").Body, "1 registres")
 		require.Contains(t, owner.Get(t, caseURL).Body, `href="/works/`)
 		require.Equal(t, "/health/"+caseID, owner.Get(t, app.BaseURL+"/planned-works/new?case="+caseID).Path)
+	})
+}
+
+func TestPlannedWorkForSeveralTrees(t *testing.T) {
+	t.Parallel()
+	t.Run(`Given three junipers,
+	when the owner plans a transplant for all three, does it for one, takes another out of the plan and sells the last one,
+	then each step keeps the rest pending and the plan goes away when no tree is left`, func(t *testing.T) {
+		t.Parallel()
+		app := harness.Start(t, &harness.Options{DatabaseURL: harness.NewDatabase(t, adminURL)})
+		owner := setUpOwner(t, app)
+		juniper := speciesOption(t, owner.Get(t, app.BaseURL+"/trees/new").Body, "Savina pudenta")
+		first := addTree(t, owner, app, "Savina A", juniper, "active")
+		second := addTree(t, owner, app, "Savina B", juniper, "active")
+		third := addTree(t, owner, app, "Savina C", juniper, "active")
+		day := today(t)
+		date := func(days int) string { return day.AddDate(0, 0, days).Format(time.DateOnly) }
+
+		page := owner.Post(t, app.BaseURL+"/planned-works/new", url.Values{
+			"trees": {first, second, third}, "kind": {"transplant"}, "on": {date(0)}, "back": {"agenda"},
+		})
+		require.Equal(t, "/schedules?saved=planned", page.Path)
+		match := plannedWorkLink.FindStringSubmatch(page.Body)
+		require.NotNil(t, match)
+		plannedURL := app.BaseURL + "/planned-works/" + match[1]
+		require.Contains(t, page.Body, `data-dialog-open="work-done-dialog-`+match[1]+`"`)
+		require.Contains(t, owner.Get(t, app.BaseURL+"/schedules/calendar?month="+day.Format("2006-01")).Body, "Trasplantament · Savina A, Savina B, Savina C")
+
+		page = owner.Post(t, plannedURL+"/done", url.Values{"done_on": {date(0)}, "trees_listed": {"true"}, "trees": {first}, "back": {"agenda"}})
+		require.Equal(t, "/schedules?saved=work_done", page.Path)
+		require.Contains(t, page.Body, "Trasplantament")
+		plan := owner.Get(t, plannedURL).Body
+		require.NotContains(t, plan, `id="page-tree-`+first+`"`)
+		require.Contains(t, plan, `id="page-tree-`+second+`"`)
+		require.Contains(t, owner.Get(t, app.BaseURL+"/trees/"+first).Body, "Trasplantament")
+		require.Contains(t, owner.Get(t, app.BaseURL+"/applications?what=transplant").Body, "1 registres")
+
+		page = owner.Post(t, plannedURL, url.Values{"trees": {second, third, first}, "kind": {"transplant"}, "on": {date(0)}, "back": {"agenda"}})
+		require.Equal(t, "/schedules?saved=planned_updated", page.Path)
+		page = owner.Post(t, plannedURL, url.Values{"trees": {second}, "kind": {"transplant"}, "on": {date(0)}, "back": {"agenda"}})
+		require.Equal(t, "/schedules?saved=planned_updated", page.Path)
+		plan = owner.Get(t, plannedURL).Body
+		require.NotContains(t, plan, `id="page-tree-`)
+		require.Contains(t, plan, `id="work-tree-`+second+`" value="`+second+`" checked>`)
+		require.NotContains(t, plan, `id="work-tree-`+third+`" value="`+third+`" checked>`)
+
+		owner.Post(t, app.BaseURL+"/trees/"+second+"/edit", url.Values{"name": {"Savina B"}, "species": {juniper}, "source": {"nursery"}, "status": {"sold"}})
+		require.Equal(t, http.StatusNotFound, owner.Get(t, plannedURL).Status)
+		require.NotContains(t, owner.Get(t, app.BaseURL+"/schedules").Body, "Trasplantament")
+
+		page = owner.Post(t, app.BaseURL+"/works/new", url.Values{"trees": {first, third}, "kind": {"maintenance_pruning"}, "on": {date(0)}})
+		require.Equal(t, "/applications?saved=work_logged", page.Path)
+		require.Contains(t, owner.Get(t, app.BaseURL+"/applications?what=maintenance_pruning").Body, "2 registres")
 	})
 }

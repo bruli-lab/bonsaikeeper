@@ -127,7 +127,11 @@ func (c *AgendaCalendar) workEntries(ctx context.Context, ownerID uuid.UUID, fro
 		if v.On < from.String() || v.On > to.String() {
 			continue
 		}
-		entries = append(entries, CalendarEntry{On: v.On, Planned: v.Planned, WorkID: v.ID, WorkKind: v.Kind, Tree: v.Tree})
+		ref := NamedRef{Name: v.TreeNames()}
+		if len(v.Trees) == 1 {
+			ref.ID = v.Trees[0].ID
+		}
+		entries = append(entries, CalendarEntry{On: v.On, Planned: v.Planned, WorkID: v.ID, WorkKind: v.Kind, Tree: ref})
 	}
 	return entries, nil
 }

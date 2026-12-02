@@ -35,7 +35,10 @@ func TestCaseWorks(t *testing.T) {
 			}.Build()
 		}
 		juniper, olive, spare := inspection(w.bigJuniper.ID(), c.ID()), inspection(w.olive1.ID(), c.ID()), inspection(w.bigJuniper.ID(), c.ID())
-		for _, p := range []*work.Planned{juniper, olive, spare} {
+		both := fixtures.PlannedWorkBuilder{
+			ID: new(uuid.New()), OwnerID: &w.owner, TreeIDs: new(sorted(w.bigJuniper.ID(), w.olive1.ID())), CaseID: new(c.ID()), DueOn: new("2027-03-01"),
+		}.Build()
+		for _, p := range []*work.Planned{juniper, olive, spare, both} {
 			require.NoError(t, planned.Add(t.Context(), p))
 		}
 		require.ErrorIs(t, planned.Add(t.Context(), inspection(w.olive1.ID(), uuid.New())), health.ErrCaseNotFound)
@@ -45,10 +48,10 @@ func TestCaseWorks(t *testing.T) {
 		require.Equal(t, c.ID(), found.CaseID())
 		require.Equal(t, work.Inspection, found.Details().Kind)
 		doneOn := fixtures.WorkDetailsBuilder{On: new("2026-12-01")}.Build().On
-		done, err := found.Do(uuid.New(), doneOn, doneOn, fixtures.CreatedAt)
+		done, err := found.Do(nil, uuid.New, doneOn, doneOn, fixtures.CreatedAt)
 		require.NoError(t, err)
 		require.NoError(t, planned.Complete(t.Context(), found, done))
-		logged, err := works.FindByID(t.Context(), done.ID())
+		logged, err := works.FindByID(t.Context(), done[0].ID())
 		require.NoError(t, err)
 		require.Equal(t, c.ID(), logged.CaseID())
 
@@ -58,6 +61,9 @@ func TestCaseWorks(t *testing.T) {
 		require.ErrorIs(t, err, work.ErrPlannedNotFound)
 		_, err = planned.FindByID(t.Context(), spare.ID())
 		require.NoError(t, err)
+		kept, err := planned.FindByID(t.Context(), both.ID())
+		require.NoError(t, err)
+		require.Equal(t, []uuid.UUID{w.bigJuniper.ID()}, kept.TreeIDs())
 
 		today := health.DateOf(fixtures.CreatedAt)
 		require.NoError(t, c.Close(today, map[uuid.UUID]health.Result{w.bigJuniper.ID(): health.Improved}, health.Text{}, today, fixtures.CreatedAt))
@@ -66,8 +72,8 @@ func TestCaseWorks(t *testing.T) {
 		require.ErrorIs(t, err, work.ErrPlannedNotFound)
 
 		require.NoError(t, cases.Delete(t.Context(), c.ID()))
-		kept, err := works.FindByID(t.Context(), done.ID())
+		stays, err := works.FindByID(t.Context(), done[0].ID())
 		require.NoError(t, err)
-		require.Equal(t, uuid.Nil, kept.CaseID())
+		require.Equal(t, uuid.Nil, stays.CaseID())
 	})
 }

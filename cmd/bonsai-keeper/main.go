@@ -143,7 +143,7 @@ func run() error {
 	commandBus.Subscribe(app.UpdateWorkCmdName, app.NewUpdateWork(users, workRepo, tracer))
 	commandBus.Subscribe(app.DeleteWorkCmdName, app.NewDeleteWork(workRepo, tracer))
 	commandBus.Subscribe(app.PlanWorkCmdName, app.NewPlanWork(users, treeRepo, caseRepo, plannedRepo, tracer))
-	commandBus.Subscribe(app.UpdatePlannedWorkCmdName, app.NewUpdatePlannedWork(users, plannedRepo, tracer))
+	commandBus.Subscribe(app.UpdatePlannedWorkCmdName, app.NewUpdatePlannedWork(users, treeRepo, caseRepo, plannedRepo, tracer))
 	commandBus.Subscribe(app.PostponePlannedWorkCmdName, app.NewPostponePlannedWork(users, plannedRepo, tracer))
 	commandBus.Subscribe(app.DoPlannedWorkCmdName, app.NewDoPlannedWork(users, plannedRepo, tracer))
 	commandBus.Subscribe(app.DeletePlannedWorkCmdName, app.NewDeletePlannedWork(plannedRepo, tracer))

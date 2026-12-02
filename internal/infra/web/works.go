@@ -88,36 +88,37 @@ func (a *server) worksPage(w http.ResponseWriter, r *http.Request) {
 }
 
 type workFormInput struct {
-	TreeID string
-	Kind   string
-	On     string
-	Notes  string
+	TreeIDs []uuid.UUID
+	Kind    string
+	On      string
+	Notes   string
 }
 
 type workForm struct {
-	ID      string
-	Planned bool
-	Input   workFormInput
-	CaseID  string
-	Case    *app.CaseView
-	Tree    string
-	Trees   []app.TreeView
-	Kinds   []work.Kind
-	Today   string
-	Back    string
-	Error   string
+	ID        string
+	Planned   bool
+	Input     workFormInput
+	CaseID    string
+	Case      *app.CaseView
+	Tree      app.NamedRef
+	PlanTrees []app.NamedRef
+	Groups    []caseTreeGroup
+	Kinds     []work.Kind
+	Today     string
+	Back      string
+	Error     string
 }
 
 func (f *workForm) setError(message string) { f.Error = message }
 
 func workFormInputFrom(r *http.Request) workFormInput {
-	return workFormInput{
-		TreeID: r.PostFormValue("tree"), Kind: r.PostFormValue("kind"), On: r.PostFormValue("on"), Notes: r.PostFormValue("notes"),
-	}
+	in := workFormInput{Kind: r.PostFormValue("kind"), On: r.PostFormValue("on"), Notes: r.PostFormValue("notes")}
+	in.TreeIDs = chosenTrees(true, r.PostForm["trees"])
+	return in
 }
 
 func (in *workFormInput) appInput() app.WorkInput {
-	return app.WorkInput{TreeID: optionalID(in.TreeID), Kind: in.Kind, On: in.On, Notes: in.Notes}
+	return app.WorkInput{TreeIDs: in.TreeIDs, Kind: in.Kind, On: in.On, Notes: in.Notes}
 }
 
 func (a *server) workFormTrees(w http.ResponseWriter, r *http.Request, form *workForm) bool {
@@ -128,25 +129,29 @@ func (a *server) workFormTrees(w http.ResponseWriter, r *http.Request, form *wor
 		}
 		form.Case = &c
 	}
-	switch {
-	case form.ID == "" && form.Case != nil:
+	if form.ID != "" && !form.Planned {
+		return true
+	}
+	var trees []app.TreeView
+	if form.Case != nil {
 		for _, t := range form.Case.Trees {
 			if t.Active {
-				form.Trees = append(form.Trees, app.TreeView{ID: t.ID, Name: t.Name, Species: t.Species})
+				trees = append(trees, app.TreeView{ID: t.ID, Name: t.Name, SpeciesID: t.SpeciesID, Species: t.Species, Status: tree.Active.String()})
 			}
 		}
-	case form.ID == "":
-		trees, err := a.listTreeViews(r)
+	} else {
+		all, err := a.listTreeViews(r)
 		if err != nil {
 			a.fail(w, r, "Error listing trees", err)
 			return false
 		}
-		for i := range trees {
-			if !form.Planned || trees[i].Status == tree.Active.String() {
-				form.Trees = append(form.Trees, trees[i])
-			}
-		}
+		trees = all
 	}
+	checked := form.Input.TreeIDs
+	if len(trees) == 1 && len(checked) == 0 && form.ID == "" {
+		checked = []uuid.UUID{trees[0].ID}
+	}
+	form.Groups = treeGroups(trees, checked, form.Planned)
 	return true
 }
 
@@ -194,7 +199,11 @@ func (a *server) newPlannedWorkForm(w http.ResponseWriter, r *http.Request) {
 func (a *server) renderNewWorkForm(w http.ResponseWriter, r *http.Request, planned bool) {
 	q := r.URL.Query()
 	form := &workForm{
-		Planned: planned, Input: workFormInput{TreeID: idOrEmpty(optionalID(q.Get("tree"))), On: userToday(r)}, Back: q.Get("back"), CaseID: q.Get("case"),
+		Planned: planned, Input: workFormInput{On: userToday(r)}, Back: q.Get("back"), CaseID: q.Get("case"),
+	}
+	treeID := optionalID(q.Get("tree"))
+	if treeID != uuid.Nil {
+		form.Input.TreeIDs = []uuid.UUID{treeID}
 	}
 	switch {
 	case form.CaseID != "":
@@ -202,8 +211,8 @@ func (a *server) renderNewWorkForm(w http.ResponseWriter, r *http.Request, plann
 		if form.Back == "" {
 			form.Back = backCase
 		}
-	case form.Back == "" && form.Input.TreeID != "":
-		form.Back = backTree + form.Input.TreeID
+	case form.Back == "" && treeID != uuid.Nil:
+		form.Back = backTree + treeID.String()
 	}
 	if planned {
 		form.Input.On = ""
@@ -228,7 +237,7 @@ func (a *server) createWork(w http.ResponseWriter, r *http.Request, planned bool
 		return
 	}
 	var (
-		cmd   cqs.Command = app.LogWorkCmd{ID: uuid.New(), OwnerID: u.ID, CaseID: caseID, Input: form.Input.appInput(), At: time.Now()}
+		cmd   cqs.Command = app.LogWorkCmd{OwnerID: u.ID, CaseID: caseID, Input: form.Input.appInput(), At: time.Now()}
 		saved             = "work_logged"
 	)
 	if planned {
@@ -296,10 +305,17 @@ func workFormOf(r *http.Request, v *app.WorkView) *workForm {
 	if back == "" {
 		back = r.PostFormValue("back")
 	}
-	return &workForm{
-		ID: v.ID.String(), Planned: v.Planned, Tree: v.Tree.Name, Back: back, CaseID: idOrEmpty(v.CaseID),
-		Input: workFormInput{TreeID: v.Tree.ID.String(), Kind: v.Kind, On: v.On, Notes: v.Notes},
+	form := &workForm{
+		ID: v.ID.String(), Planned: v.Planned, PlanTrees: v.Trees, Back: back, CaseID: idOrEmpty(v.CaseID),
+		Input: workFormInput{Kind: v.Kind, On: v.On, Notes: v.Notes},
 	}
+	for _, t := range v.Trees {
+		form.Input.TreeIDs = append(form.Input.TreeIDs, t.ID)
+	}
+	if !v.Planned && len(v.Trees) > 0 {
+		form.Tree = v.Trees[0]
+	}
+	return form
 }
 
 func (a *server) workPage(w http.ResponseWriter, r *http.Request) {
@@ -347,7 +363,8 @@ func (a *server) deletePlannedWork(w http.ResponseWriter, r *http.Request) {
 func (a *server) doPlannedWork(w http.ResponseWriter, r *http.Request) {
 	a.workAction(w, r, true, func(form *workForm, ownerID uuid.UUID) (cqs.Command, string) {
 		return app.DoPlannedWorkCmd{
-			ID: optionalID(form.ID), OwnerID: ownerID, WorkID: uuid.New(), DoneOn: r.PostFormValue("done_on"), At: time.Now(),
+			ID: optionalID(form.ID), OwnerID: ownerID, DoneOn: r.PostFormValue("done_on"),
+			TreeIDs: chosenTrees(r.PostFormValue("trees_listed") == "true", r.PostForm["trees"]), At: time.Now(),
 		}, "work_done"
 	})
 }
@@ -371,8 +388,12 @@ func (a *server) workAction(w http.ResponseWriter, r *http.Request, planned bool
 		return
 	}
 	back := workBack(form.Back, v.CaseID, planned && saved != "work_done")
-	if saved == "work_done" && form.Back == "" {
-		back = treesPath + "/" + v.Tree.ID.String() + "#history"
+	switch {
+	case saved != "work_done" || form.Back != "":
+	case len(v.Trees) == 1:
+		back = treesPath + "/" + v.Trees[0].ID.String() + "#history"
+	default:
+		back = schedulesPath
 	}
 	http.Redirect(w, r, withSaved(back, saved), http.StatusSeeOther)
 }

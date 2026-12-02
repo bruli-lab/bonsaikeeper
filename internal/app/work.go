@@ -3,6 +3,8 @@ package app
 import (
 	"context"
 	"errors"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/care"
@@ -13,15 +15,15 @@ import (
 )
 
 type WorkInput struct {
-	TreeID uuid.UUID
-	Kind   string
-	On     string
-	Notes  string
+	TreeIDs []uuid.UUID
+	Kind    string
+	On      string
+	Notes   string
 }
 
 type WorkView struct {
 	ID      uuid.UUID
-	Tree    NamedRef
+	Trees   []NamedRef
 	CaseID  uuid.UUID
 	Kind    string
 	On      string
@@ -53,7 +55,7 @@ type workWriter struct {
 	planned PlannedWorkRepository
 }
 
-func (w *workWriter) checkCase(ctx context.Context, caseID, ownerID, treeID uuid.UUID) error {
+func (w *workWriter) checkCase(ctx context.Context, caseID, ownerID uuid.UUID, treeIDs []uuid.UUID) error {
 	if caseID == uuid.Nil {
 		return nil
 	}
@@ -64,10 +66,38 @@ func (w *workWriter) checkCase(ctx context.Context, caseID, ownerID, treeID uuid
 	if !c.IsOpen() {
 		return health.ErrCaseClosed
 	}
-	if !c.Includes(treeID) {
-		return health.ErrTreeNotInCase
+	for _, treeID := range treeIDs {
+		if !c.Includes(treeID) {
+			return health.ErrTreeNotInCase
+		}
 	}
 	return nil
+}
+
+func (w *workWriter) ownTrees(ctx context.Context, treeIDs []uuid.UUID, ownerID uuid.UUID, active bool) error {
+	if len(treeIDs) == 0 {
+		return work.ErrNoTrees
+	}
+	for _, treeID := range treeIDs {
+		t, err := w.ownTree(ctx, treeID, ownerID)
+		if err != nil {
+			return err
+		}
+		if active && t.Details().Status != tree.Active {
+			return work.ErrInactiveTree
+		}
+	}
+	return nil
+}
+
+func uniqueTrees(treeIDs []uuid.UUID) []uuid.UUID {
+	unique := make([]uuid.UUID, 0, len(treeIDs))
+	for _, id := range treeIDs {
+		if !slices.Contains(unique, id) {
+			unique = append(unique, id)
+		}
+	}
+	return unique
 }
 
 func (w *workWriter) today(ctx context.Context, ownerID uuid.UUID, at time.Time) (care.Date, time.Time, error) {
@@ -128,18 +158,35 @@ func treeNames(ctx context.Context, trees TreeRepository, ownerID uuid.UUID) (ma
 	return names, nil
 }
 
-func newWorkView(id, treeID, caseID uuid.UUID, d *work.Details, names map[uuid.UUID]string, planned bool) WorkView {
-	return WorkView{
-		ID: id, Tree: NamedRef{ID: treeID, Name: names[treeID]}, CaseID: caseID, Kind: d.Kind.String(), On: d.On.String(), Notes: d.Notes.String(), Planned: planned,
+func newWorkView(id uuid.UUID, treeIDs []uuid.UUID, caseID uuid.UUID, d *work.Details, names map[uuid.UUID]string, planned bool) WorkView {
+	trees := make([]NamedRef, 0, len(treeIDs))
+	for _, treeID := range treeIDs {
+		trees = append(trees, NamedRef{ID: treeID, Name: names[treeID]})
 	}
+	slices.SortStableFunc(trees, func(a, b NamedRef) int { return strings.Compare(a.Name, b.Name) })
+	return WorkView{
+		ID: id, Trees: trees, CaseID: caseID, Kind: d.Kind.String(), On: d.On.String(), Notes: d.Notes.String(), Planned: planned,
+	}
+}
+
+func (v *WorkView) Includes(treeID uuid.UUID) bool {
+	return slices.ContainsFunc(v.Trees, func(t NamedRef) bool { return t.ID == treeID })
+}
+
+func (v *WorkView) TreeNames() string {
+	names := make([]string, 0, len(v.Trees))
+	for _, t := range v.Trees {
+		names = append(names, t.Name)
+	}
+	return strings.Join(names, ", ")
 }
 
 func workViewOf(w *work.Work, names map[uuid.UUID]string) WorkView {
 	d := w.Details()
-	return newWorkView(w.ID(), w.TreeID(), w.CaseID(), &d, names, false)
+	return newWorkView(w.ID(), []uuid.UUID{w.TreeID()}, w.CaseID(), &d, names, false)
 }
 
 func plannedViewOf(p *work.Planned, names map[uuid.UUID]string) WorkView {
 	d := p.Details()
-	return newWorkView(p.ID(), p.TreeID(), p.CaseID(), &d, names, true)
+	return newWorkView(p.ID(), p.TreeIDs(), p.CaseID(), &d, names, true)
 }

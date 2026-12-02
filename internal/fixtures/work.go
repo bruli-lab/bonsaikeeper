@@ -53,6 +53,7 @@ type PlannedWorkBuilder struct {
 	ID      *uuid.UUID
 	OwnerID *uuid.UUID
 	TreeID  *uuid.UUID
+	TreeIDs *[]uuid.UUID
 	CaseID  *uuid.UUID
 	Kind    *work.Kind
 	DueOn   *string
@@ -63,7 +64,7 @@ func (b PlannedWorkBuilder) Build() *work.Planned {
 	return work.RestorePlanned(&work.PlannedData{
 		ID:        setData(DefaultPlannedWorkID, b.ID),
 		OwnerID:   setData(DefaultOwnerID, b.OwnerID),
-		TreeID:    setData(DefaultTreeID, b.TreeID),
+		TreeIDs:   setData([]uuid.UUID{setData(DefaultTreeID, b.TreeID)}, b.TreeIDs),
 		CaseID:    setData(uuid.Nil, b.CaseID),
 		Details:   WorkDetailsBuilder{Kind: new(setData(work.Transplant, b.Kind)), On: new(setData("2027-03-10", b.DueOn)), Notes: b.Notes}.Build(),
 		CreatedAt: CreatedAt,

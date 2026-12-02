@@ -19,7 +19,7 @@ const DoPlannedWorkCmdName = "do_planned_work"
 type DoPlannedWorkCmd struct {
 	ID      uuid.UUID
 	OwnerID uuid.UUID
-	WorkID  uuid.UUID
+	TreeIDs []uuid.UUID
 	DoneOn  string
 	At      time.Time
 }
@@ -41,7 +41,7 @@ func (d *DoPlannedWork) Handle(ctx context.Context, cmd cqs.Command) ([]event.Ev
 		return nil, recordError(span, cqs.NewInvalidCommandError(DoPlannedWorkCmdName, cmd.Name()))
 	}
 	span.SetAttributes(
-		attribute.String("planned_work.id", co.ID.String()), attribute.String("work.id", co.WorkID.String()), attribute.String("user.id", co.OwnerID.String()),
+		attribute.String("planned_work.id", co.ID.String()), attribute.Int("work.trees", len(co.TreeIDs)), attribute.String("user.id", co.OwnerID.String()),
 	)
 	planned, err := findOwnPlanned(ctx, d.writer.planned, co.ID, co.OwnerID)
 	if err != nil {
@@ -57,11 +57,11 @@ func (d *DoPlannedWork) Handle(ctx context.Context, cmd cqs.Command) ([]event.Ev
 			return nil, recordError(span, work.ErrInvalidDoneOn)
 		}
 	}
-	w, err := planned.Do(co.WorkID, doneOn, today, now)
+	works, err := planned.Do(co.TreeIDs, uuid.New, doneOn, today, now)
 	if err != nil {
 		return nil, recordError(span, err)
 	}
-	if err = d.writer.planned.Complete(ctx, planned, w); err != nil {
+	if err = d.writer.planned.Complete(ctx, planned, works); err != nil {
 		return nil, recordError(span, err)
 	}
 	span.SetStatus(codes.Ok, "planned work done")

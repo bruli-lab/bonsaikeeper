@@ -13,10 +13,12 @@ import (
 
 var (
 	pomegranateRef = app.NamedRef{ID: balconyPomegranate.ID, Name: balconyPomegranate.Name}
-	doneTransplant = app.WorkView{ID: uuid.New(), Tree: pomegranateRef, Kind: "transplant", On: "2026-03-20", Notes: "Akadama and pumice."}
-	donePruning    = app.WorkView{ID: uuid.New(), Tree: app.NamedRef{ID: deadPine.ID, Name: deadPine.Name}, Kind: "maintenance_pruning", On: "2026-11-02"}
-	plannedPruning = app.WorkView{ID: uuid.New(), Tree: pomegranateRef, Kind: "structural_pruning", On: "2027-02-15", Notes: "Before the buds open.", Planned: true}
-	overdueWiring  = app.WorkView{ID: uuid.New(), Tree: pomegranateRef, Kind: "wiring_off", On: "2026-01-10", Planned: true}
+	doneTransplant = app.WorkView{ID: uuid.New(), Trees: []app.NamedRef{pomegranateRef}, Kind: "transplant", On: "2026-03-20", Notes: "Akadama and pumice."}
+	donePruning    = app.WorkView{ID: uuid.New(), Trees: []app.NamedRef{{ID: deadPine.ID, Name: deadPine.Name}}, Kind: "maintenance_pruning", On: "2026-11-02"}
+	plannedPruning = app.WorkView{
+		ID: uuid.New(), Trees: []app.NamedRef{pomegranateRef}, Kind: "structural_pruning", On: "2027-02-15", Notes: "Before the buds open.", Planned: true,
+	}
+	overdueWiring = app.WorkView{ID: uuid.New(), Trees: []app.NamedRef{pomegranateRef}, Kind: "wiring_off", On: "2026-01-10", Planned: true}
 )
 
 func withWorks(o *envOptions) {
@@ -120,7 +122,7 @@ func TestHandler_WorkForms(t *testing.T) {
 		{
 			name: "a new work from the tree page", path: "/works/new?tree=" + balconyPomegranate.ID.String(),
 			expected: []string{
-				"Registra un treball", `<option value="` + balconyPomegranate.ID.String() + `" selected>`, deadPine.Name,
+				"Registra un treball", `value="` + balconyPomegranate.ID.String() + `" checked>`, deadPine.Name,
 				`name="back" value="tree:` + balconyPomegranate.ID.String() + `"`, `max="`,
 			},
 		},
@@ -175,7 +177,7 @@ func TestHandler_WorkForms(t *testing.T) {
 func TestHandler_WorkCommands(t *testing.T) {
 	t.Parallel()
 	tree := balconyPomegranate.ID.String()
-	form := url.Values{"tree": {tree}, "kind": {"transplant"}, "on": {"2026-12-01"}, "notes": {"Bigger pot"}}
+	form := url.Values{"trees": {tree}, "kind": {"transplant"}, "on": {"2026-12-01"}, "notes": {"Bigger pot"}}
 	withBack := func(back string) url.Values {
 		f := url.Values{}
 		for k, v := range form {
@@ -199,7 +201,7 @@ func TestHandler_WorkCommands(t *testing.T) {
 				t.Helper()
 				c, ok := cmd.(app.LogWorkCmd)
 				require.True(t, ok)
-				require.Equal(t, app.WorkInput{TreeID: balconyPomegranate.ID, Kind: "transplant", On: "2026-12-01", Notes: "Bigger pot"}, c.Input)
+				require.Equal(t, app.WorkInput{TreeIDs: []uuid.UUID{balconyPomegranate.ID}, Kind: "transplant", On: "2026-12-01", Notes: "Bigger pot"}, c.Input)
 			},
 		},
 		{name: "a work logged from the history", path: "/works/new", form: form, cmdName: app.LogWorkCmdName, expectedLocation: "/applications?saved=work_logged"},
@@ -234,7 +236,7 @@ func TestHandler_WorkCommands(t *testing.T) {
 				require.True(t, ok)
 				require.Equal(t, plannedPruning.ID, c.ID)
 				require.Equal(t, "2026-12-01", c.DoneOn)
-				require.NotEqual(t, uuid.Nil, c.WorkID)
+				require.Nil(t, c.TreeIDs)
 			},
 		},
 		{
@@ -308,7 +310,7 @@ func TestHandler_WorkCommandErrors(t *testing.T) {
 				o.commandErrs[tt.cmdName] = tt.err
 			})
 
-			resp := e.post(t, tt.path, url.Values{"tree": {balconyPomegranate.ID.String()}, "kind": {"other"}, "on": {"2026-12-01"}}, true)
+			resp := e.post(t, tt.path, url.Values{"trees": {balconyPomegranate.ID.String()}, "kind": {"other"}, "on": {"2026-12-01"}}, true)
 
 			require.Equal(t, tt.expectedStatus, resp.StatusCode)
 			require.Contains(t, resp.Body, tt.expected)
@@ -399,7 +401,7 @@ func TestHandler_WorksElsewhere(t *testing.T) {
 			withWorks(o)
 			o.calendar = []app.CalendarEntry{
 				{On: "2026-12-01", Planned: true, WorkID: plannedPruning.ID, WorkKind: "structural_pruning", Tree: pomegranateRef},
-				{On: "2026-12-01", WorkID: donePruning.ID, WorkKind: "maintenance_pruning", Tree: donePruning.Tree},
+				{On: "2026-12-01", WorkID: donePruning.ID, WorkKind: "maintenance_pruning", Tree: donePruning.Trees[0]},
 			}
 		})
 
@@ -410,5 +412,71 @@ func TestHandler_WorksElsewhere(t *testing.T) {
 		require.Contains(t, resp.Body, `href="/works/`+donePruning.ID.String()+`"`)
 		require.Contains(t, resp.Body, "bk-calendar-work")
 		require.Contains(t, resp.Body, "Poda d&#39;estructura · Magraner del balcó")
+	})
+}
+
+func TestHandler_PlannedWorkOfSeveralTrees(t *testing.T) {
+	t.Parallel()
+	smallRef := app.NamedRef{ID: smallPomegranate.ID, Name: smallPomegranate.Name}
+	both := app.WorkView{ID: uuid.New(), Trees: []app.NamedRef{pomegranateRef, smallRef}, Kind: "transplant", On: "2027-03-10", Planned: true}
+	withBoth := func(o *envOptions) {
+		withWorks(o)
+		o.trees = append(o.trees, smallPomegranate)
+		o.planned = append(o.planned, both)
+	}
+	t.Run(`Given a transplant planned for two trees,
+	when the agenda is requested,
+	then its card lists both trees and «Fet» opens a dialog to tick them`, func(t *testing.T) {
+		t.Parallel()
+
+		resp := newEnv(t, withBoth).get(t, "/schedules", true)
+
+		require.Equal(t, http.StatusOK, resp.StatusCode)
+		require.Contains(t, resp.Body, `data-dialog-open="work-done-dialog-`+both.ID.String()+`"`)
+		require.Contains(t, resp.Body, `id="work-dialog-`+both.ID.String()+`-tree-`+smallPomegranate.ID.String()+`" value="`+smallPomegranate.ID.String()+`" checked>`)
+		require.Contains(t, resp.Body, "Quins arbres has fet?")
+	})
+	t.Run(`Given a transplant planned for two trees,
+	when its page is requested,
+	then the trees are ticked in the form and in the done section`, func(t *testing.T) {
+		t.Parallel()
+
+		resp := newEnv(t, withBoth).get(t, "/planned-works/"+both.ID.String(), true)
+
+		require.Equal(t, http.StatusOK, resp.StatusCode)
+		require.Contains(t, resp.Body, `id="work-tree-`+smallPomegranate.ID.String()+`" value="`+smallPomegranate.ID.String()+`" checked>`)
+		require.Contains(t, resp.Body, `id="page-tree-`+smallPomegranate.ID.String()+`"`)
+		require.Contains(t, resp.Body, `name="trees_listed" value="true"`)
+	})
+	t.Run(`Given a transplant planned for two trees,
+	when it is done for one of them,
+	then the command carries that tree and it goes back to the agenda`, func(t *testing.T) {
+		t.Parallel()
+		e := newEnv(t, withBoth)
+
+		resp := e.post(t, "/planned-works/"+both.ID.String()+"/done", url.Values{
+			"trees_listed": {"true"}, "trees": {smallPomegranate.ID.String()}, "done_on": {"2026-12-01"},
+		}, true)
+
+		require.Equal(t, http.StatusSeeOther, resp.StatusCode)
+		require.Equal(t, "/schedules?saved=work_done", resp.Header.Get("Location"))
+		c, ok := e.commandsOf(app.DoPlannedWorkCmdName)[0].(app.DoPlannedWorkCmd)
+		require.True(t, ok)
+		require.Equal(t, []uuid.UUID{smallPomegranate.ID}, c.TreeIDs)
+	})
+	t.Run(`Given a pruning done on two trees,
+	when it is logged,
+	then the command carries both trees`, func(t *testing.T) {
+		t.Parallel()
+		e := newEnv(t, withWorks)
+
+		resp := e.post(t, "/works/new", url.Values{
+			"trees": {balconyPomegranate.ID.String(), smallPomegranate.ID.String()}, "kind": {"maintenance_pruning"}, "on": {"2026-12-01"},
+		}, true)
+
+		require.Equal(t, http.StatusSeeOther, resp.StatusCode)
+		c, ok := e.commandsOf(app.LogWorkCmdName)[0].(app.LogWorkCmd)
+		require.True(t, ok)
+		require.Equal(t, []uuid.UUID{balconyPomegranate.ID, smallPomegranate.ID}, c.Input.TreeIDs)
 	})
 }

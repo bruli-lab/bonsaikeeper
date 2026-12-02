@@ -4,7 +4,7 @@
 {{else}}<a class="bk-back" href="{{if $f.Planned}}/schedules{{else}}/applications{{end}}"><i class="bi bi-arrow-left" aria-hidden="true"></i> {{if $f.Planned}}{{.T "works.back_agenda"}}{{else}}{{.T "works.back"}}{{end}}</a>{{end}}
 <section class="bk-page-header">
     <h1>{{.Title}}</h1>
-    {{with $f.Tree}}<p class="bk-product-brand"><i class="bi bi-tree" aria-hidden="true"></i> <a href="/trees/{{$in.TreeID}}">{{.}}</a></p>{{end}}
+    {{with $f.Tree.Name}}<p class="bk-product-brand"><i class="bi bi-tree" aria-hidden="true"></i> <a href="/trees/{{$f.Tree.ID}}">{{.}}</a></p>{{end}}
     {{with $f.Case}}<p class="bk-product-brand"><i class="bi bi-bandaid" aria-hidden="true"></i> {{$.T "works.for_case"}} <a href="/health/{{.ID}}">{{template "case_problem" (list $ .Diagnosis)}}</a></p>{{end}}
 </section>
 {{if $f.Planned}}<p class="bk-page-intro">{{.T "works.planned_hint"}}</p>{{end}}
@@ -13,13 +13,24 @@
     <form method="post" action="{{if $f.Planned}}/planned-works{{else}}/works{{end}}/{{with $f.ID}}{{.}}{{else}}new{{end}}" class="bk-form" novalidate>
         <input type="hidden" name="back" value="{{$f.Back}}">
         {{if and $f.CaseID (not $f.ID)}}<input type="hidden" name="case" value="{{$f.CaseID}}">{{end}}
-        {{if not $f.ID}}<div>
-            <label class="form-label" for="tree">{{.T "field.tree"}}</label>
-            <select class="form-select" id="tree" name="tree" required>
-                <option value=""{{if not $in.TreeID}} selected{{end}} disabled>{{.T "works.choose_tree"}}</option>
-                {{range $f.Trees}}<option value="{{.ID}}"{{if or (eq .ID.String $in.TreeID) (eq (len $f.Trees) 1)}} selected{{end}}>{{.Name}} · {{.Species}}</option>{{end}}
-            </select>
-        </div>{{end}}
+        {{if or (not $f.ID) $f.Planned}}<fieldset>
+            <legend class="form-label">{{.T "field.trees"}}</legend>
+            {{if $f.Groups}}<div class="bk-tree-groups" data-tree-picker>
+                {{range $f.Groups}}<fieldset class="bk-tree-group">
+                    <legend class="form-check">
+                        <input class="form-check-input" type="checkbox" id="work-species-{{.SpeciesID}}" data-check-group>
+                        <label class="form-check-label" for="work-species-{{.SpeciesID}}">{{.Species}}</label>
+                    </legend>
+                    {{range .Trees}}<div class="form-check">
+                        <input class="form-check-input" type="checkbox" name="trees" id="work-tree-{{.ID}}" value="{{.ID}}"{{if .Checked}} checked{{end}}>
+                        <label class="form-check-label" for="work-tree-{{.ID}}">{{.Name}}</label>
+                    </div>{{end}}
+                </fieldset>{{end}}
+            </div>
+            <p class="form-text">{{if $f.Planned}}{{.T "works.plan_trees_hint"}}{{else}}{{.T "works.log_trees_hint"}}{{end}}</p>
+            <p class="form-text bk-tree-none" data-tree-none hidden>{{.T "health.trees_none"}}</p>
+            {{else}}<p class="bk-empty">{{.T "works.no_trees"}}</p>{{end}}
+        </fieldset>{{end}}
         <div class="bk-form-row">
             <div>
                 <label class="form-label" for="kind">{{.T "works.field.kind"}}</label>
@@ -44,14 +55,17 @@
 {{if and $f.ID $f.Planned}}
 <section class="bk-panel bk-form-panel bk-work-actions" aria-labelledby="work-actions-title">
     <h2 id="work-actions-title">{{.T "works.done_title"}}</h2>
-    <form method="post" action="/planned-works/{{$f.ID}}/done" class="bk-form-row bk-work-done">
+    <form method="post" action="/planned-works/{{$f.ID}}/done" class="bk-form">
         <input type="hidden" name="back" value="{{$f.Back}}">
-        <div>
-            <label class="form-label" for="done_on">{{.T "works.field.done_on"}}</label>
-            <input type="date" class="form-control" id="done_on" name="done_on" value="{{$f.Today}}" max="{{$f.Today}}" required>
-        </div>
-        <div class="bk-work-done-button">
-            <button type="submit" class="btn btn-success"><i class="bi bi-check2" aria-hidden="true"></i> {{.T "works.done"}}</button>
+        {{if gt (len $f.PlanTrees) 1}}{{template "work_done_trees" (list $ $f.PlanTrees "page")}}{{end}}
+        <div class="bk-form-row bk-work-done">
+            <div>
+                <label class="form-label" for="done_on">{{.T "works.field.done_on"}}</label>
+                <input type="date" class="form-control" id="done_on" name="done_on" value="{{$f.Today}}" max="{{$f.Today}}" required>
+            </div>
+            <div class="bk-work-done-button">
+                <button type="submit" class="btn btn-success" data-tree-submit><i class="bi bi-check2" aria-hidden="true"></i> {{.T "works.done"}}</button>
+            </div>
         </div>
     </form>
     <p class="form-text">{{.T "works.done_hint"}}</p>

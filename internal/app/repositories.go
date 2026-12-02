@@ -158,5 +158,5 @@ type PlannedWorkRepository interface {
 	Add(ctx context.Context, p *work.Planned) error
 	Update(ctx context.Context, p *work.Planned) error
 	Delete(ctx context.Context, id uuid.UUID) error
-	Complete(ctx context.Context, p *work.Planned, w *work.Work) error
+	Complete(ctx context.Context, p *work.Planned, works []*work.Work) error
 }

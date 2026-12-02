@@ -172,11 +172,15 @@ func caseInputFrom(r *http.Request) app.CaseInput {
 }
 
 func caseTreeGroups(trees []app.TreeView, checked []uuid.UUID) []caseTreeGroup {
+	return treeGroups(trees, checked, true)
+}
+
+func treeGroups(trees []app.TreeView, checked []uuid.UUID, activeOnly bool) []caseTreeGroup {
 	var groups []caseTreeGroup
 	for i := range trees {
 		t := &trees[i]
 		selected := slices.Contains(checked, t.ID)
-		if t.Status != tree.Active.String() && !selected {
+		if activeOnly && t.Status != tree.Active.String() && !selected {
 			continue
 		}
 		at := slices.IndexFunc(groups, func(g caseTreeGroup) bool { return g.SpeciesID == t.SpeciesID })

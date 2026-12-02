@@ -5,6 +5,8 @@ import "errors"
 var (
 	ErrInvalidOwner    = errors.New("invalid work owner")
 	ErrInvalidTree     = errors.New("invalid work tree")
+	ErrNoTrees         = errors.New("planned work needs at least one tree")
+	ErrTreeNotPlanned  = errors.New("tree is not in the planned work")
 	ErrInactiveTree    = errors.New("work can only be planned for an active tree")
 	ErrInvalidKind     = errors.New("invalid kind of work")
 	ErrInvalidDoneOn   = errors.New("invalid date the work was done")

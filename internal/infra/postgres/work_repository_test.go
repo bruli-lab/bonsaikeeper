@@ -59,60 +59,103 @@ func TestWorkRepository(t *testing.T) {
 
 func TestPlannedWorkRepository(t *testing.T) {
 	t.Parallel()
-	t.Run(`Given planned works on a juniper and an olive,
-	when they are listed, postponed, done and the olive is sold,
-	then doing one logs the work and drops the plan, and selling a tree drops its plans`, func(t *testing.T) {
+	t.Run(`Given a transplant planned for a juniper and an olive and a pruning of the olive,
+	when they are listed, edited, done for the juniper and the olive is sold,
+	then each done tree gets its work, the rest stay pending and selling a tree drops it from its plans`, func(t *testing.T) {
 		t.Parallel()
 		w := newCareWorld(t)
 		works := postgres.NewWorkRepository(w.pool, tracer())
 		planned := postgres.NewPlannedWorkRepository(w.pool, tracer())
 		trees := postgres.NewTreeRepository(w.pool, tracer())
-		transplant := fixtures.PlannedWorkBuilder{ID: new(uuid.New()), OwnerID: &w.owner, TreeID: new(w.bigJuniper.ID()), DueOn: new("2027-03-10")}.Build()
+		both := sorted(w.bigJuniper.ID(), w.olive1.ID())
+		transplant := fixtures.PlannedWorkBuilder{ID: new(uuid.New()), OwnerID: &w.owner, TreeIDs: &both, DueOn: new("2027-03-10")}.Build()
 		pruning := fixtures.PlannedWorkBuilder{
 			ID: new(uuid.New()), OwnerID: &w.owner, TreeID: new(w.olive1.ID()), Kind: new(work.StructuralPruning), DueOn: new("2027-02-01"),
 		}.Build()
 		require.NoError(t, planned.Add(t.Context(), transplant))
 		require.NoError(t, planned.Add(t.Context(), pruning))
-		lost := fixtures.PlannedWorkBuilder{ID: new(uuid.New()), OwnerID: &w.owner, TreeID: new(uuid.New())}.Build()
+		lost := fixtures.PlannedWorkBuilder{ID: new(uuid.New()), OwnerID: &w.owner, TreeIDs: &[]uuid.UUID{w.olive1.ID(), uuid.New()}}.Build()
 		require.ErrorIs(t, planned.Add(t.Context(), lost), work.ErrInvalidTree)
+		_, err := planned.FindByID(t.Context(), lost.ID())
+		require.ErrorIs(t, err, work.ErrPlannedNotFound)
 
 		all, err := planned.FindByOwner(t.Context(), w.owner, uuid.Nil)
 		require.NoError(t, err)
 		require.Len(t, all, 2)
 		require.Equal(t, pruning.ID(), all[0].ID())
+		require.Equal(t, both, all[1].TreeIDs())
 		juniper, err := planned.FindByOwner(t.Context(), w.owner, w.bigJuniper.ID())
 		require.NoError(t, err)
 		require.Len(t, juniper, 1)
 		require.Equal(t, transplant.Details(), juniper[0].Details())
+		olive, err := planned.FindByOwner(t.Context(), w.owner, w.olive1.ID())
+		require.NoError(t, err)
+		require.Len(t, olive, 2)
+
+		details := pruning.Details()
+		require.NoError(t, pruning.Update(&details, both, details.On, fixtures.CreatedAt))
+		require.NoError(t, planned.Update(t.Context(), pruning))
+		found, err := planned.FindByID(t.Context(), pruning.ID())
+		require.NoError(t, err)
+		require.Equal(t, both, found.TreeIDs())
+		require.NoError(t, pruning.Update(&details, []uuid.UUID{w.olive1.ID()}, details.On, fixtures.CreatedAt))
+		require.NoError(t, planned.Update(t.Context(), pruning))
 
 		to := fixtures.WorkDetailsBuilder{On: new("2027-03-20")}.Build().On
 		require.NoError(t, transplant.Postpone(to, to, fixtures.CreatedAt))
 		require.NoError(t, planned.Update(t.Context(), transplant))
-		found, err := planned.FindByID(t.Context(), transplant.ID())
+		found, err = planned.FindByID(t.Context(), transplant.ID())
 		require.NoError(t, err)
 		require.Equal(t, "2027-03-20", found.DueOn().String())
 
 		doneOn := fixtures.WorkDetailsBuilder{On: new("2026-12-01")}.Build().On
-		done, err := found.Do(uuid.New(), doneOn, doneOn, fixtures.CreatedAt)
+		done, err := found.Do([]uuid.UUID{w.bigJuniper.ID()}, uuid.New, doneOn, doneOn, fixtures.CreatedAt)
 		require.NoError(t, err)
 		require.NoError(t, planned.Complete(t.Context(), found, done))
-		_, err = planned.FindByID(t.Context(), transplant.ID())
-		require.ErrorIs(t, err, work.ErrPlannedNotFound)
-		logged, err := works.FindByID(t.Context(), done.ID())
+		pending, err := planned.FindByID(t.Context(), transplant.ID())
+		require.NoError(t, err)
+		require.Equal(t, []uuid.UUID{w.olive1.ID()}, pending.TreeIDs())
+		logged, err := works.FindByID(t.Context(), done[0].ID())
 		require.NoError(t, err)
 		require.Equal(t, work.Transplant, logged.Details().Kind)
-		require.ErrorIs(t, planned.Complete(t.Context(), found, done), work.ErrPlannedNotFound)
+		require.Equal(t, w.bigJuniper.ID(), logged.TreeID())
 
-		details := w.olive1.Details()
-		details.Status = tree.Sold
-		require.NoError(t, w.olive1.Update(&details, fixtures.CreatedAt))
+		treeDetails := w.olive1.Details()
+		treeDetails.Status = tree.Sold
+		require.NoError(t, w.olive1.Update(&treeDetails, fixtures.CreatedAt))
 		require.NoError(t, trees.Update(t.Context(), w.olive1))
 		_, err = planned.FindByID(t.Context(), pruning.ID())
 		require.ErrorIs(t, err, work.ErrPlannedNotFound)
+		_, err = planned.FindByID(t.Context(), transplant.ID())
+		require.ErrorIs(t, err, work.ErrPlannedNotFound)
+		rest, err := pending.Do(nil, uuid.New, doneOn, doneOn, fixtures.CreatedAt)
+		require.NoError(t, err)
+		require.ErrorIs(t, planned.Complete(t.Context(), pending, rest), work.ErrPlannedNotFound)
 
 		require.NoError(t, trees.Delete(t.Context(), w.bigJuniper.ID()))
-		_, err = works.FindByID(t.Context(), done.ID())
+		_, err = works.FindByID(t.Context(), done[0].ID())
 		require.ErrorIs(t, err, work.ErrNotFound)
 		require.ErrorIs(t, planned.Delete(t.Context(), pruning.ID()), work.ErrPlannedNotFound)
+	})
+	t.Run(`Given a pruning planned for a juniper and an olive,
+	when the juniper is deleted,
+	then the plan stays for the olive, and it goes away with the olive`, func(t *testing.T) {
+		t.Parallel()
+		w := newCareWorld(t)
+		planned := postgres.NewPlannedWorkRepository(w.pool, tracer())
+		trees := postgres.NewTreeRepository(w.pool, tracer())
+		both := sorted(w.bigJuniper.ID(), w.olive1.ID())
+		pruning := fixtures.PlannedWorkBuilder{ID: new(uuid.New()), OwnerID: &w.owner, TreeIDs: &both, DueOn: new("2027-02-01")}.Build()
+		require.NoError(t, planned.Add(t.Context(), pruning))
+
+		require.NoError(t, trees.Delete(t.Context(), w.bigJuniper.ID()))
+		found, err := planned.FindByID(t.Context(), pruning.ID())
+		require.NoError(t, err)
+		require.Equal(t, []uuid.UUID{w.olive1.ID()}, found.TreeIDs())
+
+		require.NoError(t, trees.Delete(t.Context(), w.olive1.ID()))
+		_, err = planned.FindByID(t.Context(), pruning.ID())
+		require.ErrorIs(t, err, work.ErrPlannedNotFound)
+		require.ErrorIs(t, trees.Delete(t.Context(), w.olive1.ID()), tree.ErrNotFound)
 	})
 }

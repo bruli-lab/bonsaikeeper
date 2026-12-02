@@ -716,7 +716,6 @@
   "works.back": "Torna a l'historial",
   "works.back_agenda": "Torna a l'agenda",
   "works.chip": "Treball",
-  "works.choose_tree": "Tria l'arbre",
   "works.choose_kind": "Tria el tipus",
   "works.field.kind": "Tipus de treball",
   "works.field.done_on": "Data en què l'has fet",
@@ -785,5 +784,14 @@
   "trees.upcoming": "Properes feines",
   "trees.upcoming_empty": "No hi ha cap aplicació ni cap treball previst per a aquest arbre.",
   "trees.history_empty": "Encara no hi ha res a l'historial d'aquest arbre.",
-  "trees.history_all": "Mostra-ho tot (%d)"
+  "trees.history_all": "Mostra-ho tot (%d)",
+  "works.done_dialog_title": "Quins arbres has fet?",
+  "works.do": "Registra-ho",
+  "works.done_trees_hint": "Es registra un treball per a cada arbre marcat. Els que desmarquis queden pendents amb la mateixa data.",
+  "works.done_trees_none": "Marca'n almenys un, o ajorna'l si avui no l'has fet.",
+  "works.plan_trees_hint": "Pots marcar-ne més d'un: quan el facis, triaràs quins has fet i la resta quedaran pendents.",
+  "works.log_trees_hint": "Es registra un treball per a cada arbre marcat.",
+  "works.no_trees": "No hi ha cap arbre per triar.",
+  "error.work.no_trees": "Marca almenys un arbre.",
+  "error.work.tree_not_planned": "Aquest arbre no és del treball planificat."
 }

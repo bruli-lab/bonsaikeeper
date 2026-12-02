@@ -259,7 +259,7 @@ func byTree(views []app.WorkView, treeID uuid.UUID) []app.WorkView {
 	}
 	out := []app.WorkView{}
 	for _, v := range views {
-		if v.Tree.ID == treeID {
+		if v.Includes(treeID) {
 			out = append(out, v)
 		}
 	}

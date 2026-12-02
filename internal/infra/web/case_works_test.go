@@ -13,11 +13,11 @@ import (
 
 var (
 	plannedInspection = app.WorkView{
-		ID: uuid.MustParse("5c5c5c5c-0000-4000-8000-000000000010"), Tree: pomegranateRef, CaseID: openCase.ID, Kind: "inspection", On: "2027-03-01",
+		ID: uuid.MustParse("5c5c5c5c-0000-4000-8000-000000000010"), Trees: []app.NamedRef{pomegranateRef}, CaseID: openCase.ID, Kind: "inspection", On: "2027-03-01",
 		Notes: "Are the tips still yellow?", Planned: true,
 	}
 	doneInspection = app.WorkView{
-		ID: uuid.MustParse("5c5c5c5c-0000-4000-8000-000000000011"), Tree: pomegranateRef, CaseID: openCase.ID, Kind: "inspection", On: "2026-11-20",
+		ID: uuid.MustParse("5c5c5c5c-0000-4000-8000-000000000011"), Trees: []app.NamedRef{pomegranateRef}, CaseID: openCase.ID, Kind: "inspection", On: "2026-11-20",
 	}
 )
 
@@ -29,7 +29,7 @@ func withCaseWorks(o *envOptions) {
 }
 
 func inspectionForm(caseID string) url.Values {
-	return url.Values{"case": {caseID}, "back": {"case"}, "tree": {balconyPomegranate.ID.String()}, "kind": {"inspection"}, "on": {"2027-03-01"}}
+	return url.Values{"case": {caseID}, "back": {"case"}, "trees": {balconyPomegranate.ID.String()}, "kind": {"inspection"}, "on": {"2027-03-01"}}
 }
 
 func TestHandler_CaseWorks(t *testing.T) {
@@ -98,8 +98,8 @@ func TestHandler_NewCaseWorkForm(t *testing.T) {
 			require.Contains(t, resp.Body, `<input type="hidden" name="case" value="`+openCase.ID.String()+`">`)
 			require.Contains(t, resp.Body, `<input type="hidden" name="back" value="case">`)
 			require.Contains(t, resp.Body, `<option value="inspection" selected>Inspecció</option>`)
-			require.Contains(t, resp.Body, `<option value="`+balconyPomegranate.ID.String()+`" selected>`)
-			require.NotContains(t, resp.Body, `<option value="`+deadPine.ID.String()+`"`)
+			require.Contains(t, resp.Body, `value="`+balconyPomegranate.ID.String()+`" checked>`)
+			require.NotContains(t, resp.Body, `value="`+deadPine.ID.String()+`"`)
 			require.Contains(t, resp.Body, `href="/health/`+openCase.ID.String()+`#works"`)
 		})
 	}

@@ -98,6 +98,8 @@ var formErrors = []struct {
 	{err: health.ErrProblemNameInUse, key: "error.problem.name_in_use"},
 	{err: health.ErrProblemInUse, key: "error.problem.in_use"},
 	{err: work.ErrInvalidTree, key: "error.work.tree"},
+	{err: work.ErrNoTrees, key: "error.work.no_trees"},
+	{err: work.ErrTreeNotPlanned, key: "error.work.tree_not_planned"},
 	{err: work.ErrInactiveTree, key: "error.work.inactive_tree"},
 	{err: work.ErrInvalidKind, key: "error.work.kind"},
 	{err: work.ErrInvalidDoneOn, key: "error.work.done_on"},

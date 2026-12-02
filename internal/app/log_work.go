@@ -16,7 +16,6 @@ import (
 const LogWorkCmdName = "log_work"
 
 type LogWorkCmd struct {
-	ID      uuid.UUID
 	OwnerID uuid.UUID
 	CaseID  uuid.UUID
 	Input   WorkInput
@@ -39,30 +38,35 @@ func (l *LogWork) Handle(ctx context.Context, cmd cqs.Command) ([]event.Event, e
 	if !ok {
 		return nil, recordError(span, cqs.NewInvalidCommandError(LogWorkCmdName, cmd.Name()))
 	}
-	span.SetAttributes(
-		attribute.String("work.id", co.ID.String()), attribute.String("tree.id", co.Input.TreeID.String()), attribute.String("user.id", co.OwnerID.String()),
-	)
+	treeIDs := uniqueTrees(co.Input.TreeIDs)
+	span.SetAttributes(attribute.Int("work.trees", len(treeIDs)), attribute.String("user.id", co.OwnerID.String()))
 	details, err := co.Input.parse(work.ErrInvalidDoneOn)
 	if err != nil {
 		return nil, recordError(span, err)
 	}
-	if _, err = l.writer.ownTree(ctx, co.Input.TreeID, co.OwnerID); err != nil {
+	if err = l.writer.ownTrees(ctx, treeIDs, co.OwnerID, false); err != nil {
 		return nil, recordError(span, err)
 	}
-	if err = l.writer.checkCase(ctx, co.CaseID, co.OwnerID, co.Input.TreeID); err != nil {
+	if err = l.writer.checkCase(ctx, co.CaseID, co.OwnerID, treeIDs); err != nil {
 		return nil, recordError(span, err)
 	}
 	today, now, err := l.writer.today(ctx, co.OwnerID, co.At)
 	if err != nil {
 		return nil, recordError(span, err)
 	}
-	w, err := work.NewWork(co.ID, co.OwnerID, co.Input.TreeID, &details, today, now)
-	if err != nil {
-		return nil, recordError(span, err)
+	works := make([]*work.Work, 0, len(treeIDs))
+	for _, treeID := range treeIDs {
+		w, err := work.NewWork(uuid.New(), co.OwnerID, treeID, &details, today, now)
+		if err != nil {
+			return nil, recordError(span, err)
+		}
+		w.LinkCase(co.CaseID)
+		works = append(works, w)
 	}
-	w.LinkCase(co.CaseID)
-	if err = l.writer.works.Add(ctx, w); err != nil {
-		return nil, recordError(span, err)
+	for _, w := range works {
+		if err = l.writer.works.Add(ctx, w); err != nil {
+			return nil, recordError(span, err)
+		}
 	}
 	span.SetStatus(codes.Ok, "work logged")
 	return nil, nil

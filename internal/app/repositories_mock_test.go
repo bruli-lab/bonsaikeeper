@@ -4276,7 +4276,7 @@ var _ app.PlannedWorkRepository = &PlannedWorkRepositoryMock{}
 //			AddFunc: func(ctx context.Context, p *work.Planned) error {
 //				panic("mock out the Add method")
 //			},
-//			CompleteFunc: func(ctx context.Context, p *work.Planned, w *work.Work) error {
+//			CompleteFunc: func(ctx context.Context, p *work.Planned, works []*work.Work) error {
 //				panic("mock out the Complete method")
 //			},
 //			DeleteFunc: func(ctx context.Context, id uuid.UUID) error {
@@ -4302,7 +4302,7 @@ type PlannedWorkRepositoryMock struct {
 	AddFunc func(ctx context.Context, p *work.Planned) error
 
 	// CompleteFunc mocks the Complete method.
-	CompleteFunc func(ctx context.Context, p *work.Planned, w *work.Work) error
+	CompleteFunc func(ctx context.Context, p *work.Planned, works []*work.Work) error
 
 	// DeleteFunc mocks the Delete method.
 	DeleteFunc func(ctx context.Context, id uuid.UUID) error
@@ -4331,8 +4331,8 @@ type PlannedWorkRepositoryMock struct {
 			Ctx context.Context
 			// P is the p argument value.
 			P *work.Planned
-			// W is the w argument value.
-			W *work.Work
+			// Works is the works argument value.
+			Works []*work.Work
 		}
 		// Delete holds details about calls to the Delete method.
 		Delete []struct {
@@ -4410,23 +4410,23 @@ func (mock *PlannedWorkRepositoryMock) AddCalls() []struct {
 }
 
 // Complete calls CompleteFunc.
-func (mock *PlannedWorkRepositoryMock) Complete(ctx context.Context, p *work.Planned, w *work.Work) error {
+func (mock *PlannedWorkRepositoryMock) Complete(ctx context.Context, p *work.Planned, works []*work.Work) error {
 	if mock.CompleteFunc == nil {
 		panic("PlannedWorkRepositoryMock.CompleteFunc: method is nil but PlannedWorkRepository.Complete was just called")
 	}
 	callInfo := struct {
-		Ctx context.Context
-		P   *work.Planned
-		W   *work.Work
+		Ctx   context.Context
+		P     *work.Planned
+		Works []*work.Work
 	}{
-		Ctx: ctx,
-		P:   p,
-		W:   w,
+		Ctx:   ctx,
+		P:     p,
+		Works: works,
 	}
 	mock.lockComplete.Lock()
 	mock.calls.Complete = append(mock.calls.Complete, callInfo)
 	mock.lockComplete.Unlock()
-	return mock.CompleteFunc(ctx, p, w)
+	return mock.CompleteFunc(ctx, p, works)
 }
 
 // CompleteCalls gets all the calls that were made to Complete.
@@ -4434,14 +4434,14 @@ func (mock *PlannedWorkRepositoryMock) Complete(ctx context.Context, p *work.Pla
 //
 //	len(mockedPlannedWorkRepository.CompleteCalls())
 func (mock *PlannedWorkRepositoryMock) CompleteCalls() []struct {
-	Ctx context.Context
-	P   *work.Planned
-	W   *work.Work
+	Ctx   context.Context
+	P     *work.Planned
+	Works []*work.Work
 } {
 	var calls []struct {
-		Ctx context.Context
-		P   *work.Planned
-		W   *work.Work
+		Ctx   context.Context
+		P     *work.Planned
+		Works []*work.Work
 	}
 	mock.lockComplete.RLock()
 	calls = mock.calls.Complete

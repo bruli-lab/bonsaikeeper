@@ -4,7 +4,6 @@ import (
 	"context"
 	"time"
 
-	"github.com/bruli-lab/bonsaiKeeper/internal/domain/tree"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/work"
 	"github.com/bruli-lab/go-core/cqs"
 	"github.com/bruli-lab/go-core/event"
@@ -41,27 +40,23 @@ func (p *PlanWork) Handle(ctx context.Context, cmd cqs.Command) ([]event.Event, 
 		return nil, recordError(span, cqs.NewInvalidCommandError(PlanWorkCmdName, cmd.Name()))
 	}
 	span.SetAttributes(
-		attribute.String("planned_work.id", co.ID.String()), attribute.String("tree.id", co.Input.TreeID.String()), attribute.String("user.id", co.OwnerID.String()),
+		attribute.String("planned_work.id", co.ID.String()), attribute.Int("planned_work.trees", len(co.Input.TreeIDs)), attribute.String("user.id", co.OwnerID.String()),
 	)
 	details, err := co.Input.parse(work.ErrInvalidDueOn)
 	if err != nil {
 		return nil, recordError(span, err)
 	}
-	t, err := p.writer.ownTree(ctx, co.Input.TreeID, co.OwnerID)
-	if err != nil {
+	if err = p.writer.ownTrees(ctx, co.Input.TreeIDs, co.OwnerID, true); err != nil {
 		return nil, recordError(span, err)
 	}
-	if t.Details().Status != tree.Active {
-		return nil, recordError(span, work.ErrInactiveTree)
-	}
-	if err = p.writer.checkCase(ctx, co.CaseID, co.OwnerID, co.Input.TreeID); err != nil {
+	if err = p.writer.checkCase(ctx, co.CaseID, co.OwnerID, co.Input.TreeIDs); err != nil {
 		return nil, recordError(span, err)
 	}
 	today, now, err := p.writer.today(ctx, co.OwnerID, co.At)
 	if err != nil {
 		return nil, recordError(span, err)
 	}
-	planned, err := work.NewPlanned(co.ID, co.OwnerID, co.Input.TreeID, &details, today, now)
+	planned, err := work.NewPlanned(co.ID, co.OwnerID, co.Input.TreeIDs, &details, today, now)
 	if err != nil {
 		return nil, recordError(span, err)
 	}

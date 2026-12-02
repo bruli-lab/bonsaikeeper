@@ -20,7 +20,8 @@ import (
 
 const (
 	workColumns    = "id, owner_id, tree_id, kind, done_on, notes, created_at, updated_at, case_id"
-	plannedColumns = "id, owner_id, tree_id, kind, due_on, notes, created_at, updated_at, case_id"
+	plannedColumns = `p.id, p.owner_id, ARRAY(SELECT tree_id FROM planned_work_trees WHERE planned_work_id = p.id ORDER BY tree_id),
+		p.kind, p.due_on, p.notes, p.created_at, p.updated_at, p.case_id`
 )
 
 type WorkRepository struct {
@@ -113,7 +114,7 @@ func NewPlannedWorkRepository(pool *pgxpool.Pool, tracer trace.Tracer) *PlannedW
 func (r *PlannedWorkRepository) FindByID(ctx context.Context, id uuid.UUID) (*work.Planned, error) {
 	ctx, span := r.tracer.Start(ctx, "PlannedWorkRepository.FindByID", trace.WithAttributes(attribute.String("planned_work.id", id.String())))
 	defer span.End()
-	p, err := scanPlanned(r.pool.QueryRow(ctx, "SELECT "+plannedColumns+" FROM planned_works WHERE id = $1", id))
+	p, err := scanPlanned(r.pool.QueryRow(ctx, "SELECT "+plannedColumns+" FROM planned_works p WHERE p.id = $1", id))
 	if err != nil {
 		return nil, recordError(span, err)
 	}
@@ -125,8 +126,9 @@ func (r *PlannedWorkRepository) FindByOwner(ctx context.Context, ownerID, treeID
 	ctx, span := r.tracer.Start(ctx, "PlannedWorkRepository.FindByOwner",
 		trace.WithAttributes(attribute.String("user.id", ownerID.String()), attribute.String("tree.id", treeID.String())))
 	defer span.End()
-	rows, err := r.pool.Query(ctx, "SELECT "+plannedColumns+` FROM planned_works WHERE owner_id = $1 AND ($2::uuid IS NULL OR tree_id = $2)
-		ORDER BY due_on, created_at, id`, ownerID, nullableID(treeID))
+	rows, err := r.pool.Query(ctx, "SELECT "+plannedColumns+` FROM planned_works p WHERE p.owner_id = $1
+		AND ($2::uuid IS NULL OR EXISTS (SELECT 1 FROM planned_work_trees pt WHERE pt.planned_work_id = p.id AND pt.tree_id = $2))
+		ORDER BY p.due_on, p.created_at, p.id`, ownerID, nullableID(treeID))
 	if err != nil {
 		return nil, recordError(span, fmt.Errorf("failed to list planned works: %w", err))
 	}
@@ -143,10 +145,17 @@ func (r *PlannedWorkRepository) Add(ctx context.Context, p *work.Planned) error 
 	ctx, span := r.tracer.Start(ctx, "PlannedWorkRepository.Add", trace.WithAttributes(attribute.String("planned_work.id", p.ID().String())))
 	defer span.End()
 	d := p.Details()
-	_, err := r.pool.Exec(ctx, "INSERT INTO planned_works ("+plannedColumns+") VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)",
-		p.ID(), p.OwnerID(), p.TreeID(), d.Kind.String(), d.On.Time(), d.Notes.String(), p.CreatedAt(), p.UpdatedAt(), nullableID(p.CaseID()))
+	err := pgx.BeginFunc(ctx, r.pool, func(tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `INSERT INTO planned_works (id, owner_id, kind, due_on, notes, created_at, updated_at, case_id)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+			p.ID(), p.OwnerID(), d.Kind.String(), d.On.Time(), d.Notes.String(), p.CreatedAt(), p.UpdatedAt(), nullableID(p.CaseID()))
+		if err != nil {
+			return workWriteError(err)
+		}
+		return insertPlannedTrees(ctx, tx, p)
+	})
 	if err != nil {
-		return recordError(span, workWriteError(err))
+		return recordError(span, err)
 	}
 	span.SetStatus(codes.Ok, "planned work added")
 	return nil
@@ -155,14 +164,9 @@ func (r *PlannedWorkRepository) Add(ctx context.Context, p *work.Planned) error 
 func (r *PlannedWorkRepository) Update(ctx context.Context, p *work.Planned) error {
 	ctx, span := r.tracer.Start(ctx, "PlannedWorkRepository.Update", trace.WithAttributes(attribute.String("planned_work.id", p.ID().String())))
 	defer span.End()
-	d := p.Details()
-	tag, err := r.pool.Exec(ctx, "UPDATE planned_works SET kind = $2, due_on = $3, notes = $4, updated_at = $5 WHERE id = $1",
-		p.ID(), d.Kind.String(), d.On.Time(), d.Notes.String(), p.UpdatedAt())
+	err := pgx.BeginFunc(ctx, r.pool, func(tx pgx.Tx) error { return updatePlanned(ctx, tx, p) })
 	if err != nil {
-		return recordError(span, workWriteError(err))
-	}
-	if tag.RowsAffected() == 0 {
-		return recordError(span, work.ErrPlannedNotFound)
+		return recordError(span, err)
 	}
 	span.SetStatus(codes.Ok, "planned work updated")
 	return nil
@@ -178,20 +182,63 @@ func (r *PlannedWorkRepository) Delete(ctx context.Context, id uuid.UUID) error 
 	return nil
 }
 
-func (r *PlannedWorkRepository) Complete(ctx context.Context, p *work.Planned, w *work.Work) error {
+func (r *PlannedWorkRepository) Complete(ctx context.Context, p *work.Planned, works []*work.Work) error {
 	ctx, span := r.tracer.Start(ctx, "PlannedWorkRepository.Complete",
-		trace.WithAttributes(attribute.String("planned_work.id", p.ID().String()), attribute.String("work.id", w.ID().String())))
+		trace.WithAttributes(attribute.String("planned_work.id", p.ID().String()), attribute.Int("works.count", len(works))))
 	defer span.End()
 	err := pgx.BeginFunc(ctx, r.pool, func(tx pgx.Tx) error {
-		if err := deletePlanned(ctx, tx, p.ID()); err != nil {
+		if p.Finished() {
+			if err := deletePlanned(ctx, tx, p.ID()); err != nil {
+				return err
+			}
+		} else if err := updatePlanned(ctx, tx, p); err != nil {
 			return err
 		}
-		return insertWork(ctx, tx, w)
+		for _, w := range works {
+			if err := insertWork(ctx, tx, w); err != nil {
+				return err
+			}
+		}
+		return nil
 	})
 	if err != nil {
 		return recordError(span, err)
 	}
 	span.SetStatus(codes.Ok, "planned work done")
+	return nil
+}
+
+func updatePlanned(ctx context.Context, tx pgx.Tx, p *work.Planned) error {
+	d := p.Details()
+	tag, err := tx.Exec(ctx, "UPDATE planned_works SET kind = $2, due_on = $3, notes = $4, updated_at = $5 WHERE id = $1",
+		p.ID(), d.Kind.String(), d.On.Time(), d.Notes.String(), p.UpdatedAt())
+	if err != nil {
+		return workWriteError(err)
+	}
+	if tag.RowsAffected() == 0 {
+		return work.ErrPlannedNotFound
+	}
+	if _, err := tx.Exec(ctx, "DELETE FROM planned_work_trees WHERE planned_work_id = $1", p.ID()); err != nil {
+		return fmt.Errorf("failed to replace the trees of the planned work: %w", err)
+	}
+	return insertPlannedTrees(ctx, tx, p)
+}
+
+func insertPlannedTrees(ctx context.Context, tx pgx.Tx, p *work.Planned) error {
+	for _, treeID := range p.TreeIDs() {
+		if _, err := tx.Exec(ctx, "INSERT INTO planned_work_trees (planned_work_id, tree_id) VALUES ($1, $2)", p.ID(), treeID); err != nil {
+			return workWriteError(err)
+		}
+	}
+	return nil
+}
+
+func deleteEmptyPlans(ctx context.Context, tx pgx.Tx, ownerID uuid.UUID) error {
+	_, err := tx.Exec(ctx, `DELETE FROM planned_works p WHERE p.owner_id = $1
+		AND NOT EXISTS (SELECT 1 FROM planned_work_trees pt WHERE pt.planned_work_id = p.id)`, ownerID)
+	if err != nil {
+		return fmt.Errorf("failed to delete the planned works without trees: %w", err)
+	}
 	return nil
 }
 
@@ -220,7 +267,7 @@ func workWriteError(err error) error {
 	var pgErr *pgconn.PgError
 	if errors.As(err, &pgErr) && pgErr.Code == foreignKeyViolation {
 		switch pgErr.ConstraintName {
-		case "tree_works_tree_id_fkey", "planned_works_tree_id_fkey":
+		case "tree_works_tree_id_fkey", "planned_work_trees_tree_id_fkey":
 			return work.ErrInvalidTree
 		case "tree_works_case_id_fkey", "planned_works_case_id_fkey":
 			return health.ErrCaseNotFound
@@ -229,14 +276,17 @@ func workWriteError(err error) error {
 	return fmt.Errorf("failed to write work: %w", err)
 }
 
-func scanWorkData(row pgx.Row, notFound error) (*work.WorkData, error) {
+func scanWorkData(row pgx.Row, notFound error, trees any) (*work.WorkData, error) {
 	var (
 		d          work.WorkData
 		kind, text string
 		on         time.Time
 		caseID     *uuid.UUID
 	)
-	err := row.Scan(&d.ID, &d.OwnerID, &d.TreeID, &kind, &on, &text, &d.CreatedAt, &d.UpdatedAt, &caseID)
+	if trees == nil {
+		trees = &d.TreeID
+	}
+	err := row.Scan(&d.ID, &d.OwnerID, trees, &kind, &on, &text, &d.CreatedAt, &d.UpdatedAt, &caseID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, notFound
 	}
@@ -257,7 +307,7 @@ func scanWorkData(row pgx.Row, notFound error) (*work.WorkData, error) {
 }
 
 func scanWork(row pgx.Row) (*work.Work, error) {
-	d, err := scanWorkData(row, work.ErrNotFound)
+	d, err := scanWorkData(row, work.ErrNotFound, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -265,11 +315,12 @@ func scanWork(row pgx.Row) (*work.Work, error) {
 }
 
 func scanPlanned(row pgx.Row) (*work.Planned, error) {
-	d, err := scanWorkData(row, work.ErrPlannedNotFound)
+	var trees []uuid.UUID
+	d, err := scanWorkData(row, work.ErrPlannedNotFound, &trees)
 	if err != nil {
 		return nil, err
 	}
 	return work.RestorePlanned(&work.PlannedData{
-		ID: d.ID, OwnerID: d.OwnerID, TreeID: d.TreeID, CaseID: d.CaseID, Details: d.Details, CreatedAt: d.CreatedAt, UpdatedAt: d.UpdatedAt,
+		ID: d.ID, OwnerID: d.OwnerID, TreeIDs: trees, CaseID: d.CaseID, Details: d.Details, CreatedAt: d.CreatedAt, UpdatedAt: d.UpdatedAt,
 	}), nil
 }

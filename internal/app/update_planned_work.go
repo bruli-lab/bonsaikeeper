@@ -47,11 +47,25 @@ func (u *UpdatePlannedWork) Handle(ctx context.Context, cmd cqs.Command) ([]even
 	if err != nil {
 		return nil, recordError(span, err)
 	}
+	added := make([]uuid.UUID, 0, len(co.Input.TreeIDs))
+	for _, treeID := range co.Input.TreeIDs {
+		if !p.Includes(treeID) {
+			added = append(added, treeID)
+		}
+	}
+	if len(added) > 0 {
+		if err = u.writer.ownTrees(ctx, added, co.OwnerID, true); err != nil {
+			return nil, recordError(span, err)
+		}
+	}
+	if err = u.writer.checkCase(ctx, p.CaseID(), co.OwnerID, added); err != nil {
+		return nil, recordError(span, err)
+	}
 	today, now, err := u.writer.today(ctx, co.OwnerID, co.At)
 	if err != nil {
 		return nil, recordError(span, err)
 	}
-	if err = p.Update(&details, today, now); err != nil {
+	if err = p.Update(&details, co.Input.TreeIDs, today, now); err != nil {
 		return nil, recordError(span, err)
 	}
 	if err = u.writer.planned.Update(ctx, p); err != nil {
@@ -61,6 +75,8 @@ func (u *UpdatePlannedWork) Handle(ctx context.Context, cmd cqs.Command) ([]even
 	return nil, nil
 }
 
-func NewUpdatePlannedWork(users UserRepository, planned PlannedWorkRepository, tracer trace.Tracer) *UpdatePlannedWork {
-	return &UpdatePlannedWork{writer: workWriter{users: users, planned: planned}, tracer: tracer}
+func NewUpdatePlannedWork(
+	users UserRepository, trees TreeRepository, cases CaseRepository, planned PlannedWorkRepository, tracer trace.Tracer,
+) *UpdatePlannedWork {
+	return &UpdatePlannedWork{writer: workWriter{users: users, trees: trees, cases: cases, planned: planned}, tracer: tracer}
 }
