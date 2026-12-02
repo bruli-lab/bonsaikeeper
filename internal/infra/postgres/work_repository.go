@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/care"
+	"github.com/bruli-lab/bonsaiKeeper/internal/domain/health"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/work"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -18,8 +19,8 @@ import (
 )
 
 const (
-	workColumns    = "id, owner_id, tree_id, kind, done_on, notes, created_at, updated_at"
-	plannedColumns = "id, owner_id, tree_id, kind, due_on, notes, created_at, updated_at"
+	workColumns    = "id, owner_id, tree_id, kind, done_on, notes, created_at, updated_at, case_id"
+	plannedColumns = "id, owner_id, tree_id, kind, due_on, notes, created_at, updated_at, case_id"
 )
 
 type WorkRepository struct {
@@ -142,8 +143,8 @@ func (r *PlannedWorkRepository) Add(ctx context.Context, p *work.Planned) error 
 	ctx, span := r.tracer.Start(ctx, "PlannedWorkRepository.Add", trace.WithAttributes(attribute.String("planned_work.id", p.ID().String())))
 	defer span.End()
 	d := p.Details()
-	_, err := r.pool.Exec(ctx, "INSERT INTO planned_works ("+plannedColumns+") VALUES ($1, $2, $3, $4, $5, $6, $7, $8)",
-		p.ID(), p.OwnerID(), p.TreeID(), d.Kind.String(), d.On.Time(), d.Notes.String(), p.CreatedAt(), p.UpdatedAt())
+	_, err := r.pool.Exec(ctx, "INSERT INTO planned_works ("+plannedColumns+") VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)",
+		p.ID(), p.OwnerID(), p.TreeID(), d.Kind.String(), d.On.Time(), d.Notes.String(), p.CreatedAt(), p.UpdatedAt(), nullableID(p.CaseID()))
 	if err != nil {
 		return recordError(span, workWriteError(err))
 	}
@@ -196,8 +197,8 @@ func (r *PlannedWorkRepository) Complete(ctx context.Context, p *work.Planned, w
 
 func insertWork(ctx context.Context, db execer, w *work.Work) error {
 	d := w.Details()
-	_, err := db.Exec(ctx, "INSERT INTO tree_works ("+workColumns+") VALUES ($1, $2, $3, $4, $5, $6, $7, $8)",
-		w.ID(), w.OwnerID(), w.TreeID(), d.Kind.String(), d.On.Time(), d.Notes.String(), w.CreatedAt(), w.UpdatedAt())
+	_, err := db.Exec(ctx, "INSERT INTO tree_works ("+workColumns+") VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)",
+		w.ID(), w.OwnerID(), w.TreeID(), d.Kind.String(), d.On.Time(), d.Notes.String(), w.CreatedAt(), w.UpdatedAt(), nullableID(w.CaseID()))
 	if err != nil {
 		return workWriteError(err)
 	}
@@ -217,9 +218,13 @@ func deletePlanned(ctx context.Context, db execer, id uuid.UUID) error {
 
 func workWriteError(err error) error {
 	var pgErr *pgconn.PgError
-	if errors.As(err, &pgErr) && pgErr.Code == foreignKeyViolation &&
-		(pgErr.ConstraintName == "tree_works_tree_id_fkey" || pgErr.ConstraintName == "planned_works_tree_id_fkey") {
-		return work.ErrInvalidTree
+	if errors.As(err, &pgErr) && pgErr.Code == foreignKeyViolation {
+		switch pgErr.ConstraintName {
+		case "tree_works_tree_id_fkey", "planned_works_tree_id_fkey":
+			return work.ErrInvalidTree
+		case "tree_works_case_id_fkey", "planned_works_case_id_fkey":
+			return health.ErrCaseNotFound
+		}
 	}
 	return fmt.Errorf("failed to write work: %w", err)
 }
@@ -229,8 +234,9 @@ func scanWorkData(row pgx.Row, notFound error) (*work.WorkData, error) {
 		d          work.WorkData
 		kind, text string
 		on         time.Time
+		caseID     *uuid.UUID
 	)
-	err := row.Scan(&d.ID, &d.OwnerID, &d.TreeID, &kind, &on, &text, &d.CreatedAt, &d.UpdatedAt)
+	err := row.Scan(&d.ID, &d.OwnerID, &d.TreeID, &kind, &on, &text, &d.CreatedAt, &d.UpdatedAt, &caseID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, notFound
 	}
@@ -244,6 +250,9 @@ func scanWorkData(row pgx.Row, notFound error) (*work.WorkData, error) {
 		return nil, fmt.Errorf("invalid stored work %s: %w", d.ID, err)
 	}
 	d.Details.On = care.DateOf(on)
+	if caseID != nil {
+		d.CaseID = *caseID
+	}
 	return &d, nil
 }
 
@@ -261,6 +270,6 @@ func scanPlanned(row pgx.Row) (*work.Planned, error) {
 		return nil, err
 	}
 	return work.RestorePlanned(&work.PlannedData{
-		ID: d.ID, OwnerID: d.OwnerID, TreeID: d.TreeID, Details: d.Details, CreatedAt: d.CreatedAt, UpdatedAt: d.UpdatedAt,
+		ID: d.ID, OwnerID: d.OwnerID, TreeID: d.TreeID, CaseID: d.CaseID, Details: d.Details, CreatedAt: d.CreatedAt, UpdatedAt: d.UpdatedAt,
 	}), nil
 }

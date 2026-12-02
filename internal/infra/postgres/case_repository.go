@@ -375,7 +375,13 @@ func syncCaseSteps(ctx context.Context, tx pgx.Tx, c *health.Case) error {
 		if _, err := tx.Exec(ctx, "DELETE FROM care_schedules WHERE case_id = $1", c.ID()); err != nil {
 			return fmt.Errorf("failed to delete the treatment steps: %w", err)
 		}
+		if _, err := tx.Exec(ctx, "DELETE FROM planned_works WHERE case_id = $1", c.ID()); err != nil {
+			return fmt.Errorf("failed to delete the planned works of the case: %w", err)
+		}
 		return nil
+	}
+	if _, err := tx.Exec(ctx, "DELETE FROM planned_works WHERE case_id = $1 AND tree_id <> ALL($2::uuid[])", c.ID(), c.TreeIDs()); err != nil {
+		return fmt.Errorf("failed to update the planned works of the case: %w", err)
 	}
 	_, err := tx.Exec(ctx, `DELETE FROM care_schedule_trees st USING care_schedules s
 		WHERE st.schedule_id = s.id AND s.case_id = $1 AND st.tree_id <> ALL($2::uuid[])`, c.ID(), c.TreeIDs())

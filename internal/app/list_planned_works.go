@@ -15,6 +15,7 @@ const ListPlannedWorksQueryName = "list_planned_works"
 type ListPlannedWorksQuery struct {
 	OwnerID uuid.UUID
 	TreeID  uuid.UUID
+	CaseID  uuid.UUID
 }
 
 func (ListPlannedWorksQuery) Name() string {
@@ -45,6 +46,9 @@ func (l *ListPlannedWorks) Handle(ctx context.Context, query cqs.Query) (any, er
 	}
 	views := make([]WorkView, 0, len(planned))
 	for _, p := range planned {
+		if q.CaseID != uuid.Nil && p.CaseID() != q.CaseID {
+			continue
+		}
 		views = append(views, plannedViewOf(p, names))
 	}
 	span.SetAttributes(attribute.Int("planned_works.count", len(views)))

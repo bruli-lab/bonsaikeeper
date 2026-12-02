@@ -19,6 +19,7 @@ const PlanWorkCmdName = "plan_work"
 type PlanWorkCmd struct {
 	ID      uuid.UUID
 	OwnerID uuid.UUID
+	CaseID  uuid.UUID
 	Input   WorkInput
 	At      time.Time
 }
@@ -53,6 +54,9 @@ func (p *PlanWork) Handle(ctx context.Context, cmd cqs.Command) ([]event.Event, 
 	if t.Details().Status != tree.Active {
 		return nil, recordError(span, work.ErrInactiveTree)
 	}
+	if err = p.writer.checkCase(ctx, co.CaseID, co.OwnerID, co.Input.TreeID); err != nil {
+		return nil, recordError(span, err)
+	}
 	today, now, err := p.writer.today(ctx, co.OwnerID, co.At)
 	if err != nil {
 		return nil, recordError(span, err)
@@ -61,6 +65,7 @@ func (p *PlanWork) Handle(ctx context.Context, cmd cqs.Command) ([]event.Event, 
 	if err != nil {
 		return nil, recordError(span, err)
 	}
+	planned.LinkCase(co.CaseID)
 	if err = p.writer.planned.Add(ctx, planned); err != nil {
 		return nil, recordError(span, err)
 	}
@@ -68,6 +73,6 @@ func (p *PlanWork) Handle(ctx context.Context, cmd cqs.Command) ([]event.Event, 
 	return nil, nil
 }
 
-func NewPlanWork(users UserRepository, trees TreeRepository, planned PlannedWorkRepository, tracer trace.Tracer) *PlanWork {
-	return &PlanWork{writer: workWriter{users: users, trees: trees, planned: planned}, tracer: tracer}
+func NewPlanWork(users UserRepository, trees TreeRepository, cases CaseRepository, planned PlannedWorkRepository, tracer trace.Tracer) *PlanWork {
+	return &PlanWork{writer: workWriter{users: users, trees: trees, cases: cases, planned: planned}, tracer: tracer}
 }

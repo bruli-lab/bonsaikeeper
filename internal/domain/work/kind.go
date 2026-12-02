@@ -14,10 +14,11 @@ const (
 	WiringOff          Kind = "wiring_off"
 	Transplant         Kind = "transplant"
 	Deadwood           Kind = "deadwood"
+	Inspection         Kind = "inspection"
 	Other              Kind = "other"
 )
 
-var Kinds = []Kind{StructuralPruning, MaintenancePruning, Pinching, CandleRemoval, Defoliation, WiringOn, WiringOff, Transplant, Deadwood, Other}
+var Kinds = []Kind{StructuralPruning, MaintenancePruning, Pinching, CandleRemoval, Defoliation, WiringOn, WiringOff, Transplant, Deadwood, Inspection, Other}
 
 func ParseKind(value string) (Kind, error) {
 	k := Kind(value)

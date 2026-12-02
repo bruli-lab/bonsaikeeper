@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/care"
+	"github.com/bruli-lab/bonsaiKeeper/internal/domain/health"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/tree"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/work"
 	"github.com/google/uuid"
@@ -21,6 +22,7 @@ type WorkInput struct {
 type WorkView struct {
 	ID      uuid.UUID
 	Tree    NamedRef
+	CaseID  uuid.UUID
 	Kind    string
 	On      string
 	Notes   string
@@ -46,11 +48,29 @@ func (in *WorkInput) details() (work.Details, error) {
 type workWriter struct {
 	users   UserRepository
 	trees   TreeRepository
+	cases   CaseRepository
 	works   WorkRepository
 	planned PlannedWorkRepository
 }
 
-func (w workWriter) today(ctx context.Context, ownerID uuid.UUID, at time.Time) (care.Date, time.Time, error) {
+func (w *workWriter) checkCase(ctx context.Context, caseID, ownerID, treeID uuid.UUID) error {
+	if caseID == uuid.Nil {
+		return nil
+	}
+	c, err := findOwnCase(ctx, w.cases, caseID, ownerID)
+	if err != nil {
+		return err
+	}
+	if !c.IsOpen() {
+		return health.ErrCaseClosed
+	}
+	if !c.Includes(treeID) {
+		return health.ErrTreeNotInCase
+	}
+	return nil
+}
+
+func (w *workWriter) today(ctx context.Context, ownerID uuid.UUID, at time.Time) (care.Date, time.Time, error) {
 	now, err := ownerNow(ctx, w.users, ownerID, at)
 	if err != nil {
 		return care.Date{}, time.Time{}, err
@@ -58,7 +78,7 @@ func (w workWriter) today(ctx context.Context, ownerID uuid.UUID, at time.Time) 
 	return care.DateOf(now), now, nil
 }
 
-func (w workWriter) ownTree(ctx context.Context, treeID, ownerID uuid.UUID) (*tree.Tree, error) {
+func (w *workWriter) ownTree(ctx context.Context, treeID, ownerID uuid.UUID) (*tree.Tree, error) {
 	t, err := findOwnTree(ctx, w.trees, treeID, ownerID)
 	if errors.Is(err, tree.ErrNotFound) {
 		return nil, work.ErrInvalidTree
@@ -108,18 +128,18 @@ func treeNames(ctx context.Context, trees TreeRepository, ownerID uuid.UUID) (ma
 	return names, nil
 }
 
-func newWorkView(id, treeID uuid.UUID, d *work.Details, names map[uuid.UUID]string, planned bool) WorkView {
+func newWorkView(id, treeID, caseID uuid.UUID, d *work.Details, names map[uuid.UUID]string, planned bool) WorkView {
 	return WorkView{
-		ID: id, Tree: NamedRef{ID: treeID, Name: names[treeID]}, Kind: d.Kind.String(), On: d.On.String(), Notes: d.Notes.String(), Planned: planned,
+		ID: id, Tree: NamedRef{ID: treeID, Name: names[treeID]}, CaseID: caseID, Kind: d.Kind.String(), On: d.On.String(), Notes: d.Notes.String(), Planned: planned,
 	}
 }
 
 func workViewOf(w *work.Work, names map[uuid.UUID]string) WorkView {
 	d := w.Details()
-	return newWorkView(w.ID(), w.TreeID(), &d, names, false)
+	return newWorkView(w.ID(), w.TreeID(), w.CaseID(), &d, names, false)
 }
 
 func plannedViewOf(p *work.Planned, names map[uuid.UUID]string) WorkView {
 	d := p.Details()
-	return newWorkView(p.ID(), p.TreeID(), &d, names, true)
+	return newWorkView(p.ID(), p.TreeID(), p.CaseID(), &d, names, true)
 }

@@ -15,6 +15,7 @@ const ListWorksQueryName = "list_works"
 type ListWorksQuery struct {
 	OwnerID uuid.UUID
 	TreeID  uuid.UUID
+	CaseID  uuid.UUID
 	Kind    string
 }
 
@@ -46,7 +47,7 @@ func (l *ListWorks) Handle(ctx context.Context, query cqs.Query) (any, error) {
 	}
 	views := make([]WorkView, 0, len(works))
 	for _, w := range works {
-		if q.Kind != "" && w.Details().Kind.String() != q.Kind {
+		if (q.Kind != "" && w.Details().Kind.String() != q.Kind) || (q.CaseID != uuid.Nil && w.CaseID() != q.CaseID) {
 			continue
 		}
 		views = append(views, workViewOf(w, names))

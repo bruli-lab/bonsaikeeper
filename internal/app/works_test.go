@@ -158,7 +158,7 @@ func TestLogWork_Handle(t *testing.T) {
 				cmd = c
 			}
 
-			_, err := app.NewLogWork(deps.users, deps.trees, deps.works, tracer()).Handle(t.Context(), cmd)
+			_, err := app.NewLogWork(deps.users, deps.trees, &CaseRepositoryMock{}, deps.works, tracer()).Handle(t.Context(), cmd)
 
 			if tt.expectedErr != nil {
 				requireError(t, tt.expectedErr, err)
@@ -290,7 +290,7 @@ func TestPlanWork_Handle(t *testing.T) {
 				cmd = c
 			}
 
-			_, err := app.NewPlanWork(deps.users, deps.trees, deps.planned, tracer()).Handle(t.Context(), cmd)
+			_, err := app.NewPlanWork(deps.users, deps.trees, &CaseRepositoryMock{}, deps.planned, tracer()).Handle(t.Context(), cmd)
 
 			if tt.expectedErr != nil {
 				requireError(t, tt.expectedErr, err)

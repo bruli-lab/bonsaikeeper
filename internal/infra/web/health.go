@@ -345,13 +345,19 @@ type caseDetailData struct {
 	Section     string
 	Steps       []scheduleCard
 	Treatments  []applicationCard
+	Planned     []workCard
+	Works       []workCard
 	Reuse       []app.TreatmentView
 }
 
 func (d *caseDetailData) setError(message string) { d.Error = message }
 
 func (a *server) casePage(w http.ResponseWriter, r *http.Request) {
-	a.renderCaseDetail(w, r, http.StatusOK, &caseDetailData{Saved: savedMessage(r, caseSavedMessages)})
+	saved := savedMessage(r, caseSavedMessages)
+	if saved == "" {
+		saved = savedMessage(r, workSavedMessages)
+	}
+	a.renderCaseDetail(w, r, http.StatusOK, &caseDetailData{Saved: saved})
 }
 
 func (a *server) renderCaseDetail(w http.ResponseWriter, r *http.Request, status int, data *caseDetailData) {
@@ -700,6 +706,28 @@ func (a *server) problemCommandError(w http.ResponseWriter, r *http.Request, err
 	a.formError(w, r, err, form, func(status int) { a.renderProblemForm(w, r, status, form) })
 }
 
+func (a *server) caseWorks(r *http.Request, v *app.CaseView, data *caseDetailData) error {
+	u, _ := currentUser(r.Context())
+	if v.Open {
+		planned, err := a.listWorks(r, app.ListPlannedWorksQuery{OwnerID: u.ID, CaseID: v.ID})
+		if err != nil {
+			return err
+		}
+		data.Planned = a.workCards(r, planned, backCase)
+	}
+	done, err := a.listWorks(r, app.ListWorksQuery{OwnerID: u.ID, CaseID: v.ID})
+	if err != nil {
+		return err
+	}
+	data.Works = a.workCards(r, done, backCase)
+	for _, cards := range [][]workCard{data.Planned, data.Works} {
+		for i := range cards {
+			cards[i].CaseHref = ""
+		}
+	}
+	return nil
+}
+
 func (a *server) caseTreatment(r *http.Request, v *app.CaseView, data *caseDetailData) error {
 	if v.Open {
 		steps, err := a.listSchedules(r, &app.ListSchedulesQuery{CaseID: v.ID})
@@ -710,6 +738,9 @@ func (a *server) caseTreatment(r *http.Request, v *app.CaseView, data *caseDetai
 		for i := range data.Steps {
 			data.Steps[i].CaseHref = ""
 		}
+	}
+	if err := a.caseWorks(r, v, data); err != nil {
+		return err
 	}
 	applied, err := a.listApplications(r, &app.ListApplicationsQuery{CaseID: v.ID})
 	if err != nil {

@@ -31,6 +31,7 @@ type WorkBuilder struct {
 	ID      *uuid.UUID
 	OwnerID *uuid.UUID
 	TreeID  *uuid.UUID
+	CaseID  *uuid.UUID
 	Kind    *work.Kind
 	DoneOn  *string
 	Notes   *string
@@ -41,6 +42,7 @@ func (b WorkBuilder) Build() *work.Work {
 		ID:        setData(DefaultWorkID, b.ID),
 		OwnerID:   setData(DefaultOwnerID, b.OwnerID),
 		TreeID:    setData(DefaultTreeID, b.TreeID),
+		CaseID:    setData(uuid.Nil, b.CaseID),
 		Details:   WorkDetailsBuilder{Kind: b.Kind, On: b.DoneOn, Notes: b.Notes}.Build(),
 		CreatedAt: CreatedAt,
 		UpdatedAt: CreatedAt,
@@ -51,6 +53,7 @@ type PlannedWorkBuilder struct {
 	ID      *uuid.UUID
 	OwnerID *uuid.UUID
 	TreeID  *uuid.UUID
+	CaseID  *uuid.UUID
 	Kind    *work.Kind
 	DueOn   *string
 	Notes   *string
@@ -61,6 +64,7 @@ func (b PlannedWorkBuilder) Build() *work.Planned {
 		ID:        setData(DefaultPlannedWorkID, b.ID),
 		OwnerID:   setData(DefaultOwnerID, b.OwnerID),
 		TreeID:    setData(DefaultTreeID, b.TreeID),
+		CaseID:    setData(uuid.Nil, b.CaseID),
 		Details:   WorkDetailsBuilder{Kind: new(setData(work.Transplant, b.Kind)), On: new(setData("2027-03-10", b.DueOn)), Notes: b.Notes}.Build(),
 		CreatedAt: CreatedAt,
 		UpdatedAt: CreatedAt,

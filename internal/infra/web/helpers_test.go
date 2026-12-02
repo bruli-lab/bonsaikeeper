@@ -266,11 +266,24 @@ func byTree(views []app.WorkView, treeID uuid.UUID) []app.WorkView {
 	return out
 }
 
+func worksOfCase(views []app.WorkView, caseID uuid.UUID) []app.WorkView {
+	if caseID == uuid.Nil {
+		return views
+	}
+	out := []app.WorkView{}
+	for _, v := range views {
+		if v.CaseID == caseID {
+			out = append(out, v)
+		}
+	}
+	return out
+}
+
 func (o *envOptions) answerWorks(query cqs.Query) (any, error) {
 	switch q := query.(type) {
 	case app.ListWorksQuery:
 		out := []app.WorkView{}
-		for _, v := range byTree(o.works, q.TreeID) {
+		for _, v := range worksOfCase(byTree(o.works, q.TreeID), q.CaseID) {
 			if q.Kind == "" || v.Kind == q.Kind {
 				out = append(out, v)
 			}
@@ -281,7 +294,8 @@ func (o *envOptions) answerWorks(query cqs.Query) (any, error) {
 	case app.FindPlannedWorkQuery:
 		return findView(o.planned, q.ID, func(v app.WorkView) uuid.UUID { return v.ID }, work.ErrPlannedNotFound)
 	}
-	return byTree(o.planned, query.(app.ListPlannedWorksQuery).TreeID), nil
+	q, _ := query.(app.ListPlannedWorksQuery)
+	return worksOfCase(byTree(o.planned, q.TreeID), q.CaseID), nil
 }
 
 func (o *envOptions) answer(query cqs.Query) (any, error) {

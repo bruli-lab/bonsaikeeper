@@ -780,5 +780,18 @@
   "error.work.done_on": "Enter a valid date that is not in the future.",
   "error.work.due_on": "Enter a valid date from today on.",
   "error.work.notes": "The notes are not valid or too long (1,000 characters at most).",
-  "error.work.missing_notes": "For «Other», say in the notes what you did."
+  "error.work.missing_notes": "For «Other», say in the notes what you did.",
+  "works.kind.inspection": "Inspection",
+  "works.case_chip": "Case",
+  "works.back_case": "Back to the case",
+  "works.for_case": "For the case:",
+  "health.works": "Works",
+  "health.log_work": "Log a work",
+  "health.plan_work": "Plan a work",
+  "health.works_hint": "For example, an inspection in spring to see whether it improves. It shows on the agenda and the calendar, and «Done» keeps it in the tree history and here.",
+  "health.works_planned": "Planned",
+  "health.works_planned_empty": "No work planned for this case.",
+  "health.works_done": "Done",
+  "health.works_done_empty": "No work done for this case yet.",
+  "health.close_works_hint": "Its planned works (%d) will be deleted too. The ones done stay."
 }

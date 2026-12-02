@@ -780,5 +780,18 @@
   "error.work.done_on": "Posa una data vàlida que no sigui futura.",
   "error.work.due_on": "Posa una data vàlida a partir d'avui.",
   "error.work.notes": "Les notes no són vàlides o són massa llargues (1.000 caràcters com a màxim).",
-  "error.work.missing_notes": "Per a «Altres», explica a les notes què has fet."
+  "error.work.missing_notes": "Per a «Altres», explica a les notes què has fet.",
+  "works.kind.inspection": "Inspecció",
+  "works.case_chip": "Cas",
+  "works.back_case": "Torna al cas",
+  "works.for_case": "Per al cas:",
+  "health.works": "Treballs",
+  "health.log_work": "Registra un treball",
+  "health.plan_work": "Planifica un treball",
+  "health.works_hint": "Per exemple, una inspecció a la primavera per veure si millora. Surt a l'agenda i al calendari, i quan prems «Fet» queda a l'historial de l'arbre i aquí.",
+  "health.works_planned": "Planificats",
+  "health.works_planned_empty": "Cap treball planificat per a aquest cas.",
+  "health.works_done": "Fets",
+  "health.works_done_empty": "Encara no hi ha cap treball fet per a aquest cas.",
+  "health.close_works_hint": "També s'esborraran els treballs planificats del cas (%d). Els fets es queden."
 }

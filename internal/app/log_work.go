@@ -18,6 +18,7 @@ const LogWorkCmdName = "log_work"
 type LogWorkCmd struct {
 	ID      uuid.UUID
 	OwnerID uuid.UUID
+	CaseID  uuid.UUID
 	Input   WorkInput
 	At      time.Time
 }
@@ -48,6 +49,9 @@ func (l *LogWork) Handle(ctx context.Context, cmd cqs.Command) ([]event.Event, e
 	if _, err = l.writer.ownTree(ctx, co.Input.TreeID, co.OwnerID); err != nil {
 		return nil, recordError(span, err)
 	}
+	if err = l.writer.checkCase(ctx, co.CaseID, co.OwnerID, co.Input.TreeID); err != nil {
+		return nil, recordError(span, err)
+	}
 	today, now, err := l.writer.today(ctx, co.OwnerID, co.At)
 	if err != nil {
 		return nil, recordError(span, err)
@@ -56,6 +60,7 @@ func (l *LogWork) Handle(ctx context.Context, cmd cqs.Command) ([]event.Event, e
 	if err != nil {
 		return nil, recordError(span, err)
 	}
+	w.LinkCase(co.CaseID)
 	if err = l.writer.works.Add(ctx, w); err != nil {
 		return nil, recordError(span, err)
 	}
@@ -63,6 +68,6 @@ func (l *LogWork) Handle(ctx context.Context, cmd cqs.Command) ([]event.Event, e
 	return nil, nil
 }
 
-func NewLogWork(users UserRepository, trees TreeRepository, works WorkRepository, tracer trace.Tracer) *LogWork {
-	return &LogWork{writer: workWriter{users: users, trees: trees, works: works}, tracer: tracer}
+func NewLogWork(users UserRepository, trees TreeRepository, cases CaseRepository, works WorkRepository, tracer trace.Tracer) *LogWork {
+	return &LogWork{writer: workWriter{users: users, trees: trees, cases: cases, works: works}, tracer: tracer}
 }

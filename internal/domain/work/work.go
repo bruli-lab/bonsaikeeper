@@ -35,6 +35,7 @@ type WorkData struct {
 	ID        uuid.UUID
 	OwnerID   uuid.UUID
 	TreeID    uuid.UUID
+	CaseID    uuid.UUID
 	Details   Details
 	CreatedAt time.Time
 	UpdatedAt time.Time
@@ -69,6 +70,10 @@ func (w *Work) OwnerID() uuid.UUID { return w.data.OwnerID }
 func (w *Work) OwnedBy(userID uuid.UUID) bool { return w.data.OwnerID == userID }
 
 func (w *Work) TreeID() uuid.UUID { return w.data.TreeID }
+
+func (w *Work) CaseID() uuid.UUID { return w.data.CaseID }
+
+func (w *Work) LinkCase(caseID uuid.UUID) { w.data.CaseID = caseID }
 
 func (w *Work) Details() Details { return w.data.Details }
 

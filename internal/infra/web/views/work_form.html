@@ -1,20 +1,23 @@
 {{define "content"}}{{$f := .Data}}{{$in := $f.Input}}
 <div class="bk-care-page {{if $f.Planned}}bk-care-agenda{{else}}bk-care-history{{end}}">
-<a class="bk-back" href="{{if $f.Planned}}/schedules{{else}}/works{{end}}"><i class="bi bi-arrow-left" aria-hidden="true"></i> {{if $f.Planned}}{{.T "works.back_agenda"}}{{else}}{{.T "works.back"}}{{end}}</a>
+{{if and $f.Case (eq $f.Back "case")}}<a class="bk-back" href="/health/{{$f.Case.ID}}#works"><i class="bi bi-arrow-left" aria-hidden="true"></i> {{.T "works.back_case"}}</a>
+{{else}}<a class="bk-back" href="{{if $f.Planned}}/schedules{{else}}/works{{end}}"><i class="bi bi-arrow-left" aria-hidden="true"></i> {{if $f.Planned}}{{.T "works.back_agenda"}}{{else}}{{.T "works.back"}}{{end}}</a>{{end}}
 <section class="bk-page-header">
     <h1>{{.Title}}</h1>
     {{with $f.Tree}}<p class="bk-product-brand"><i class="bi bi-tree" aria-hidden="true"></i> <a href="/trees/{{$in.TreeID}}">{{.}}</a></p>{{end}}
+    {{with $f.Case}}<p class="bk-product-brand"><i class="bi bi-bandaid" aria-hidden="true"></i> {{$.T "works.for_case"}} <a href="/health/{{.ID}}">{{template "case_problem" (list $ .Diagnosis)}}</a></p>{{end}}
 </section>
 {{if $f.Planned}}<p class="bk-page-intro">{{.T "works.planned_hint"}}</p>{{end}}
 <section class="bk-panel bk-form-panel">
     {{template "alert" $f.Error}}
     <form method="post" action="{{if $f.Planned}}/planned-works{{else}}/works{{end}}/{{with $f.ID}}{{.}}{{else}}new{{end}}" class="bk-form" novalidate>
         <input type="hidden" name="back" value="{{$f.Back}}">
+        {{if and $f.CaseID (not $f.ID)}}<input type="hidden" name="case" value="{{$f.CaseID}}">{{end}}
         {{if not $f.ID}}<div>
             <label class="form-label" for="tree">{{.T "field.tree"}}</label>
             <select class="form-select" id="tree" name="tree" required>
                 <option value=""{{if not $in.TreeID}} selected{{end}} disabled>{{.T "works.choose_tree"}}</option>
-                {{range $f.Trees}}<option value="{{.ID}}"{{if eq .ID.String $in.TreeID}} selected{{end}}>{{.Name}} · {{.Species}}</option>{{end}}
+                {{range $f.Trees}}<option value="{{.ID}}"{{if or (eq .ID.String $in.TreeID) (eq (len $f.Trees) 1)}} selected{{end}}>{{.Name}} · {{.Species}}</option>{{end}}
             </select>
         </div>{{end}}
         <div class="bk-form-row">

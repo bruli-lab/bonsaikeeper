@@ -127,17 +127,19 @@ func TestPlanned_Do(t *testing.T) {
 	tests := []struct {
 		name        string
 		doneOn      string
+		caseID      uuid.UUID
 		expectedErr error
 	}{
 		{name: "a date in the future", doneOn: "2026-12-05", expectedErr: work.ErrInvalidDoneOn},
 		{name: "today", doneOn: "2026-12-02"},
+		{name: "today and a health case", doneOn: "2026-12-02", caseID: uuid.New()},
 	}
 	for _, tt := range tests {
 		t.Run(`Given a planned transplant and `+tt.name+`,
 		when Do method is called,
 		then it returns the expected result`, func(t *testing.T) {
 			t.Parallel()
-			p := fixtures.PlannedWorkBuilder{DueOn: new("2026-11-28"), Notes: new("Bigger pot")}.Build()
+			p := fixtures.PlannedWorkBuilder{DueOn: new("2026-11-28"), Notes: new("Bigger pot"), CaseID: &tt.caseID}.Build()
 			workID := uuid.New()
 
 			w, err := p.Do(workID, date(t, tt.doneOn), today, now)
@@ -153,6 +155,7 @@ func TestPlanned_Do(t *testing.T) {
 			require.Equal(t, work.Transplant, w.Details().Kind)
 			require.Equal(t, "Bigger pot", w.Details().Notes.String())
 			require.Equal(t, tt.doneOn, w.Details().On.String())
+			require.Equal(t, tt.caseID, w.CaseID())
 		})
 	}
 }

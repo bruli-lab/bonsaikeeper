@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/bruli-lab/bonsaiKeeper/internal/app"
+	"github.com/bruli-lab/bonsaiKeeper/internal/domain/health"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/tree"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/work"
 	"github.com/bruli-lab/go-core/cqs"
@@ -32,6 +33,7 @@ var workSavedMessages = map[string]string{
 
 type workCard struct {
 	app.WorkView
+	CaseHref string
 	Date     string
 	Overdue  bool
 	Today    string
@@ -71,8 +73,12 @@ func (a *server) workCards(r *http.Request, views []app.WorkView, back string) [
 	today := userToday(r)
 	cards := make([]workCard, 0, len(views))
 	for i := range views {
+		caseHref := ""
+		if views[i].CaseID != uuid.Nil {
+			caseHref = casePath(views[i].CaseID)
+		}
 		cards = append(cards, workCard{
-			WorkView: views[i], Date: formatDate(locale, views[i].On), Overdue: views[i].Planned && views[i].On < today,
+			WorkView: views[i], CaseHref: caseHref, Date: formatDate(locale, views[i].On), Overdue: views[i].Planned && views[i].On < today,
 			Today: today, Tomorrow: tomorrowOf(today), Back: back,
 		})
 	}
@@ -165,6 +171,8 @@ type workForm struct {
 	ID      string
 	Planned bool
 	Input   workFormInput
+	CaseID  string
+	Case    *app.CaseView
 	Tree    string
 	Trees   []app.TreeView
 	Kinds   []work.Kind
@@ -185,18 +193,39 @@ func (in *workFormInput) appInput() app.WorkInput {
 	return app.WorkInput{TreeID: optionalID(in.TreeID), Kind: in.Kind, On: in.On, Notes: in.Notes}
 }
 
-func (a *server) renderWorkForm(w http.ResponseWriter, r *http.Request, status int, form *workForm) {
-	if form.ID == "" {
+func (a *server) workFormTrees(w http.ResponseWriter, r *http.Request, form *workForm) bool {
+	if form.CaseID != "" && form.Case == nil {
+		c, ok := a.workCase(w, r, form.CaseID, form.ID == "")
+		if !ok {
+			return false
+		}
+		form.Case = &c
+	}
+	switch {
+	case form.ID == "" && form.Case != nil:
+		for _, t := range form.Case.Trees {
+			if t.Active {
+				form.Trees = append(form.Trees, app.TreeView{ID: t.ID, Name: t.Name, Species: t.Species})
+			}
+		}
+	case form.ID == "":
 		trees, err := a.listTreeViews(r)
 		if err != nil {
 			a.fail(w, r, "Error listing trees", err)
-			return
+			return false
 		}
 		for i := range trees {
 			if !form.Planned || trees[i].Status == tree.Active.String() {
 				form.Trees = append(form.Trees, trees[i])
 			}
 		}
+	}
+	return true
+}
+
+func (a *server) renderWorkForm(w http.ResponseWriter, r *http.Request, status int, form *workForm) {
+	if !a.workFormTrees(w, r, form) {
+		return
 	}
 	form.Kinds, form.Today = work.Kinds, userToday(r)
 	titleKey := "works.new"
@@ -208,7 +237,23 @@ func (a *server) renderWorkForm(w http.ResponseWriter, r *http.Request, status i
 	case form.ID != "":
 		titleKey = "works.edit_title"
 	}
-	a.render(w, r, status, &view{Template: "work_form.html", Page: pageApplications, TitleKey: titleKey, Data: form})
+	page := pageApplications
+	if form.Case != nil {
+		page = pageHealth
+	}
+	a.render(w, r, status, &view{Template: "work_form.html", Page: page, TitleKey: titleKey, Data: form})
+}
+
+func (a *server) workCase(w http.ResponseWriter, r *http.Request, value string, mustBeOpen bool) (app.CaseView, bool) {
+	if mustBeOpen {
+		return a.stepCase(w, r, value)
+	}
+	id, err := uuid.Parse(value)
+	if err != nil {
+		a.notFound(w, r)
+		return app.CaseView{}, false
+	}
+	return a.findCaseByID(w, r, id)
 }
 
 func (a *server) newWorkForm(w http.ResponseWriter, r *http.Request) {
@@ -221,8 +266,16 @@ func (a *server) newPlannedWorkForm(w http.ResponseWriter, r *http.Request) {
 
 func (a *server) renderNewWorkForm(w http.ResponseWriter, r *http.Request, planned bool) {
 	q := r.URL.Query()
-	form := &workForm{Planned: planned, Input: workFormInput{TreeID: idOrEmpty(optionalID(q.Get("tree"))), On: userToday(r)}, Back: q.Get("back")}
-	if form.Back == "" && form.Input.TreeID != "" {
+	form := &workForm{
+		Planned: planned, Input: workFormInput{TreeID: idOrEmpty(optionalID(q.Get("tree"))), On: userToday(r)}, Back: q.Get("back"), CaseID: q.Get("case"),
+	}
+	switch {
+	case form.CaseID != "":
+		form.Input.Kind = work.Inspection.String()
+		if form.Back == "" {
+			form.Back = backCase
+		}
+	case form.Back == "" && form.Input.TreeID != "":
 		form.Back = backTree + form.Input.TreeID
 	}
 	if planned {
@@ -241,23 +294,30 @@ func (a *server) planWork(w http.ResponseWriter, r *http.Request) {
 
 func (a *server) createWork(w http.ResponseWriter, r *http.Request, planned bool) {
 	u, _ := currentUser(r.Context())
-	form := &workForm{Planned: planned, Input: workFormInputFrom(r), Back: r.PostFormValue("back")}
+	form := &workForm{Planned: planned, Input: workFormInputFrom(r), Back: r.PostFormValue("back"), CaseID: r.PostFormValue("case")}
+	caseID := optionalID(form.CaseID)
+	if form.CaseID != "" && caseID == uuid.Nil {
+		a.notFound(w, r)
+		return
+	}
 	var (
-		cmd   cqs.Command = app.LogWorkCmd{ID: uuid.New(), OwnerID: u.ID, Input: form.Input.appInput(), At: time.Now()}
+		cmd   cqs.Command = app.LogWorkCmd{ID: uuid.New(), OwnerID: u.ID, CaseID: caseID, Input: form.Input.appInput(), At: time.Now()}
 		saved             = "logged"
 	)
 	if planned {
-		cmd, saved = app.PlanWorkCmd{ID: uuid.New(), OwnerID: u.ID, Input: form.Input.appInput(), At: time.Now()}, "planned"
+		cmd, saved = app.PlanWorkCmd{ID: uuid.New(), OwnerID: u.ID, CaseID: caseID, Input: form.Input.appInput(), At: time.Now()}, "planned"
 	}
 	if _, err := a.opts.Commands.Handle(r.Context(), cmd); err != nil {
 		a.workCommandError(w, r, err, form)
 		return
 	}
-	http.Redirect(w, r, withSaved(workBack(form.Back, planned), saved), http.StatusSeeOther)
+	http.Redirect(w, r, withSaved(workBack(form.Back, caseID, planned), saved), http.StatusSeeOther)
 }
 
-func workBack(back string, planned bool) string {
+func workBack(back string, caseID uuid.UUID, planned bool) string {
 	switch {
+	case back == backCase && caseID != uuid.Nil:
+		return casePath(caseID) + "#works"
 	case strings.HasPrefix(back, backTree):
 		if id, err := uuid.Parse(strings.TrimPrefix(back, backTree)); err == nil {
 			return treesPath + "/" + id.String() + "#works"
@@ -307,7 +367,7 @@ func workFormOf(r *http.Request, v *app.WorkView) *workForm {
 		back = r.PostFormValue("back")
 	}
 	return &workForm{
-		ID: v.ID.String(), Planned: v.Planned, Tree: v.Tree.Name, Back: back,
+		ID: v.ID.String(), Planned: v.Planned, Tree: v.Tree.Name, Back: back, CaseID: idOrEmpty(v.CaseID),
 		Input: workFormInput{TreeID: v.Tree.ID.String(), Kind: v.Kind, On: v.On, Notes: v.Notes},
 	}
 }
@@ -380,7 +440,7 @@ func (a *server) workAction(w http.ResponseWriter, r *http.Request, planned bool
 		a.workCommandError(w, r, err, form)
 		return
 	}
-	back := workBack(form.Back, planned && saved != "work_done")
+	back := workBack(form.Back, v.CaseID, planned && saved != "work_done")
 	if saved == "work_done" && form.Back == "" {
 		back = treesPath + "/" + v.Tree.ID.String() + "#works"
 	}
@@ -388,8 +448,12 @@ func (a *server) workAction(w http.ResponseWriter, r *http.Request, planned bool
 }
 
 func (a *server) workCommandError(w http.ResponseWriter, r *http.Request, err error, form *workForm) {
-	if errors.Is(err, work.ErrNotFound) || errors.Is(err, work.ErrPlannedNotFound) {
+	switch {
+	case errors.Is(err, work.ErrNotFound), errors.Is(err, work.ErrPlannedNotFound), errors.Is(err, health.ErrCaseNotFound):
 		a.notFound(w, r)
+		return
+	case errors.Is(err, health.ErrCaseClosed):
+		http.Redirect(w, r, casePath(optionalID(form.CaseID)), http.StatusSeeOther)
 		return
 	}
 	a.formError(w, r, err, form, func(status int) { a.renderWorkForm(w, r, status, form) })
