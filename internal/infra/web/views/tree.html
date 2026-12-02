@@ -99,6 +99,25 @@
     </ul>
 </section>
 {{end}}
+{{with $d.Works}}<section class="bk-tree-applications bk-tree-works" id="works" aria-labelledby="works-title">
+    <div class="bk-section-header">
+        <h2 id="works-title">{{$.T "works.title"}} <span class="bk-count">{{.Total}}</span></h2>
+        <div class="bk-header-actions">
+            {{if eq $t.Status "active"}}<a class="btn btn-sm btn-outline-secondary" href="/planned-works/new?tree={{$t.ID}}"><i class="bi bi-calendar-plus" aria-hidden="true"></i> {{$.T "works.plan"}}</a>{{end}}
+            <a class="btn btn-sm btn-outline-secondary" href="/works/new?tree={{$t.ID}}"><i class="bi bi-plus-lg" aria-hidden="true"></i> {{$.T "works.new"}}</a>
+        </div>
+    </div>
+    {{if .Planned}}<h3 class="bk-subtitle">{{$.T "works.tree_planned"}}</h3>
+    <ul class="bk-applications">
+        {{range .Planned}}<li>{{template "work_card" (list $ .)}}</li>{{end}}
+    </ul>{{end}}
+    {{if not (or .Planned .Done)}}<p class="bk-empty">{{$.T "works.tree_empty"}}</p>{{end}}
+    {{if .Done}}<h3 class="bk-subtitle">{{$.T "works.tree_done"}}</h3>
+    <ul class="bk-applications">
+        {{range .Done}}<li>{{template "work_card" (list $ .)}}</li>{{end}}
+    </ul>{{end}}
+    {{if gt .Total (len .Done)}}<a class="bk-more" href="/works?tree={{$t.ID}}">{{$.T "works.show_all" .Total}} <i class="bi bi-arrow-right" aria-hidden="true"></i></a>{{end}}
+</section>{{end}}
 <section class="bk-tree-applications" id="applications" aria-labelledby="applications-title">
     <div class="bk-section-header">
         <h2 id="applications-title">{{.T "applications.title"}} <span class="bk-count">{{$d.ApplicationsTotal}}</span></h2>

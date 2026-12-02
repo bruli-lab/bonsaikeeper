@@ -14,6 +14,7 @@ import (
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/species"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/tree"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/user"
+	"github.com/bruli-lab/bonsaiKeeper/internal/domain/work"
 	"github.com/google/uuid"
 	"io"
 	"sync"
@@ -3977,6 +3978,618 @@ func (mock *CaseRepositoryMock) UpdateCalls() []struct {
 		Ctx context.Context
 		C   *health.Case
 		O   *health.Observation
+	}
+	mock.lockUpdate.RLock()
+	calls = mock.calls.Update
+	mock.lockUpdate.RUnlock()
+	return calls
+}
+
+// Ensure, that WorkRepositoryMock does implement app.WorkRepository.
+// If this is not the case, regenerate this file with moq.
+var _ app.WorkRepository = &WorkRepositoryMock{}
+
+// WorkRepositoryMock is a mock implementation of app.WorkRepository.
+//
+//	func TestSomethingThatUsesWorkRepository(t *testing.T) {
+//
+//		// make and configure a mocked app.WorkRepository
+//		mockedWorkRepository := &WorkRepositoryMock{
+//			AddFunc: func(ctx context.Context, w *work.Work) error {
+//				panic("mock out the Add method")
+//			},
+//			DeleteFunc: func(ctx context.Context, id uuid.UUID) error {
+//				panic("mock out the Delete method")
+//			},
+//			FindByIDFunc: func(ctx context.Context, id uuid.UUID) (*work.Work, error) {
+//				panic("mock out the FindByID method")
+//			},
+//			FindByOwnerFunc: func(ctx context.Context, ownerID uuid.UUID, treeID uuid.UUID) ([]*work.Work, error) {
+//				panic("mock out the FindByOwner method")
+//			},
+//			UpdateFunc: func(ctx context.Context, w *work.Work) error {
+//				panic("mock out the Update method")
+//			},
+//		}
+//
+//		// use mockedWorkRepository in code that requires app.WorkRepository
+//		// and then make assertions.
+//
+//	}
+type WorkRepositoryMock struct {
+	// AddFunc mocks the Add method.
+	AddFunc func(ctx context.Context, w *work.Work) error
+
+	// DeleteFunc mocks the Delete method.
+	DeleteFunc func(ctx context.Context, id uuid.UUID) error
+
+	// FindByIDFunc mocks the FindByID method.
+	FindByIDFunc func(ctx context.Context, id uuid.UUID) (*work.Work, error)
+
+	// FindByOwnerFunc mocks the FindByOwner method.
+	FindByOwnerFunc func(ctx context.Context, ownerID uuid.UUID, treeID uuid.UUID) ([]*work.Work, error)
+
+	// UpdateFunc mocks the Update method.
+	UpdateFunc func(ctx context.Context, w *work.Work) error
+
+	// calls tracks calls to the methods.
+	calls struct {
+		// Add holds details about calls to the Add method.
+		Add []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// W is the w argument value.
+			W *work.Work
+		}
+		// Delete holds details about calls to the Delete method.
+		Delete []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// ID is the id argument value.
+			ID uuid.UUID
+		}
+		// FindByID holds details about calls to the FindByID method.
+		FindByID []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// ID is the id argument value.
+			ID uuid.UUID
+		}
+		// FindByOwner holds details about calls to the FindByOwner method.
+		FindByOwner []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// OwnerID is the ownerID argument value.
+			OwnerID uuid.UUID
+			// TreeID is the treeID argument value.
+			TreeID uuid.UUID
+		}
+		// Update holds details about calls to the Update method.
+		Update []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// W is the w argument value.
+			W *work.Work
+		}
+	}
+	lockAdd         sync.RWMutex
+	lockDelete      sync.RWMutex
+	lockFindByID    sync.RWMutex
+	lockFindByOwner sync.RWMutex
+	lockUpdate      sync.RWMutex
+}
+
+// Add calls AddFunc.
+func (mock *WorkRepositoryMock) Add(ctx context.Context, w *work.Work) error {
+	if mock.AddFunc == nil {
+		panic("WorkRepositoryMock.AddFunc: method is nil but WorkRepository.Add was just called")
+	}
+	callInfo := struct {
+		Ctx context.Context
+		W   *work.Work
+	}{
+		Ctx: ctx,
+		W:   w,
+	}
+	mock.lockAdd.Lock()
+	mock.calls.Add = append(mock.calls.Add, callInfo)
+	mock.lockAdd.Unlock()
+	return mock.AddFunc(ctx, w)
+}
+
+// AddCalls gets all the calls that were made to Add.
+// Check the length with:
+//
+//	len(mockedWorkRepository.AddCalls())
+func (mock *WorkRepositoryMock) AddCalls() []struct {
+	Ctx context.Context
+	W   *work.Work
+} {
+	var calls []struct {
+		Ctx context.Context
+		W   *work.Work
+	}
+	mock.lockAdd.RLock()
+	calls = mock.calls.Add
+	mock.lockAdd.RUnlock()
+	return calls
+}
+
+// Delete calls DeleteFunc.
+func (mock *WorkRepositoryMock) Delete(ctx context.Context, id uuid.UUID) error {
+	if mock.DeleteFunc == nil {
+		panic("WorkRepositoryMock.DeleteFunc: method is nil but WorkRepository.Delete was just called")
+	}
+	callInfo := struct {
+		Ctx context.Context
+		ID  uuid.UUID
+	}{
+		Ctx: ctx,
+		ID:  id,
+	}
+	mock.lockDelete.Lock()
+	mock.calls.Delete = append(mock.calls.Delete, callInfo)
+	mock.lockDelete.Unlock()
+	return mock.DeleteFunc(ctx, id)
+}
+
+// DeleteCalls gets all the calls that were made to Delete.
+// Check the length with:
+//
+//	len(mockedWorkRepository.DeleteCalls())
+func (mock *WorkRepositoryMock) DeleteCalls() []struct {
+	Ctx context.Context
+	ID  uuid.UUID
+} {
+	var calls []struct {
+		Ctx context.Context
+		ID  uuid.UUID
+	}
+	mock.lockDelete.RLock()
+	calls = mock.calls.Delete
+	mock.lockDelete.RUnlock()
+	return calls
+}
+
+// FindByID calls FindByIDFunc.
+func (mock *WorkRepositoryMock) FindByID(ctx context.Context, id uuid.UUID) (*work.Work, error) {
+	if mock.FindByIDFunc == nil {
+		panic("WorkRepositoryMock.FindByIDFunc: method is nil but WorkRepository.FindByID was just called")
+	}
+	callInfo := struct {
+		Ctx context.Context
+		ID  uuid.UUID
+	}{
+		Ctx: ctx,
+		ID:  id,
+	}
+	mock.lockFindByID.Lock()
+	mock.calls.FindByID = append(mock.calls.FindByID, callInfo)
+	mock.lockFindByID.Unlock()
+	return mock.FindByIDFunc(ctx, id)
+}
+
+// FindByIDCalls gets all the calls that were made to FindByID.
+// Check the length with:
+//
+//	len(mockedWorkRepository.FindByIDCalls())
+func (mock *WorkRepositoryMock) FindByIDCalls() []struct {
+	Ctx context.Context
+	ID  uuid.UUID
+} {
+	var calls []struct {
+		Ctx context.Context
+		ID  uuid.UUID
+	}
+	mock.lockFindByID.RLock()
+	calls = mock.calls.FindByID
+	mock.lockFindByID.RUnlock()
+	return calls
+}
+
+// FindByOwner calls FindByOwnerFunc.
+func (mock *WorkRepositoryMock) FindByOwner(ctx context.Context, ownerID uuid.UUID, treeID uuid.UUID) ([]*work.Work, error) {
+	if mock.FindByOwnerFunc == nil {
+		panic("WorkRepositoryMock.FindByOwnerFunc: method is nil but WorkRepository.FindByOwner was just called")
+	}
+	callInfo := struct {
+		Ctx     context.Context
+		OwnerID uuid.UUID
+		TreeID  uuid.UUID
+	}{
+		Ctx:     ctx,
+		OwnerID: ownerID,
+		TreeID:  treeID,
+	}
+	mock.lockFindByOwner.Lock()
+	mock.calls.FindByOwner = append(mock.calls.FindByOwner, callInfo)
+	mock.lockFindByOwner.Unlock()
+	return mock.FindByOwnerFunc(ctx, ownerID, treeID)
+}
+
+// FindByOwnerCalls gets all the calls that were made to FindByOwner.
+// Check the length with:
+//
+//	len(mockedWorkRepository.FindByOwnerCalls())
+func (mock *WorkRepositoryMock) FindByOwnerCalls() []struct {
+	Ctx     context.Context
+	OwnerID uuid.UUID
+	TreeID  uuid.UUID
+} {
+	var calls []struct {
+		Ctx     context.Context
+		OwnerID uuid.UUID
+		TreeID  uuid.UUID
+	}
+	mock.lockFindByOwner.RLock()
+	calls = mock.calls.FindByOwner
+	mock.lockFindByOwner.RUnlock()
+	return calls
+}
+
+// Update calls UpdateFunc.
+func (mock *WorkRepositoryMock) Update(ctx context.Context, w *work.Work) error {
+	if mock.UpdateFunc == nil {
+		panic("WorkRepositoryMock.UpdateFunc: method is nil but WorkRepository.Update was just called")
+	}
+	callInfo := struct {
+		Ctx context.Context
+		W   *work.Work
+	}{
+		Ctx: ctx,
+		W:   w,
+	}
+	mock.lockUpdate.Lock()
+	mock.calls.Update = append(mock.calls.Update, callInfo)
+	mock.lockUpdate.Unlock()
+	return mock.UpdateFunc(ctx, w)
+}
+
+// UpdateCalls gets all the calls that were made to Update.
+// Check the length with:
+//
+//	len(mockedWorkRepository.UpdateCalls())
+func (mock *WorkRepositoryMock) UpdateCalls() []struct {
+	Ctx context.Context
+	W   *work.Work
+} {
+	var calls []struct {
+		Ctx context.Context
+		W   *work.Work
+	}
+	mock.lockUpdate.RLock()
+	calls = mock.calls.Update
+	mock.lockUpdate.RUnlock()
+	return calls
+}
+
+// Ensure, that PlannedWorkRepositoryMock does implement app.PlannedWorkRepository.
+// If this is not the case, regenerate this file with moq.
+var _ app.PlannedWorkRepository = &PlannedWorkRepositoryMock{}
+
+// PlannedWorkRepositoryMock is a mock implementation of app.PlannedWorkRepository.
+//
+//	func TestSomethingThatUsesPlannedWorkRepository(t *testing.T) {
+//
+//		// make and configure a mocked app.PlannedWorkRepository
+//		mockedPlannedWorkRepository := &PlannedWorkRepositoryMock{
+//			AddFunc: func(ctx context.Context, p *work.Planned) error {
+//				panic("mock out the Add method")
+//			},
+//			CompleteFunc: func(ctx context.Context, p *work.Planned, w *work.Work) error {
+//				panic("mock out the Complete method")
+//			},
+//			DeleteFunc: func(ctx context.Context, id uuid.UUID) error {
+//				panic("mock out the Delete method")
+//			},
+//			FindByIDFunc: func(ctx context.Context, id uuid.UUID) (*work.Planned, error) {
+//				panic("mock out the FindByID method")
+//			},
+//			FindByOwnerFunc: func(ctx context.Context, ownerID uuid.UUID, treeID uuid.UUID) ([]*work.Planned, error) {
+//				panic("mock out the FindByOwner method")
+//			},
+//			UpdateFunc: func(ctx context.Context, p *work.Planned) error {
+//				panic("mock out the Update method")
+//			},
+//		}
+//
+//		// use mockedPlannedWorkRepository in code that requires app.PlannedWorkRepository
+//		// and then make assertions.
+//
+//	}
+type PlannedWorkRepositoryMock struct {
+	// AddFunc mocks the Add method.
+	AddFunc func(ctx context.Context, p *work.Planned) error
+
+	// CompleteFunc mocks the Complete method.
+	CompleteFunc func(ctx context.Context, p *work.Planned, w *work.Work) error
+
+	// DeleteFunc mocks the Delete method.
+	DeleteFunc func(ctx context.Context, id uuid.UUID) error
+
+	// FindByIDFunc mocks the FindByID method.
+	FindByIDFunc func(ctx context.Context, id uuid.UUID) (*work.Planned, error)
+
+	// FindByOwnerFunc mocks the FindByOwner method.
+	FindByOwnerFunc func(ctx context.Context, ownerID uuid.UUID, treeID uuid.UUID) ([]*work.Planned, error)
+
+	// UpdateFunc mocks the Update method.
+	UpdateFunc func(ctx context.Context, p *work.Planned) error
+
+	// calls tracks calls to the methods.
+	calls struct {
+		// Add holds details about calls to the Add method.
+		Add []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// P is the p argument value.
+			P *work.Planned
+		}
+		// Complete holds details about calls to the Complete method.
+		Complete []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// P is the p argument value.
+			P *work.Planned
+			// W is the w argument value.
+			W *work.Work
+		}
+		// Delete holds details about calls to the Delete method.
+		Delete []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// ID is the id argument value.
+			ID uuid.UUID
+		}
+		// FindByID holds details about calls to the FindByID method.
+		FindByID []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// ID is the id argument value.
+			ID uuid.UUID
+		}
+		// FindByOwner holds details about calls to the FindByOwner method.
+		FindByOwner []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// OwnerID is the ownerID argument value.
+			OwnerID uuid.UUID
+			// TreeID is the treeID argument value.
+			TreeID uuid.UUID
+		}
+		// Update holds details about calls to the Update method.
+		Update []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// P is the p argument value.
+			P *work.Planned
+		}
+	}
+	lockAdd         sync.RWMutex
+	lockComplete    sync.RWMutex
+	lockDelete      sync.RWMutex
+	lockFindByID    sync.RWMutex
+	lockFindByOwner sync.RWMutex
+	lockUpdate      sync.RWMutex
+}
+
+// Add calls AddFunc.
+func (mock *PlannedWorkRepositoryMock) Add(ctx context.Context, p *work.Planned) error {
+	if mock.AddFunc == nil {
+		panic("PlannedWorkRepositoryMock.AddFunc: method is nil but PlannedWorkRepository.Add was just called")
+	}
+	callInfo := struct {
+		Ctx context.Context
+		P   *work.Planned
+	}{
+		Ctx: ctx,
+		P:   p,
+	}
+	mock.lockAdd.Lock()
+	mock.calls.Add = append(mock.calls.Add, callInfo)
+	mock.lockAdd.Unlock()
+	return mock.AddFunc(ctx, p)
+}
+
+// AddCalls gets all the calls that were made to Add.
+// Check the length with:
+//
+//	len(mockedPlannedWorkRepository.AddCalls())
+func (mock *PlannedWorkRepositoryMock) AddCalls() []struct {
+	Ctx context.Context
+	P   *work.Planned
+} {
+	var calls []struct {
+		Ctx context.Context
+		P   *work.Planned
+	}
+	mock.lockAdd.RLock()
+	calls = mock.calls.Add
+	mock.lockAdd.RUnlock()
+	return calls
+}
+
+// Complete calls CompleteFunc.
+func (mock *PlannedWorkRepositoryMock) Complete(ctx context.Context, p *work.Planned, w *work.Work) error {
+	if mock.CompleteFunc == nil {
+		panic("PlannedWorkRepositoryMock.CompleteFunc: method is nil but PlannedWorkRepository.Complete was just called")
+	}
+	callInfo := struct {
+		Ctx context.Context
+		P   *work.Planned
+		W   *work.Work
+	}{
+		Ctx: ctx,
+		P:   p,
+		W:   w,
+	}
+	mock.lockComplete.Lock()
+	mock.calls.Complete = append(mock.calls.Complete, callInfo)
+	mock.lockComplete.Unlock()
+	return mock.CompleteFunc(ctx, p, w)
+}
+
+// CompleteCalls gets all the calls that were made to Complete.
+// Check the length with:
+//
+//	len(mockedPlannedWorkRepository.CompleteCalls())
+func (mock *PlannedWorkRepositoryMock) CompleteCalls() []struct {
+	Ctx context.Context
+	P   *work.Planned
+	W   *work.Work
+} {
+	var calls []struct {
+		Ctx context.Context
+		P   *work.Planned
+		W   *work.Work
+	}
+	mock.lockComplete.RLock()
+	calls = mock.calls.Complete
+	mock.lockComplete.RUnlock()
+	return calls
+}
+
+// Delete calls DeleteFunc.
+func (mock *PlannedWorkRepositoryMock) Delete(ctx context.Context, id uuid.UUID) error {
+	if mock.DeleteFunc == nil {
+		panic("PlannedWorkRepositoryMock.DeleteFunc: method is nil but PlannedWorkRepository.Delete was just called")
+	}
+	callInfo := struct {
+		Ctx context.Context
+		ID  uuid.UUID
+	}{
+		Ctx: ctx,
+		ID:  id,
+	}
+	mock.lockDelete.Lock()
+	mock.calls.Delete = append(mock.calls.Delete, callInfo)
+	mock.lockDelete.Unlock()
+	return mock.DeleteFunc(ctx, id)
+}
+
+// DeleteCalls gets all the calls that were made to Delete.
+// Check the length with:
+//
+//	len(mockedPlannedWorkRepository.DeleteCalls())
+func (mock *PlannedWorkRepositoryMock) DeleteCalls() []struct {
+	Ctx context.Context
+	ID  uuid.UUID
+} {
+	var calls []struct {
+		Ctx context.Context
+		ID  uuid.UUID
+	}
+	mock.lockDelete.RLock()
+	calls = mock.calls.Delete
+	mock.lockDelete.RUnlock()
+	return calls
+}
+
+// FindByID calls FindByIDFunc.
+func (mock *PlannedWorkRepositoryMock) FindByID(ctx context.Context, id uuid.UUID) (*work.Planned, error) {
+	if mock.FindByIDFunc == nil {
+		panic("PlannedWorkRepositoryMock.FindByIDFunc: method is nil but PlannedWorkRepository.FindByID was just called")
+	}
+	callInfo := struct {
+		Ctx context.Context
+		ID  uuid.UUID
+	}{
+		Ctx: ctx,
+		ID:  id,
+	}
+	mock.lockFindByID.Lock()
+	mock.calls.FindByID = append(mock.calls.FindByID, callInfo)
+	mock.lockFindByID.Unlock()
+	return mock.FindByIDFunc(ctx, id)
+}
+
+// FindByIDCalls gets all the calls that were made to FindByID.
+// Check the length with:
+//
+//	len(mockedPlannedWorkRepository.FindByIDCalls())
+func (mock *PlannedWorkRepositoryMock) FindByIDCalls() []struct {
+	Ctx context.Context
+	ID  uuid.UUID
+} {
+	var calls []struct {
+		Ctx context.Context
+		ID  uuid.UUID
+	}
+	mock.lockFindByID.RLock()
+	calls = mock.calls.FindByID
+	mock.lockFindByID.RUnlock()
+	return calls
+}
+
+// FindByOwner calls FindByOwnerFunc.
+func (mock *PlannedWorkRepositoryMock) FindByOwner(ctx context.Context, ownerID uuid.UUID, treeID uuid.UUID) ([]*work.Planned, error) {
+	if mock.FindByOwnerFunc == nil {
+		panic("PlannedWorkRepositoryMock.FindByOwnerFunc: method is nil but PlannedWorkRepository.FindByOwner was just called")
+	}
+	callInfo := struct {
+		Ctx     context.Context
+		OwnerID uuid.UUID
+		TreeID  uuid.UUID
+	}{
+		Ctx:     ctx,
+		OwnerID: ownerID,
+		TreeID:  treeID,
+	}
+	mock.lockFindByOwner.Lock()
+	mock.calls.FindByOwner = append(mock.calls.FindByOwner, callInfo)
+	mock.lockFindByOwner.Unlock()
+	return mock.FindByOwnerFunc(ctx, ownerID, treeID)
+}
+
+// FindByOwnerCalls gets all the calls that were made to FindByOwner.
+// Check the length with:
+//
+//	len(mockedPlannedWorkRepository.FindByOwnerCalls())
+func (mock *PlannedWorkRepositoryMock) FindByOwnerCalls() []struct {
+	Ctx     context.Context
+	OwnerID uuid.UUID
+	TreeID  uuid.UUID
+} {
+	var calls []struct {
+		Ctx     context.Context
+		OwnerID uuid.UUID
+		TreeID  uuid.UUID
+	}
+	mock.lockFindByOwner.RLock()
+	calls = mock.calls.FindByOwner
+	mock.lockFindByOwner.RUnlock()
+	return calls
+}
+
+// Update calls UpdateFunc.
+func (mock *PlannedWorkRepositoryMock) Update(ctx context.Context, p *work.Planned) error {
+	if mock.UpdateFunc == nil {
+		panic("PlannedWorkRepositoryMock.UpdateFunc: method is nil but PlannedWorkRepository.Update was just called")
+	}
+	callInfo := struct {
+		Ctx context.Context
+		P   *work.Planned
+	}{
+		Ctx: ctx,
+		P:   p,
+	}
+	mock.lockUpdate.Lock()
+	mock.calls.Update = append(mock.calls.Update, callInfo)
+	mock.lockUpdate.Unlock()
+	return mock.UpdateFunc(ctx, p)
+}
+
+// UpdateCalls gets all the calls that were made to Update.
+// Check the length with:
+//
+//	len(mockedPlannedWorkRepository.UpdateCalls())
+func (mock *PlannedWorkRepositoryMock) UpdateCalls() []struct {
+	Ctx context.Context
+	P   *work.Planned
+} {
+	var calls []struct {
+		Ctx context.Context
+		P   *work.Planned
 	}
 	mock.lockUpdate.RLock()
 	calls = mock.calls.Update

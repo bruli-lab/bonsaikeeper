@@ -42,11 +42,16 @@ type CalendarEntry struct {
 	CaseID        uuid.UUID
 	Products      ProductDoses
 	Species       []NamedRef
+	WorkID        uuid.UUID
+	WorkKind      string
+	Tree          NamedRef
 }
 
 type AgendaCalendar struct {
-	reader scheduleReader
-	tracer trace.Tracer
+	reader  scheduleReader
+	works   WorkRepository
+	planned PlannedWorkRepository
+	tracer  trace.Tracer
 }
 
 func (c *AgendaCalendar) Handle(ctx context.Context, query cqs.Query) (any, error) {
@@ -83,9 +88,47 @@ func (c *AgendaCalendar) Handle(ctx context.Context, query cqs.Query) (any, erro
 			On: d.AppliedOn.String(), ApplicationID: a.ID(), CaseID: a.CaseID(), Products: names.productViews(d.Products), Species: names.refs(a.SpeciesIDs(), names.species),
 		})
 	}
+	if q.ProductID == uuid.Nil {
+		workEntries, err := c.workEntries(ctx, q.OwnerID, from, to)
+		if err != nil {
+			return nil, recordError(span, err)
+		}
+		entries = append(entries, workEntries...)
+	}
 	names.sortEntries(entries)
 	span.SetAttributes(attribute.Int("entries.count", len(entries)))
 	span.SetStatus(codes.Ok, "calendar built")
+	return entries, nil
+}
+
+func (c *AgendaCalendar) workEntries(ctx context.Context, ownerID uuid.UUID, from, to care.Date) ([]CalendarEntry, error) {
+	works, err := c.works.FindByOwner(ctx, ownerID, uuid.Nil)
+	if err != nil {
+		return nil, err
+	}
+	planned, err := c.planned.FindByOwner(ctx, ownerID, uuid.Nil)
+	if err != nil {
+		return nil, err
+	}
+	names, err := treeNames(ctx, c.reader.names.trees, ownerID)
+	if err != nil {
+		return nil, err
+	}
+	views := make([]WorkView, 0, len(works)+len(planned))
+	for _, w := range works {
+		views = append(views, workViewOf(w, names))
+	}
+	for _, p := range planned {
+		views = append(views, plannedViewOf(p, names))
+	}
+	var entries []CalendarEntry
+	for i := range views {
+		v := &views[i]
+		if v.On < from.String() || v.On > to.String() {
+			continue
+		}
+		entries = append(entries, CalendarEntry{On: v.On, Planned: v.Planned, WorkID: v.ID, WorkKind: v.Kind, Tree: v.Tree})
+	}
 	return entries, nil
 }
 
@@ -134,6 +177,13 @@ func (n *applicationNames) sortEntries(entries []CalendarEntry) {
 				return 1
 			}
 			return -1
+		case (a.WorkKind == "") != (b.WorkKind == ""):
+			if a.WorkKind == "" {
+				return -1
+			}
+			return 1
+		case a.WorkKind != "":
+			return n.collator.CompareString(a.Tree.Name, b.Tree.Name)
 		}
 		return n.collator.CompareString(a.Products.Names(), b.Products.Names())
 	})
@@ -141,12 +191,12 @@ func (n *applicationNames) sortEntries(entries []CalendarEntry) {
 
 func NewAgendaCalendar(
 	speciesRepo SpeciesRepository, products ProductRepository, trees TreeRepository, applications ApplicationRepository, schedules ScheduleRepository,
-	tracer trace.Tracer,
+	works WorkRepository, planned PlannedWorkRepository, tracer trace.Tracer,
 ) *AgendaCalendar {
 	return &AgendaCalendar{
 		reader: scheduleReader{
 			names: applicationReader{species: speciesRepo, products: products, trees: trees, applications: applications}, schedules: schedules,
 		},
-		tracer: tracer,
+		works: works, planned: planned, tracer: tracer,
 	}
 }

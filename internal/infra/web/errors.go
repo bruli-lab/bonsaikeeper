@@ -11,6 +11,7 @@ import (
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/species"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/tree"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/user"
+	"github.com/bruli-lab/bonsaiKeeper/internal/domain/work"
 	"github.com/bruli-lab/bonsaiKeeper/internal/infra/web/i18n"
 )
 
@@ -96,6 +97,13 @@ var formErrors = []struct {
 	{err: health.ErrInvalidAdvice, key: "error.problem.advice"},
 	{err: health.ErrProblemNameInUse, key: "error.problem.name_in_use"},
 	{err: health.ErrProblemInUse, key: "error.problem.in_use"},
+	{err: work.ErrInvalidTree, key: "error.work.tree"},
+	{err: work.ErrInactiveTree, key: "error.work.inactive_tree"},
+	{err: work.ErrInvalidKind, key: "error.work.kind"},
+	{err: work.ErrInvalidDoneOn, key: "error.work.done_on"},
+	{err: work.ErrInvalidDueOn, key: "error.work.due_on"},
+	{err: work.ErrInvalidNotes, key: "error.work.notes"},
+	{err: work.ErrMissingNotes, key: "error.work.missing_notes"},
 	{err: photo.ErrInvalidImage, key: "error.photo.invalid"},
 	{err: photo.ErrUnsupportedFormat, key: "error.photo.format"},
 	{err: photo.ErrInvalidCaption, key: "error.photo.caption"},

@@ -54,7 +54,10 @@ type scheduleCard struct {
 type scheduleGroup struct {
 	Key       string
 	Schedules []scheduleCard
+	Works     []workCard
 }
+
+func (g *scheduleGroup) Count() int { return len(g.Schedules) + len(g.Works) }
 
 type schedulesPageData struct {
 	Groups       []scheduleGroup
@@ -63,6 +66,18 @@ type schedulesPageData struct {
 	Filter       agendaFilter
 	CalendarHref string
 	Filtered     bool
+}
+
+func agendaSavedMessage(r *http.Request) string {
+	saved := r.URL.Query().Get("saved")
+	key, found := scheduleSavedMessages[saved]
+	if !found {
+		key, found = workSavedMessages[saved]
+	}
+	if !found {
+		return ""
+	}
+	return localizerFrom(r.Context()).T(key)
 }
 
 func tomorrowOf(today string) string {
@@ -97,7 +112,7 @@ func (a *server) scheduleCards(r *http.Request, views []app.ScheduleView, back s
 	return cards
 }
 
-func groupSchedules(cards []scheduleCard) []scheduleGroup {
+func groupSchedules(cards []scheduleCard, works []workCard) []scheduleGroup {
 	groups := []scheduleGroup{{Key: "overdue"}, {Key: "today"}, {Key: "upcoming"}, {Key: "paused"}}
 	for i := range cards {
 		index := 2
@@ -111,10 +126,20 @@ func groupSchedules(cards []scheduleCard) []scheduleGroup {
 		}
 		groups[index].Schedules = append(groups[index].Schedules, cards[i])
 	}
+	for i := range works {
+		index := 2
+		switch {
+		case works[i].Overdue:
+			index = 0
+		case works[i].On == works[i].Today:
+			index = 1
+		}
+		groups[index].Works = append(groups[index].Works, works[i])
+	}
 	out := groups[:0]
-	for _, g := range groups {
-		if len(g.Schedules) > 0 {
-			out = append(out, g)
+	for i := range groups {
+		if groups[i].Count() > 0 {
+			out = append(out, groups[i])
 		}
 	}
 	return out
@@ -143,14 +168,21 @@ func (a *server) schedulesPage(w http.ResponseWriter, r *http.Request) {
 	productID := optionalID(r.URL.Query().Get("product"))
 	options := productOptions(localizerFrom(r.Context()).Locale(), views, productID)
 	cards := a.scheduleCards(r, withProduct(views, productID), backAgenda)
+	var works []workCard
+	if productID == uuid.Nil {
+		planned, err := a.listPlannedWorks(r, uuid.Nil)
+		if err != nil {
+			a.fail(w, r, "Error listing planned works", err)
+			return
+		}
+		works = a.workCards(r, planned, backAgenda)
+	}
 	data := &schedulesPageData{
-		Groups: groupSchedules(cards), Count: len(cards), Filtered: productID != uuid.Nil,
+		Groups: groupSchedules(cards, works), Count: len(cards) + len(works), Filtered: productID != uuid.Nil,
 		Filter:       agendaFilter{Action: schedulesPath, ProductID: optionalString(productID), Products: options},
 		CalendarHref: agendaHref(calendarPath, "", productID),
 	}
-	if key, found := scheduleSavedMessages[r.URL.Query().Get("saved")]; found {
-		data.Saved = localizerFrom(r.Context()).T(key)
-	}
+	data.Saved = agendaSavedMessage(r)
 	a.render(w, r, http.StatusOK, &view{Template: "schedules.html", Page: pageApplications, TitleKey: "schedules.title", Data: data})
 }
 

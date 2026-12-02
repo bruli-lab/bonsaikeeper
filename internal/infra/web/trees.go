@@ -82,6 +82,8 @@ func (a *server) treesPage(w http.ResponseWriter, r *http.Request) {
 	slices.SortFunc(data.Species, func(x, y speciesOption) int { return collator.CompareString(x.Name, y.Name) })
 	if key, found := treeSavedMessages[r.URL.Query().Get("saved")]; found {
 		data.Saved = localizerFrom(r.Context()).T(key)
+	} else {
+		data.Saved = agendaSavedMessage(r)
 	}
 	a.render(w, r, http.StatusOK, &view{Template: "trees.html", Page: pageTrees, TitleKey: "trees.title", Data: data})
 }
@@ -108,6 +110,7 @@ type treeDetailData struct {
 	Applications      []applicationCard
 	ApplicationsTotal int
 	Schedules         []scheduleCard
+	Works             *treeWorksData
 	OpenCases         []app.CaseView
 	ClosedCases       []app.CaseView
 	Cover             *photoCard
@@ -150,6 +153,8 @@ func (a *server) treePage(w http.ResponseWriter, r *http.Request) {
 	data := &treeDetailData{}
 	if key, found := treeSavedMessages[r.URL.Query().Get("saved")]; found {
 		data.Saved = localizerFrom(r.Context()).T(key)
+	} else {
+		data.Saved = agendaSavedMessage(r)
 	}
 	a.renderTreePage(w, r, http.StatusOK, &v, data)
 }
@@ -167,6 +172,10 @@ func (a *server) renderTreePage(w http.ResponseWriter, r *http.Request, status i
 	data.Applications, data.ApplicationsTotal = applications, total
 	if data.Schedules, err = a.treeSchedules(r, v); err != nil {
 		a.fail(w, r, "Error listing schedules", err)
+		return
+	}
+	if data.Works, err = a.treeWorks(r, v); err != nil {
+		a.fail(w, r, "Error listing works", err)
 		return
 	}
 	cases, err := a.listCases(r, v.ID)

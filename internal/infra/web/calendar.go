@@ -39,6 +39,7 @@ type calendarEntry struct {
 	Planned   bool
 	Overdue   bool
 	Treatment bool
+	Work      bool
 }
 
 type calendarDay struct {
@@ -146,7 +147,17 @@ func (a *server) calendarEntries(r *http.Request, from, to time.Time, productID 
 	return entries, nil
 }
 
-func calendarEntryOf(e *app.CalendarEntry, today string) calendarEntry {
+func calendarEntryOf(localize func(key string, args ...any) string, e *app.CalendarEntry, today string) calendarEntry {
+	if e.WorkKind != "" {
+		entry := calendarEntry{
+			Label: localize("works.kind." + e.WorkKind), Species: e.Tree.Name, Planned: e.Planned, Overdue: e.Planned && e.On < today, Work: true,
+			Href: worksPath + "/" + e.WorkID.String(),
+		}
+		if e.Planned {
+			entry.Href = plannedWorksPath + "/" + e.WorkID.String()
+		}
+		return entry
+	}
 	names := make([]string, 0, len(e.Species))
 	for _, s := range e.Species {
 		names = append(names, s.Name)
@@ -179,7 +190,7 @@ func (a *server) calendarPage(w http.ResponseWriter, r *http.Request) {
 	}
 	byDay := map[string][]calendarEntry{}
 	for i := range entries {
-		byDay[entries[i].On] = append(byDay[entries[i].On], calendarEntryOf(&entries[i], today))
+		byDay[entries[i].On] = append(byDay[entries[i].On], calendarEntryOf(localizer.T, &entries[i], today))
 	}
 	current := month.Format(monthLayout)
 	data := &calendarPageData{

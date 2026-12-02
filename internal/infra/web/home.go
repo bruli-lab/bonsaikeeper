@@ -16,6 +16,8 @@ type homeData struct {
 	OpenCases int
 	Saved     string
 	Week      []scheduleCard
+	Works     []workCard
+	WeekCount int
 	Trees     []treeCare
 	Photos    []homePhoto
 }
@@ -50,9 +52,13 @@ func (a *server) home(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	data := a.homeSchedules(r, views)
-	if key, found := scheduleSavedMessages[r.URL.Query().Get("saved")]; found {
-		data.Saved = localizerFrom(r.Context()).T(key)
+	planned, err := a.listPlannedWorks(r, uuid.Nil)
+	if err != nil {
+		a.fail(w, r, "Error listing planned works", err)
+		return
 	}
+	a.homeWorks(r, data, planned)
+	data.Saved = agendaSavedMessage(r)
 	for i := range dashboard.Trees {
 		c := treeCare{TreeView: dashboard.Trees[i].Tree, Cover: idOrEmpty(dashboard.Trees[i].Tree.CoverID)}
 		if last := dashboard.Trees[i].LastCare; last != nil {
@@ -75,10 +81,7 @@ func (a *server) home(w http.ResponseWriter, r *http.Request) {
 
 func (a *server) homeSchedules(r *http.Request, views []app.ScheduleView) *homeData {
 	today := userToday(r)
-	limit := today
-	if d, err := time.Parse(time.DateOnly, today); err == nil {
-		limit = d.AddDate(0, 0, weekDays-1).Format(time.DateOnly)
-	}
+	limit := weekLimit(today)
 	data := &homeData{}
 	week := make([]app.ScheduleView, 0, len(views))
 	for i := range views {
@@ -92,4 +95,28 @@ func (a *server) homeSchedules(r *http.Request, views []app.ScheduleView) *homeD
 	}
 	data.Week = a.scheduleCards(r, week, backHome)
 	return data
+}
+
+func weekLimit(today string) string {
+	if d, err := time.Parse(time.DateOnly, today); err == nil {
+		return d.AddDate(0, 0, weekDays-1).Format(time.DateOnly)
+	}
+	return today
+}
+
+func (a *server) homeWorks(r *http.Request, data *homeData, planned []app.WorkView) {
+	today := userToday(r)
+	limit := weekLimit(today)
+	week := make([]app.WorkView, 0, len(planned))
+	for i := range planned {
+		if planned[i].On > limit {
+			continue
+		}
+		week = append(week, planned[i])
+		if planned[i].On <= today {
+			data.Due++
+		}
+	}
+	data.Works = a.workCards(r, week, backHome)
+	data.WeekCount = len(data.Week) + len(data.Works)
 }

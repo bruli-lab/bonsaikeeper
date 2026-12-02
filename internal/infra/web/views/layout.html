@@ -231,6 +231,30 @@
 </article>
 {{end}}
 
+{{define "work_card"}}{{$p := index . 0}}{{$w := index . 1}}
+<article class="bk-panel bk-application bk-work{{if $w.Planned}} bk-schedule bk-work-planned{{else}} bk-application-done{{end}}{{if $w.Overdue}} bk-schedule-overdue{{end}}">
+    <header>
+        <a class="bk-application-title" href="{{if $w.Planned}}/planned-works{{else}}/works{{end}}/{{$w.ID}}{{with $w.Back}}?back={{.}}{{end}}">{{$p.T (print "works.kind." $w.Kind)}}</a>
+        <span class="bk-card-when"><span class="bk-card-kind">{{if $w.Planned}}<i class="bi bi-calendar2-week" aria-hidden="true"></i> {{$p.T "care.kind.planned"}}{{else}}<i class="bi bi-check2-circle" aria-hidden="true"></i> {{$p.T "care.kind.done"}}{{end}}</span> <time datetime="{{$w.On}}">{{$w.Date}}</time></span>
+    </header>
+    <span class="bk-work-chip"><i class="bi bi-scissors" aria-hidden="true"></i> {{$p.T "works.chip"}}</span>
+    <p class="bk-application-species"><i class="bi bi-tree" aria-hidden="true"></i> <a href="/trees/{{$w.Tree.ID}}">{{$w.Tree.Name}}</a></p>
+    {{with $w.Notes}}<p class="bk-multiline bk-application-notes">{{.}}</p>{{end}}
+    {{if $w.Planned}}<div class="bk-schedule-buttons">
+        <form method="post" action="/planned-works/{{$w.ID}}/done">
+            <input type="hidden" name="back" value="{{$w.Back}}">
+            <input type="hidden" name="done_on" value="{{$w.Today}}">
+            <button type="submit" class="btn btn-sm btn-success"><i class="bi bi-check2" aria-hidden="true"></i> {{$p.T "works.done"}}</button>
+        </form>
+        <form method="post" action="/planned-works/{{$w.ID}}/postpone">
+            <input type="hidden" name="back" value="{{$w.Back}}">
+            <input type="hidden" name="to" value="{{$w.Tomorrow}}">
+            <button type="submit" class="btn btn-sm btn-outline-secondary"><i class="bi bi-calendar-plus" aria-hidden="true"></i> {{$p.T "works.tomorrow"}}</button>
+        </form>
+    </div>{{end}}
+</article>
+{{end}}
+
 {{define "care_mode"}}{{$p := index . 0}}{{$mode := index . 1}}
 <div class="bk-care-mode" role="note">
     <i class="bi {{if eq $mode "agenda"}}bi-calendar2-week{{else}}bi-journal-check{{end}}" aria-hidden="true"></i>
@@ -267,6 +291,7 @@
 <nav class="bk-tabs" aria-label="{{$p.T "applications.title"}}">
     <a class="bk-tab bk-tab-agenda{{if eq $tab "agenda"}} active{{end}}" href="/schedules"{{if eq $tab "agenda"}} aria-current="page"{{end}}><i class="bi bi-calendar2-check" aria-hidden="true"></i> {{$p.T "schedules.tab"}}</a>
     <a class="bk-tab bk-tab-history{{if eq $tab "history"}} active{{end}}" href="/applications"{{if eq $tab "history"}} aria-current="page"{{end}}><i class="bi bi-journal-text" aria-hidden="true"></i> {{$p.T "applications.tab"}}</a>
+    <a class="bk-tab bk-tab-works{{if eq $tab "works"}} active{{end}}" href="/works"{{if eq $tab "works"}} aria-current="page"{{end}}><i class="bi bi-scissors" aria-hidden="true"></i> {{$p.T "works.tab"}}</a>
 </nav>
 {{end}}
 

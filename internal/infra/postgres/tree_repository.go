@@ -98,17 +98,29 @@ func (r *TreeRepository) Update(ctx context.Context, t *tree.Tree) error {
 	ctx, span := r.tracer.Start(ctx, "TreeRepository.Update", trace.WithAttributes(attribute.String("tree.id", t.ID().String())))
 	defer span.End()
 	d := t.Details()
-	tag, err := r.pool.Exec(ctx,
-		`UPDATE trees SET species_id = $2, name = $3, acquired_on = $4, source = $5, status = $6, notes = $7, cover_photo_id = $8, updated_at = $9
-		WHERE id = $1`,
-		t.ID(), d.SpeciesID, d.Name.String(), dateArg(d.AcquiredOn), d.Source.String(), d.Status.String(), d.Notes.String(), nullableID(t.Cover()),
-		t.UpdatedAt(),
-	)
+	err := pgx.BeginFunc(ctx, r.pool, func(tx pgx.Tx) error {
+		tag, err := tx.Exec(ctx,
+			`UPDATE trees SET species_id = $2, name = $3, acquired_on = $4, source = $5, status = $6, notes = $7, cover_photo_id = $8, updated_at = $9
+			WHERE id = $1`,
+			t.ID(), d.SpeciesID, d.Name.String(), dateArg(d.AcquiredOn), d.Source.String(), d.Status.String(), d.Notes.String(), nullableID(t.Cover()),
+			t.UpdatedAt(),
+		)
+		if err != nil {
+			return treeWriteError(err)
+		}
+		if tag.RowsAffected() == 0 {
+			return tree.ErrNotFound
+		}
+		if d.Status == tree.Active {
+			return nil
+		}
+		if _, err := tx.Exec(ctx, "DELETE FROM planned_works WHERE tree_id = $1", t.ID()); err != nil {
+			return fmt.Errorf("failed to delete the planned works of the tree: %w", err)
+		}
+		return nil
+	})
 	if err != nil {
-		return recordError(span, treeWriteError(err))
-	}
-	if tag.RowsAffected() == 0 {
-		return recordError(span, tree.ErrNotFound)
+		return recordError(span, err)
 	}
 	span.SetStatus(codes.Ok, "tree updated")
 	return nil

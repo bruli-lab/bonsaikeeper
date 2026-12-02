@@ -20,6 +20,7 @@ func TestAgendaCalendar_Handle(t *testing.T) {
 		name            string
 		query           cqs.Query
 		errs            scheduleErrs
+		workErrs        workErrs
 		expectedErr     error
 		expectedEntries []string
 	}{
@@ -31,10 +32,13 @@ func TestAgendaCalendar_Handle(t *testing.T) {
 		{name: "a failing schedule list", query: month, errs: scheduleErrs{list: errTest}, expectedErr: errTest},
 		{name: "a failing application list", query: month, errs: scheduleErrs{careErrs: careErrs{list: errTest}}, expectedErr: errTest},
 		{name: "a failing name lookup", query: month, errs: scheduleErrs{careErrs: careErrs{species: errTest}}, expectedErr: errTest},
+		{name: "a failing work list", query: month, workErrs: workErrs{list: errTest}, expectedErr: errTest},
+		{name: "a failing tree list for the works", query: month, workErrs: workErrs{trees: errTest}, expectedErr: errTest},
 		{
 			name: "applications and schedules in the range", query: month,
 			expectedEntries: []string{
-				"2026-11-20 done Calci", "2026-11-28 planned Calci", "2026-11-30 done Sabó potàssic + Calci", "2026-12-02 planned Sabó potàssic",
+				"2026-11-20 done Calci", "2026-11-28 planned Calci", "2026-11-28 planned transplant Ullastre del balcó",
+				"2026-11-30 done Sabó potàssic + Calci", "2026-11-30 done maintenance_pruning Savina gran", "2026-12-02 planned Sabó potàssic",
 				"2026-12-04 planned Sabó potàssic", "2026-12-12 planned Calci", "2026-12-18 planned Sabó potàssic",
 			},
 		},
@@ -45,7 +49,8 @@ func TestAgendaCalendar_Handle(t *testing.T) {
 		{
 			name: "a range that starts after the first application", query: lateStart,
 			expectedEntries: []string{
-				"2026-11-28 planned Calci", "2026-11-30 done Sabó potàssic + Calci", "2026-12-02 planned Sabó potàssic", "2026-12-04 planned Sabó potàssic",
+				"2026-11-28 planned Calci", "2026-11-28 planned transplant Ullastre del balcó", "2026-11-30 done Sabó potàssic + Calci",
+				"2026-11-30 done maintenance_pruning Savina gran", "2026-12-02 planned Sabó potàssic", "2026-12-04 planned Sabó potàssic",
 				"2026-12-12 planned Calci", "2026-12-18 planned Sabó potàssic",
 			},
 		},
@@ -61,9 +66,11 @@ func TestAgendaCalendar_Handle(t *testing.T) {
 				query = q
 			}
 			deps := newCareDeps(&tt.errs.careErrs)
+			works := newWorkDeps(&tt.workErrs)
 
-			result, err := app.NewAgendaCalendar(deps.species, deps.products, deps.trees, deps.applications, newScheduleRepo(&tt.errs), tracer()).
-				Handle(t.Context(), query)
+			result, err := app.NewAgendaCalendar(
+				deps.species, deps.products, works.trees, deps.applications, newScheduleRepo(&tt.errs), works.works, works.planned, tracer(),
+			).Handle(t.Context(), query)
 
 			if tt.expectedErr != nil {
 				requireError(t, tt.expectedErr, err)
@@ -77,6 +84,13 @@ func TestAgendaCalendar_Handle(t *testing.T) {
 				kind := "done"
 				if e.Planned {
 					kind = "planned"
+				}
+				if e.WorkKind != "" {
+					require.NotEqual(t, uuid.Nil, e.WorkID)
+					got = append(got, e.On+" "+kind+" "+e.WorkKind+" "+e.Tree.Name)
+					continue
+				}
+				if e.Planned {
 					require.NotEqual(t, uuid.Nil, e.ScheduleID)
 				} else {
 					require.NotEqual(t, uuid.Nil, e.ApplicationID)

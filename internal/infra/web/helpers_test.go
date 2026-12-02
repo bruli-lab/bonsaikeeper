@@ -19,6 +19,7 @@ import (
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/session"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/species"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/tree"
+	"github.com/bruli-lab/bonsaiKeeper/internal/domain/work"
 	"github.com/bruli-lab/bonsaiKeeper/internal/infra/web"
 	"github.com/bruli-lab/bonsaiKeeper/internal/infra/web/i18n"
 	"github.com/bruli-lab/go-core/cqs"
@@ -47,6 +48,8 @@ type envOptions struct {
 	cases         []app.CaseView
 	problems      []app.ProblemView
 	knowledge     app.KnowledgeView
+	works         []app.WorkView
+	planned       []app.WorkView
 }
 
 type env struct {
@@ -250,6 +253,37 @@ func (o *envOptions) answerHealth(query cqs.Query) (any, error) {
 	return o.problems, nil
 }
 
+func byTree(views []app.WorkView, treeID uuid.UUID) []app.WorkView {
+	if treeID == uuid.Nil {
+		return views
+	}
+	out := []app.WorkView{}
+	for _, v := range views {
+		if v.Tree.ID == treeID {
+			out = append(out, v)
+		}
+	}
+	return out
+}
+
+func (o *envOptions) answerWorks(query cqs.Query) (any, error) {
+	switch q := query.(type) {
+	case app.ListWorksQuery:
+		out := []app.WorkView{}
+		for _, v := range byTree(o.works, q.TreeID) {
+			if q.Kind == "" || v.Kind == q.Kind {
+				out = append(out, v)
+			}
+		}
+		return out, nil
+	case app.FindWorkQuery:
+		return findView(o.works, q.ID, func(v app.WorkView) uuid.UUID { return v.ID }, work.ErrNotFound)
+	case app.FindPlannedWorkQuery:
+		return findView(o.planned, q.ID, func(v app.WorkView) uuid.UUID { return v.ID }, work.ErrPlannedNotFound)
+	}
+	return byTree(o.planned, query.(app.ListPlannedWorksQuery).TreeID), nil
+}
+
 func (o *envOptions) answer(query cqs.Query) (any, error) {
 	switch q := query.(type) {
 	case app.ListSpeciesQuery:
@@ -273,6 +307,8 @@ func (o *envOptions) answer(query cqs.Query) (any, error) {
 		return o.answerCare(query)
 	case app.ListCasesQuery, app.FindCaseQuery, app.ListProblemsQuery, app.FindProblemQuery, app.ProblemKnowledgeQuery:
 		return o.answerHealth(query)
+	case app.ListWorksQuery, app.FindWorkQuery, app.ListPlannedWorksQuery, app.FindPlannedWorkQuery:
+		return o.answerWorks(query)
 	case app.ReadPhotoQuery:
 		contentType, ok := o.files[q.ID]
 		if !ok || q.Size == "huge" {

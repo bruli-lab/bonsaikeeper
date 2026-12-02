@@ -2093,3 +2093,53 @@ div.bk-species {
 .bk-reuse-list > li:last-child {
     border-bottom: 0;
 }
+
+.bk-care-page .bk-tab-works.active {
+    color: #fff;
+    background: #5b6f8a;
+    border-color: #5b6f8a;
+}
+
+.bk-work-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: .3rem;
+    align-self: flex-start;
+    width: fit-content;
+    margin-bottom: .4rem;
+    padding: .1rem .55rem;
+    border-radius: 999px;
+    background: #e3e9f2;
+    color: #3d4f69;
+    font-size: .8rem;
+    font-weight: 600;
+}
+
+[data-bs-theme="dark"] .bk-work-chip {
+    background: #243041;
+    color: #b8c8de;
+}
+
+.bk-calendar-work .bi {
+    margin-right: .2rem;
+}
+
+.bk-tree-works .bk-subtitle {
+    margin: .75rem 0 .5rem;
+    font-size: .95rem;
+    font-weight: 600;
+    color: var(--bk-text-muted);
+}
+
+.bk-work-actions h2 {
+    font-size: 1.1rem;
+}
+
+.bk-work-done {
+    align-items: end;
+}
+
+.bk-work-done-button {
+    display: flex;
+    align-items: end;
+}

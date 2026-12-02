@@ -1,0 +1,67 @@
+{{define "content"}}{{$f := .Data}}{{$in := $f.Input}}
+<div class="bk-care-page {{if $f.Planned}}bk-care-agenda{{else}}bk-care-history{{end}}">
+<a class="bk-back" href="{{if $f.Planned}}/schedules{{else}}/works{{end}}"><i class="bi bi-arrow-left" aria-hidden="true"></i> {{if $f.Planned}}{{.T "works.back_agenda"}}{{else}}{{.T "works.back"}}{{end}}</a>
+<section class="bk-page-header">
+    <h1>{{.Title}}</h1>
+    {{with $f.Tree}}<p class="bk-product-brand"><i class="bi bi-tree" aria-hidden="true"></i> <a href="/trees/{{$in.TreeID}}">{{.}}</a></p>{{end}}
+</section>
+{{if $f.Planned}}<p class="bk-page-intro">{{.T "works.planned_hint"}}</p>{{end}}
+<section class="bk-panel bk-form-panel">
+    {{template "alert" $f.Error}}
+    <form method="post" action="{{if $f.Planned}}/planned-works{{else}}/works{{end}}/{{with $f.ID}}{{.}}{{else}}new{{end}}" class="bk-form" novalidate>
+        <input type="hidden" name="back" value="{{$f.Back}}">
+        {{if not $f.ID}}<div>
+            <label class="form-label" for="tree">{{.T "field.tree"}}</label>
+            <select class="form-select" id="tree" name="tree" required>
+                <option value=""{{if not $in.TreeID}} selected{{end}} disabled>{{.T "works.choose_tree"}}</option>
+                {{range $f.Trees}}<option value="{{.ID}}"{{if eq .ID.String $in.TreeID}} selected{{end}}>{{.Name}} · {{.Species}}</option>{{end}}
+            </select>
+        </div>{{end}}
+        <div class="bk-form-row">
+            <div>
+                <label class="form-label" for="kind">{{.T "works.field.kind"}}</label>
+                <select class="form-select" id="kind" name="kind" required>
+                    <option value=""{{if not $in.Kind}} selected{{end}} disabled>{{.T "works.choose_kind"}}</option>
+                    {{range $f.Kinds}}<option value="{{.}}"{{if eq .String $in.Kind}} selected{{end}}>{{$.T (print "works.kind." .)}}</option>{{end}}
+                </select>
+            </div>
+            <div>
+                <label class="form-label" for="on">{{if $f.Planned}}{{.T "works.field.due_on"}}{{else}}{{.T "works.field.done_on"}}{{end}}</label>
+                <input type="date" class="form-control" id="on" name="on" value="{{$in.On}}" {{if $f.Planned}}min="{{$f.Today}}"{{else}}max="{{$f.Today}}"{{end}} required>
+            </div>
+        </div>
+        <div>
+            <label class="form-label" for="notes">{{.T "field.notes"}}</label>
+            <textarea class="form-control" id="notes" name="notes" rows="3" maxlength="1000" aria-describedby="notes-hint">{{$in.Notes}}</textarea>
+            <div class="form-text" id="notes-hint">{{.T "works.notes_hint"}}</div>
+        </div>
+        <button type="submit" class="btn btn-success"><i class="bi bi-check2" aria-hidden="true"></i> {{if $f.ID}}{{.T "works.save"}}{{else if $f.Planned}}{{.T "works.plan_submit"}}{{else}}{{.T "works.log_submit"}}{{end}}</button>
+    </form>
+</section>
+{{if and $f.ID $f.Planned}}
+<section class="bk-panel bk-form-panel bk-work-actions" aria-labelledby="work-actions-title">
+    <h2 id="work-actions-title">{{.T "works.done_title"}}</h2>
+    <form method="post" action="/planned-works/{{$f.ID}}/done" class="bk-form-row bk-work-done">
+        <input type="hidden" name="back" value="{{$f.Back}}">
+        <div>
+            <label class="form-label" for="done_on">{{.T "works.field.done_on"}}</label>
+            <input type="date" class="form-control" id="done_on" name="done_on" value="{{$f.Today}}" max="{{$f.Today}}" required>
+        </div>
+        <div class="bk-work-done-button">
+            <button type="submit" class="btn btn-success"><i class="bi bi-check2" aria-hidden="true"></i> {{.T "works.done"}}</button>
+        </div>
+    </form>
+    <p class="form-text">{{.T "works.done_hint"}}</p>
+</section>
+<form method="post" action="/planned-works/{{$f.ID}}/delete" class="bk-danger-zone" data-confirm="{{.T "works.planned_delete_confirm"}}">
+    <input type="hidden" name="back" value="{{$f.Back}}">
+    <button type="submit" class="btn btn-outline-danger"><i class="bi bi-trash" aria-hidden="true"></i> {{.T "works.planned_delete"}}</button>
+</form>
+{{else if $f.ID}}
+<form method="post" action="/works/{{$f.ID}}/delete" class="bk-danger-zone" data-confirm="{{.T "works.delete_confirm"}}">
+    <input type="hidden" name="back" value="{{$f.Back}}">
+    <button type="submit" class="btn btn-outline-danger"><i class="bi bi-trash" aria-hidden="true"></i> {{.T "works.delete"}}</button>
+</form>
+{{end}}
+</div>
+{{end}}

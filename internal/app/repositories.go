@@ -13,10 +13,11 @@ import (
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/species"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/tree"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/user"
+	"github.com/bruli-lab/bonsaiKeeper/internal/domain/work"
 	"github.com/google/uuid"
 )
 
-//go:generate go tool moq -out repositories_mock_test.go -pkg app_test . UserRepository SessionRepository PasswordHasher SpeciesRepository ProductRepository TreeRepository PhotoRepository PhotoStorage ImageProcessor ApplicationRepository ScheduleRepository ProblemRepository CaseRepository
+//go:generate go tool moq -out repositories_mock_test.go -pkg app_test . UserRepository SessionRepository PasswordHasher SpeciesRepository ProductRepository TreeRepository PhotoRepository PhotoStorage ImageProcessor ApplicationRepository ScheduleRepository ProblemRepository CaseRepository WorkRepository PlannedWorkRepository
 
 type UserRepository interface {
 	Count(ctx context.Context) (int, error)
@@ -141,4 +142,21 @@ type CaseRepository interface {
 	FindObservation(ctx context.Context, id uuid.UUID) (*health.Observation, error)
 	AddObservation(ctx context.Context, o *health.Observation) error
 	DeleteObservation(ctx context.Context, id uuid.UUID) error
+}
+
+type WorkRepository interface {
+	FindByID(ctx context.Context, id uuid.UUID) (*work.Work, error)
+	FindByOwner(ctx context.Context, ownerID, treeID uuid.UUID) ([]*work.Work, error)
+	Add(ctx context.Context, w *work.Work) error
+	Update(ctx context.Context, w *work.Work) error
+	Delete(ctx context.Context, id uuid.UUID) error
+}
+
+type PlannedWorkRepository interface {
+	FindByID(ctx context.Context, id uuid.UUID) (*work.Planned, error)
+	FindByOwner(ctx context.Context, ownerID, treeID uuid.UUID) ([]*work.Planned, error)
+	Add(ctx context.Context, p *work.Planned) error
+	Update(ctx context.Context, p *work.Planned) error
+	Delete(ctx context.Context, id uuid.UUID) error
+	Complete(ctx context.Context, p *work.Planned, w *work.Work) error
 }
