@@ -1460,7 +1460,8 @@ div.bk-species {
     margin-top: 2rem;
 }
 
-.bk-tree-tabs .bk-tab {
+.bk-tree-tabs .bk-tab,
+.bk-agenda-tabs .bk-tab {
     display: inline-flex;
     align-items: center;
     gap: .35rem;
@@ -1471,7 +1472,8 @@ div.bk-species {
     margin-top: 0;
 }
 
-.bk-tree-tasks .bk-tree-applications[hidden] {
+.bk-tree-tasks .bk-tree-applications[hidden],
+.bk-agenda-panel[hidden] {
     display: none;
 }
 

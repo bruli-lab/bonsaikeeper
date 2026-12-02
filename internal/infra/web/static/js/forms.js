@@ -557,7 +557,7 @@ document.querySelectorAll("[data-tabs]").forEach(nav => {
     const tabs = [...nav.querySelectorAll("a[href^='#']")];
     const panels = tabs.map(tab => document.getElementById(tab.hash.slice(1)));
     const show = id => {
-        const current = tabs.find(tab => tab.hash === "#" + id) ?? tabs[0];
+        const current = tabs.find(tab => tab.hash === "#" + id) ?? tabs.find(tab => tab.hash === "#" + nav.dataset.default) ?? tabs[0];
         tabs.forEach((tab, i) => {
             const active = tab === current;
             tab.classList.toggle("active", active);

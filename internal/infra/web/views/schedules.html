@@ -13,17 +13,31 @@
 {{with $d.Saved}}<div class="alert alert-success" role="status"><i class="bi bi-check-circle" aria-hidden="true"></i> {{.}}</div>{{end}}
 {{template "agenda_views" (list . "list" $d.CalendarHref)}}
 {{template "agenda_filter" (list . $d.Filter)}}
-{{if not $d.Groups}}
-<p class="bk-empty">{{if $d.Filtered}}{{.T "schedules.none_found"}}{{else}}{{.T "schedules.empty"}}{{end}}</p>
+{{if $d.Tabs}}
+<nav class="bk-tabs bk-agenda-tabs" aria-label="{{.T "schedules.kinds"}}" data-tabs data-default="{{$d.DefaultTab}}">
+    <a class="bk-tab bk-tab-agenda" href="#applications"><i class="bi bi-droplet" aria-hidden="true"></i> {{.T "schedules.tab_applications"}} <span class="bk-count">{{$d.Applications}}</span></a>
+    <a class="bk-tab bk-tab-agenda" href="#works"><i class="bi bi-scissors" aria-hidden="true"></i> {{.T "schedules.tab_works"}} <span class="bk-count">{{$d.Works}}</span></a>
+</nav>
+<div id="applications" class="bk-agenda-panel">
+    {{if $d.Groups}}{{template "agenda_groups" (list . $d.Groups "applications")}}{{else}}<p class="bk-empty">{{.T "schedules.empty_applications"}}</p>{{end}}
+</div>
+<div id="works" class="bk-agenda-panel">
+    {{if $d.WorkGroups}}{{template "agenda_groups" (list . $d.WorkGroups "works")}}{{else}}<p class="bk-empty">{{.T "schedules.empty_works"}}</p>{{end}}
+</div>
+{{else if $d.Groups}}{{template "agenda_groups" (list . $d.Groups "applications")}}
+{{else}}<p class="bk-empty">{{if $d.Filtered}}{{.T "schedules.none_found"}}{{else}}{{.T "schedules.empty"}}{{end}}</p>
 {{end}}
-{{range $d.Groups}}
-<section class="bk-application-month bk-schedule-group bk-schedule-group-{{.Key}}" aria-labelledby="group-{{.Key}}">
-    <h2 id="group-{{.Key}}">{{$.T (print "schedules.group." .Key)}} <span class="bk-count">{{.Count}}</span></h2>
+</div>
+{{end}}
+
+{{define "agenda_groups"}}{{$p := index . 0}}{{$prefix := index . 2}}
+{{range index . 1}}
+<section class="bk-application-month bk-schedule-group bk-schedule-group-{{.Key}}" aria-labelledby="{{$prefix}}-group-{{.Key}}">
+    <h2 id="{{$prefix}}-group-{{.Key}}">{{$p.T (print "schedules.group." .Key)}} <span class="bk-count">{{.Count}}</span></h2>
     <ul class="bk-applications">
-        {{range .Schedules}}<li>{{template "schedule_card" (list $ .)}}</li>{{end}}
-        {{range .Works}}<li>{{template "work_card" (list $ .)}}</li>{{end}}
+        {{range .Schedules}}<li>{{template "schedule_card" (list $p .)}}</li>{{end}}
+        {{range .Works}}<li>{{template "work_card" (list $p .)}}</li>{{end}}
     </ul>
 </section>
 {{end}}
-</div>
 {{end}}

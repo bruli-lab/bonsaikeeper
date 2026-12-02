@@ -59,8 +59,19 @@ type scheduleGroup struct {
 
 func (g *scheduleGroup) Count() int { return len(g.Schedules) + len(g.Works) }
 
+const (
+	agendaTabApplications = "applications"
+	agendaTabWorks        = "works"
+	agendaWorksPath       = schedulesPath + "?show=" + agendaTabWorks
+)
+
 type schedulesPageData struct {
 	Groups       []scheduleGroup
+	WorkGroups   []scheduleGroup
+	Applications int
+	Works        int
+	Tabs         bool
+	DefaultTab   string
 	Count        int
 	Saved        string
 	Filter       agendaFilter
@@ -178,9 +189,15 @@ func (a *server) schedulesPage(w http.ResponseWriter, r *http.Request) {
 		works = a.workCards(r, planned, backAgenda)
 	}
 	data := &schedulesPageData{
-		Groups: groupSchedules(cards, works), Count: len(cards) + len(works), Filtered: productID != uuid.Nil,
+		Groups: groupSchedules(cards, nil), WorkGroups: groupSchedules(nil, works), Applications: len(cards), Works: len(works),
+		Count: len(cards) + len(works), Filtered: productID != uuid.Nil,
 		Filter:       agendaFilter{Action: schedulesPath, ProductID: optionalString(productID), Products: options},
 		CalendarHref: agendaHref(calendarPath, "", productID),
+	}
+	data.Tabs = !data.Filtered && data.Count > 0
+	data.DefaultTab = agendaTabApplications
+	if r.URL.Query().Get("show") == agendaTabWorks || (len(cards) == 0 && len(works) > 0) {
+		data.DefaultTab = agendaTabWorks
 	}
 	data.Saved = agendaSavedMessage(r)
 	a.render(w, r, http.StatusOK, &view{Template: "schedules.html", Page: pageApplications, TitleKey: "schedules.title", Data: data})
@@ -528,7 +545,11 @@ func withSaved(path, saved string) string {
 	if found {
 		fragment = "#" + fragment
 	}
-	return path + "?saved=" + saved + fragment
+	separator := "?"
+	if strings.Contains(path, "?") {
+		separator = "&"
+	}
+	return path + separator + "saved=" + saved + fragment
 }
 
 func (a *server) scheduleAction(w http.ResponseWriter, r *http.Request, command func(id, ownerID uuid.UUID) (cqs.Command, string)) {

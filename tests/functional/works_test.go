@@ -52,7 +52,7 @@ func TestTreeWork(t *testing.T) {
 		page = owner.Post(t, app.BaseURL+"/planned-works/new", url.Values{
 			"trees": {bigJuniper}, "kind": {"transplant"}, "on": {date(0)}, "notes": {"Bigger pot."}, "back": {"agenda"},
 		})
-		require.Equal(t, "/schedules?saved=planned", page.Path)
+		require.Equal(t, "/schedules?show=works&saved=planned", page.Path)
 		require.Contains(t, page.Body, "Trasplantament")
 		require.Contains(t, page.Body, `<span class="bk-work-chip">`)
 		match := plannedWorkLink.FindStringSubmatch(page.Body)
@@ -86,7 +86,7 @@ func TestTreeWork(t *testing.T) {
 		require.Contains(t, anna.Get(t, app.BaseURL+"/applications").Body, "Encara no has apuntat cap aplicació ni cap treball.")
 
 		page = owner.Post(t, app.BaseURL+"/planned-works/new", url.Values{"trees": {olive}, "kind": {"structural_pruning"}, "on": {date(30)}})
-		require.Equal(t, "/schedules?saved=planned", page.Path)
+		require.Equal(t, "/schedules?show=works&saved=planned", page.Path)
 		require.Contains(t, page.Body, "Poda d&#39;estructura")
 		owner.Post(t, app.BaseURL+"/trees/"+olive+"/edit", url.Values{"name": {"Ullastre"}, "species": {juniper}, "source": {"nursery"}, "status": {"sold"}})
 		require.NotContains(t, owner.Get(t, app.BaseURL+"/schedules").Body, "Poda d&#39;estructura")
@@ -173,7 +173,7 @@ func TestPlannedWorkForSeveralTrees(t *testing.T) {
 		page := owner.Post(t, app.BaseURL+"/planned-works/new", url.Values{
 			"trees": {first, second, third}, "kind": {"transplant"}, "on": {date(0)}, "back": {"agenda"},
 		})
-		require.Equal(t, "/schedules?saved=planned", page.Path)
+		require.Equal(t, "/schedules?show=works&saved=planned", page.Path)
 		match := plannedWorkLink.FindStringSubmatch(page.Body)
 		require.NotNil(t, match)
 		plannedURL := app.BaseURL + "/planned-works/" + match[1]
@@ -181,7 +181,7 @@ func TestPlannedWorkForSeveralTrees(t *testing.T) {
 		require.Contains(t, owner.Get(t, app.BaseURL+"/schedules/calendar?month="+day.Format("2006-01")).Body, "Trasplantament · Savina A, Savina B, Savina C")
 
 		page = owner.Post(t, plannedURL+"/done", url.Values{"done_on": {date(0)}, "trees_listed": {"true"}, "trees": {first}, "back": {"agenda"}})
-		require.Equal(t, "/schedules?saved=work_done", page.Path)
+		require.Equal(t, "/schedules?show=works&saved=work_done", page.Path)
 		require.Contains(t, page.Body, "Trasplantament")
 		plan := owner.Get(t, plannedURL).Body
 		require.NotContains(t, plan, `id="page-tree-`+first+`"`)
@@ -190,9 +190,9 @@ func TestPlannedWorkForSeveralTrees(t *testing.T) {
 		require.Contains(t, owner.Get(t, app.BaseURL+"/applications?what=transplant").Body, "1 registres")
 
 		page = owner.Post(t, plannedURL, url.Values{"trees": {second, third, first}, "kind": {"transplant"}, "on": {date(0)}, "back": {"agenda"}})
-		require.Equal(t, "/schedules?saved=planned_updated", page.Path)
+		require.Equal(t, "/schedules?show=works&saved=planned_updated", page.Path)
 		page = owner.Post(t, plannedURL, url.Values{"trees": {second}, "kind": {"transplant"}, "on": {date(0)}, "back": {"agenda"}})
-		require.Equal(t, "/schedules?saved=planned_updated", page.Path)
+		require.Equal(t, "/schedules?show=works&saved=planned_updated", page.Path)
 		plan = owner.Get(t, plannedURL).Body
 		require.NotContains(t, plan, `id="page-tree-`)
 		require.Contains(t, plan, `id="work-tree-`+second+`" value="`+second+`" checked>`)

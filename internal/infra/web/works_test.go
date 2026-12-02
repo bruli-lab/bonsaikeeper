@@ -207,7 +207,7 @@ func TestHandler_WorkCommands(t *testing.T) {
 		{name: "a work logged from the history", path: "/works/new", form: form, cmdName: app.LogWorkCmdName, expectedLocation: "/applications?saved=work_logged"},
 		{
 			name: "a work planned from the agenda", path: "/planned-works/new", form: withBack("agenda"), cmdName: app.PlanWorkCmdName,
-			expectedLocation: "/schedules?saved=planned",
+			expectedLocation: "/schedules?show=works&saved=planned",
 		},
 		{
 			name: "an edited work", path: "/works/" + doneTransplant.ID.String(), form: form, cmdName: app.UpdateWorkCmdName,
@@ -225,11 +225,11 @@ func TestHandler_WorkCommands(t *testing.T) {
 		},
 		{
 			name: "an edited planned work", path: "/planned-works/" + plannedPruning.ID.String(), form: withBack("agenda"),
-			cmdName: app.UpdatePlannedWorkCmdName, expectedLocation: "/schedules?saved=planned_updated",
+			cmdName: app.UpdatePlannedWorkCmdName, expectedLocation: "/schedules?show=works&saved=planned_updated",
 		},
 		{
 			name: "a planned work done from the agenda", path: "/planned-works/" + plannedPruning.ID.String() + "/done",
-			form: url.Values{"back": {"agenda"}, "done_on": {"2026-12-01"}}, cmdName: app.DoPlannedWorkCmdName, expectedLocation: "/schedules?saved=work_done",
+			form: url.Values{"back": {"agenda"}, "done_on": {"2026-12-01"}}, cmdName: app.DoPlannedWorkCmdName, expectedLocation: "/schedules?show=works&saved=work_done",
 			check: func(t *testing.T, cmd any) {
 				t.Helper()
 				c, ok := cmd.(app.DoPlannedWorkCmd)
@@ -249,7 +249,7 @@ func TestHandler_WorkCommands(t *testing.T) {
 		},
 		{
 			name: "a deleted planned work", path: "/planned-works/" + plannedPruning.ID.String() + "/delete", form: url.Values{},
-			cmdName: app.DeletePlannedWorkCmdName, expectedLocation: "/schedules?saved=planned_deleted",
+			cmdName: app.DeletePlannedWorkCmdName, expectedLocation: "/schedules?show=works&saved=planned_deleted",
 		},
 	}
 	for _, tt := range tests {
@@ -357,7 +357,7 @@ func TestHandler_WorksElsewhere(t *testing.T) {
 	then they appear in their groups with the work chip`, func(t *testing.T) {
 		t.Parallel()
 
-		resp := newEnv(t, withWorks).get(t, "/schedules?saved=work_done", true)
+		resp := newEnv(t, withWorks).get(t, "/schedules?show=works&saved=work_done", true)
 
 		require.Equal(t, http.StatusOK, resp.StatusCode)
 		require.Contains(t, resp.Body, "S&#39;ha registrat el treball a l&#39;historial de l&#39;arbre.")
@@ -459,7 +459,7 @@ func TestHandler_PlannedWorkOfSeveralTrees(t *testing.T) {
 		}, true)
 
 		require.Equal(t, http.StatusSeeOther, resp.StatusCode)
-		require.Equal(t, "/schedules?saved=work_done", resp.Header.Get("Location"))
+		require.Equal(t, "/schedules?show=works&saved=work_done", resp.Header.Get("Location"))
 		c, ok := e.commandsOf(app.DoPlannedWorkCmdName)[0].(app.DoPlannedWorkCmd)
 		require.True(t, ok)
 		require.Equal(t, []uuid.UUID{smallPomegranate.ID}, c.TreeIDs)

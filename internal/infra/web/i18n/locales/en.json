@@ -794,5 +794,11 @@
   "works.no_trees": "There are no trees to choose.",
   "error.work.no_trees": "Tick at least one tree.",
   "error.work.tree_not_planned": "This tree is not in the planned work.",
-  "trees.tasks": "Tree tasks"
+  "trees.tasks": "Tree tasks",
+  "schedules.kinds": "What is on the agenda",
+  "schedules.tab_applications": "Applications",
+  "schedules.tab_works": "Works",
+  "schedules.empty_applications": "You have no scheduled applications.",
+  "schedules.empty_works": "You have no planned works. Plan one, such as the next transplant.",
+  "works.kind.layering": "Layering"
 }

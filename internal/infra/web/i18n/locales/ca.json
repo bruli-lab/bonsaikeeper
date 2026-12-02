@@ -794,5 +794,11 @@
   "works.no_trees": "No hi ha cap arbre per triar.",
   "error.work.no_trees": "Marca almenys un arbre.",
   "error.work.tree_not_planned": "Aquest arbre no és del treball planificat.",
-  "trees.tasks": "Feines de l'arbre"
+  "trees.tasks": "Feines de l'arbre",
+  "schedules.kinds": "Què hi ha a l'agenda",
+  "schedules.tab_applications": "Aplicacions",
+  "schedules.tab_works": "Treballs",
+  "schedules.empty_applications": "No tens cap aplicació programada.",
+  "schedules.empty_works": "No tens cap treball planificat. Planifica'n un, per exemple el proper trasplantament.",
+  "works.kind.layering": "Acodo"
 }

@@ -22,7 +22,7 @@ func scheduleOf(t *testing.T, body, product string) string {
 }
 
 func groupOf(body, key string) string {
-	start := strings.Index(body, `id="group-`+key+`"`)
+	start := strings.Index(body, `-group-`+key+`"`)
 	if start < 0 {
 		return ""
 	}

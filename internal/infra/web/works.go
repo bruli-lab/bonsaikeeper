@@ -264,10 +264,10 @@ func workBack(back string, caseID uuid.UUID, planned bool) string {
 	case back == backHome:
 		return "/"
 	case back == backAgenda:
-		return schedulesPath
+		return agendaWorksPath
 	}
 	if planned {
-		return schedulesPath
+		return agendaWorksPath
 	}
 	return applicationsPath
 }
@@ -393,7 +393,7 @@ func (a *server) workAction(w http.ResponseWriter, r *http.Request, planned bool
 	case len(v.Trees) == 1:
 		back = treesPath + "/" + v.Trees[0].ID.String() + "#history"
 	default:
-		back = schedulesPath
+		back = agendaWorksPath
 	}
 	http.Redirect(w, r, withSaved(back, saved), http.StatusSeeOther)
 }

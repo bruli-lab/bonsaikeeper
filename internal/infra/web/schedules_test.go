@@ -93,8 +93,8 @@ func TestHandler_SchedulesPage(t *testing.T) {
 		require.Contains(t, resp.Body, `<a class="bk-nav-item active" href="/applications" aria-current="page">`)
 		body := resp.Body
 		positions := []int{
-			strings.Index(body, `id="group-overdue">Endarrerides`), strings.Index(body, `id="group-today">Avui`),
-			strings.Index(body, `id="group-upcoming">Properes`), strings.Index(body, `id="group-paused">En pausa`),
+			strings.Index(body, `id="applications-group-overdue">Endarrerides`), strings.Index(body, `id="applications-group-today">Avui`),
+			strings.Index(body, `id="applications-group-upcoming">Properes`), strings.Index(body, `id="applications-group-paused">En pausa`),
 		}
 		for i := range positions {
 			require.Positive(t, positions[i])
@@ -701,6 +701,64 @@ func TestHandler_ScheduleRepeatPresets(t *testing.T) {
 			cmd, ok := e.commandsOf(app.CreateScheduleCmdName)[0].(app.CreateScheduleCmd)
 			require.True(t, ok)
 			require.Equal(t, tt.expected, cmd.Input.Repeat)
+		})
+	}
+}
+
+func withSchedulesOf(t *testing.T) []app.ScheduleView {
+	t.Helper()
+	overdue, today, upcoming, paused := agenda(t)
+	return []app.ScheduleView{overdue, today, upcoming, paused}
+}
+
+func TestHandler_AgendaTabs(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name        string
+		path        string
+		change      func(o *envOptions)
+		expected    []string
+		notExpected []string
+	}{
+		{
+			name: "scheduled applications and planned works", path: "/schedules",
+			change: func(o *envOptions) {
+				withWorks(o)
+				o.schedules = withSchedulesOf(t)
+			},
+			expected: []string{
+				`data-tabs data-default="applications"`, `href="#applications"`, `href="#works"`, `id="works-group-overdue"`, `id="applications-group-today"`,
+			},
+		},
+		{
+			name: "only planned works", path: "/schedules", change: withWorks,
+			expected: []string{`data-default="works"`, "No tens cap aplicació programada."},
+		},
+		{
+			name: "the works tab asked for", path: "/schedules?show=works&saved=planned", change: withWorks,
+			expected: []string{`data-default="works"`},
+		},
+		{
+			name: "a product filter", path: "/schedules?product=" + uuid.NewString(), change: withWorks,
+			notExpected: []string{`data-tabs`, `id="works"`},
+		},
+		{name: "nothing planned", path: "/schedules", change: func(*envOptions) {}, notExpected: []string{`data-tabs`}},
+	}
+	for _, tt := range tests {
+		t.Run(`Given `+tt.name+`,
+		when the agenda list is requested,
+		then applications and works are separate tabs when there is something to show`, func(t *testing.T) {
+			t.Parallel()
+
+			resp := newEnv(t, tt.change).get(t, tt.path, true)
+
+			require.Equal(t, http.StatusOK, resp.StatusCode)
+			for _, s := range tt.expected {
+				require.Contains(t, resp.Body, s)
+			}
+			for _, s := range tt.notExpected {
+				require.NotContains(t, resp.Body, s)
+			}
 		})
 	}
 }
