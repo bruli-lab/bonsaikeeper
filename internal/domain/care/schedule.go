@@ -128,6 +128,27 @@ func (s *Schedule) Do(doneOn Date, now time.Time) (bool, error) {
 	return false, nil
 }
 
+func (s *Schedule) Occurrences(until Date, limit int) []Date {
+	due := s.DueOn()
+	if s.data.Paused || limit < 1 || due.After(until) {
+		return nil
+	}
+	out := []Date{due}
+	last := s.data.NextOn
+	if due.After(last) {
+		last = due
+	}
+	for len(out) < limit {
+		next, ok := s.data.Repeat.after(s.data.StartOn, last)
+		if !ok || next.After(until) {
+			break
+		}
+		out = append(out, next)
+		last = next
+	}
+	return out
+}
+
 func (s *Schedule) Postpone(to Date, now time.Time) error {
 	if to.IsZero() || to.Before(DateOf(now)) {
 		return ErrInvalidNextOn

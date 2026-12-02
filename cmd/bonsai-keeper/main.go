@@ -140,6 +140,7 @@ func run() error {
 	queryBus.Subscribe(app.DashboardQueryName, app.NewDashboard(speciesRepo, productRepo, treeRepo, applicationRepo, photoRepo, tracer))
 	queryBus.Subscribe(app.FindApplicationQueryName, app.NewFindApplication(speciesRepo, productRepo, treeRepo, applicationRepo, tracer))
 	queryBus.Subscribe(app.ListSchedulesQueryName, app.NewListSchedules(speciesRepo, productRepo, treeRepo, scheduleRepo, tracer))
+	queryBus.Subscribe(app.AgendaCalendarQueryName, app.NewAgendaCalendar(speciesRepo, productRepo, treeRepo, applicationRepo, scheduleRepo, tracer))
 	queryBus.Subscribe(app.FindScheduleQueryName, app.NewFindSchedule(speciesRepo, productRepo, treeRepo, scheduleRepo, tracer))
 
 	workers := &reminderWorkers{commands: commandBus, queries: queryBus}

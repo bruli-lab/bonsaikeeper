@@ -137,6 +137,7 @@ func NewHandler(opts *Options) (http.Handler, error) {
 	mux.Handle("POST /applications/{id}/delete", a.requireUser(http.HandlerFunc(a.deleteApplication)))
 	mux.Handle("GET /schedules", a.requireUser(http.HandlerFunc(a.schedulesPage)))
 	mux.Handle("GET /schedules/new", a.requireUser(http.HandlerFunc(a.newScheduleForm)))
+	mux.Handle("GET /schedules/calendar", a.requireUser(http.HandlerFunc(a.calendarPage)))
 	mux.Handle("POST /schedules/new", a.requireUser(http.HandlerFunc(a.createSchedule)))
 	mux.Handle("GET /schedules/{id}", a.requireUser(http.HandlerFunc(a.schedulePage)))
 	mux.Handle("POST /schedules/{id}", a.requireUser(http.HandlerFunc(a.updateSchedule)))

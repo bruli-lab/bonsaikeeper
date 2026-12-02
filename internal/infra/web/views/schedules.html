@@ -8,8 +8,10 @@
 {{template "care_mode" (list . "agenda")}}
 <p class="bk-page-intro">{{.T "schedules.intro"}}</p>
 {{with $d.Saved}}<div class="alert alert-success" role="status"><i class="bi bi-check-circle" aria-hidden="true"></i> {{.}}</div>{{end}}
+{{template "agenda_views" (list . "list" $d.CalendarHref)}}
+{{template "agenda_filter" (list . $d.Filter)}}
 {{if not $d.Groups}}
-<p class="bk-empty">{{.T "schedules.empty"}}</p>
+<p class="bk-empty">{{if $d.Filtered}}{{.T "schedules.none_found"}}{{else}}{{.T "schedules.empty"}}{{end}}</p>
 {{end}}
 {{range $d.Groups}}
 <section class="bk-application-month bk-schedule-group bk-schedule-group-{{.Key}}" aria-labelledby="group-{{.Key}}">

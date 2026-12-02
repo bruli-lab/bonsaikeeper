@@ -9,6 +9,11 @@
 {{with $f.Card}}
 {{template "alert" $f.Error}}
 {{template "schedule_card" (list $ .)}}
+{{if .UpcomingDates}}<section class="bk-panel bk-upcoming" aria-labelledby="upcoming-title">
+    <h2 id="upcoming-title"><i class="bi bi-calendar2-range" aria-hidden="true"></i> {{$.T "schedules.next_dates"}}</h2>
+    <ol class="bk-upcoming-list">{{range .UpcomingDates}}<li>{{.}}</li>{{end}}</ol>
+    <a class="bk-more" href="{{.CalendarHref}}">{{$.T "schedules.upcoming_calendar"}}</a>
+</section>{{end}}
 <section class="bk-panel bk-form-panel bk-schedule-actions" aria-labelledby="actions-title">
     <h2 id="actions-title">{{$.T "schedules.actions"}}</h2>
     <form method="post" action="/schedules/{{.ID}}/done" class="bk-inline-form">

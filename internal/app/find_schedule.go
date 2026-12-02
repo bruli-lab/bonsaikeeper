@@ -10,7 +10,11 @@ import (
 	"go.opentelemetry.io/otel/trace"
 )
 
-const FindScheduleQueryName = "find_schedule"
+const (
+	FindScheduleQueryName = "find_schedule"
+	UpcomingDates         = 8
+	upcomingDays          = 3 * 366
+)
 
 type FindScheduleQuery struct {
 	ID      uuid.UUID
@@ -43,8 +47,12 @@ func (f *FindSchedule) Handle(ctx context.Context, query cqs.Query) (any, error)
 	if err != nil {
 		return nil, recordError(span, err)
 	}
+	v := names.scheduleView(s)
+	for _, d := range s.Occurrences(s.DueOn().AddDays(upcomingDays), UpcomingDates) {
+		v.Upcoming = append(v.Upcoming, d.String())
+	}
 	span.SetStatus(codes.Ok, "schedule found")
-	return names.scheduleView(s), nil
+	return v, nil
 }
 
 func NewFindSchedule(

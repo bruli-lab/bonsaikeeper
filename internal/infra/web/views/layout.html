@@ -237,6 +237,28 @@
 </div>
 {{end}}
 
+{{define "agenda_views"}}{{$p := index . 0}}{{$current := index . 1}}{{$other := index . 2}}
+<nav class="bk-views" aria-label="{{$p.T "schedules.views"}}">
+    {{if eq $current "list"}}<span class="bk-view active" aria-current="page"><i class="bi bi-list-ul" aria-hidden="true"></i> {{$p.T "schedules.view.list"}}</span>
+    <a class="bk-view" href="{{$other}}"><i class="bi bi-calendar3" aria-hidden="true"></i> {{$p.T "schedules.view.calendar"}}</a>
+    {{else}}<a class="bk-view" href="{{$other}}"><i class="bi bi-list-ul" aria-hidden="true"></i> {{$p.T "schedules.view.list"}}</a>
+    <span class="bk-view active" aria-current="page"><i class="bi bi-calendar3" aria-hidden="true"></i> {{$p.T "schedules.view.calendar"}}</span>{{end}}
+</nav>
+{{end}}
+
+{{define "agenda_filter"}}{{$p := index . 0}}{{$f := index . 1}}
+{{if $f.Products}}<form method="get" action="{{$f.Action}}" class="bk-agenda-filter">
+    {{with $f.Month}}<input type="hidden" name="month" value="{{.}}">{{end}}
+    <label class="form-label" for="agenda-product"><i class="bi bi-funnel" aria-hidden="true"></i> {{$p.T "field.product"}}</label>
+    <select class="form-select form-select-sm" id="agenda-product" name="product" data-auto-submit>
+        <option value="">{{$p.T "applications.all_products"}}</option>
+        {{range $f.Products}}<option value="{{.ID}}"{{if .Selected}} selected{{end}}>{{.Name}}</option>{{end}}
+    </select>
+    <button type="submit" class="btn btn-sm btn-outline-secondary" data-auto-submit-button>{{$p.T "applications.filter"}}</button>
+    {{if $f.ProductID}}<a class="btn btn-sm btn-link" href="{{$f.Action}}{{with $f.Month}}?month={{.}}{{end}}">{{$p.T "applications.clear"}}</a>{{end}}
+</form>{{end}}
+{{end}}
+
 {{define "care_tabs"}}{{$p := index . 0}}{{$tab := index . 1}}
 <nav class="bk-tabs" aria-label="{{$p.T "applications.title"}}">
     <a class="bk-tab bk-tab-agenda{{if eq $tab "agenda"}} active{{end}}" href="/schedules"{{if eq $tab "agenda"}} aria-current="page"{{end}}><i class="bi bi-calendar2-check" aria-hidden="true"></i> {{$p.T "schedules.tab"}}</a>

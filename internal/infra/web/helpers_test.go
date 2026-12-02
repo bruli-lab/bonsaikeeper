@@ -41,6 +41,7 @@ type envOptions struct {
 	files         map[uuid.UUID]string
 	applications  []app.ApplicationView
 	schedules     []app.ScheduleView
+	calendar      []app.CalendarEntry
 	dashboard     app.DashboardView
 }
 
@@ -204,6 +205,8 @@ func (o *envOptions) answerCare(query cqs.Query) (any, error) {
 		return o.dashboard, nil
 	case app.FindScheduleQuery:
 		return findView(o.schedules, q.ID, func(v app.ScheduleView) uuid.UUID { return v.ID }, care.ErrScheduleNotFound)
+	case app.AgendaCalendarQuery:
+		return o.calendar, nil
 	}
 	return o.applications, nil
 }
@@ -227,7 +230,7 @@ func (o *envOptions) answer(query cqs.Query) (any, error) {
 			return nil, err
 		}
 		return o.photos, nil
-	case app.ListApplicationsQuery, app.FindApplicationQuery, app.ListSchedulesQuery, app.FindScheduleQuery, app.DashboardQuery:
+	case app.ListApplicationsQuery, app.FindApplicationQuery, app.ListSchedulesQuery, app.FindScheduleQuery, app.DashboardQuery, app.AgendaCalendarQuery:
 		return o.answerCare(query)
 	case app.ReadPhotoQuery:
 		contentType, ok := o.files[q.ID]

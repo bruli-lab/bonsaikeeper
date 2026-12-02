@@ -49,6 +49,7 @@ type ScheduleView struct {
 	DueOn       string
 	PostponedTo string
 	Paused      bool
+	Upcoming    []string
 }
 
 type schedulePlan struct {

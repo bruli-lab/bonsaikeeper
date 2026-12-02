@@ -36,12 +36,14 @@ var scheduleSavedMessages = map[string]string{
 
 type scheduleCard struct {
 	app.ScheduleView
-	Date     string
-	Repeat   string
-	Overdue  bool
-	Today    string
-	Tomorrow string
-	Back     string
+	Date          string
+	Repeat        string
+	Overdue       bool
+	Today         string
+	Tomorrow      string
+	Back          string
+	UpcomingDates []string
+	CalendarHref  string
 }
 
 type scheduleGroup struct {
@@ -50,9 +52,12 @@ type scheduleGroup struct {
 }
 
 type schedulesPageData struct {
-	Groups []scheduleGroup
-	Count  int
-	Saved  string
+	Groups       []scheduleGroup
+	Count        int
+	Saved        string
+	Filter       agendaFilter
+	CalendarHref string
+	Filtered     bool
 }
 
 func tomorrowOf(today string) string {
@@ -68,10 +73,18 @@ func (a *server) scheduleCards(r *http.Request, views []app.ScheduleView, back s
 	today := userToday(r)
 	cards := make([]scheduleCard, 0, len(views))
 	for i := range views {
-		cards = append(cards, scheduleCard{
-			ScheduleView: views[i], Date: formatDate(localizer.Locale(), views[i].DueOn), Repeat: repeatLabel(localizer.Locale(), localizer.T, &views[i]),
-			Overdue: !views[i].Paused && views[i].DueOn < today, Today: today, Tomorrow: tomorrowOf(today), Back: back,
-		})
+		v := &views[i]
+		card := scheduleCard{
+			ScheduleView: *v, Date: formatDate(localizer.Locale(), v.DueOn), Repeat: repeatLabel(localizer.Locale(), localizer.T, v),
+			Overdue: !v.Paused && v.DueOn < today, Today: today, Tomorrow: tomorrowOf(today), Back: back,
+		}
+		for _, d := range v.Upcoming {
+			card.UpcomingDates = append(card.UpcomingDates, formatDate(localizer.Locale(), d))
+		}
+		if due, err := time.Parse(time.DateOnly, v.DueOn); err == nil {
+			card.CalendarHref = agendaHref(calendarPath, due.Format(monthLayout), uuid.Nil)
+		}
+		cards = append(cards, card)
 	}
 	return cards
 }
@@ -119,8 +132,14 @@ func (a *server) schedulesPage(w http.ResponseWriter, r *http.Request) {
 		a.fail(w, r, "Error listing schedules", err)
 		return
 	}
-	cards := a.scheduleCards(r, views, backAgenda)
-	data := &schedulesPageData{Groups: groupSchedules(cards), Count: len(cards)}
+	productID := optionalID(r.URL.Query().Get("product"))
+	options := productOptions(localizerFrom(r.Context()).Locale(), views, productID)
+	cards := a.scheduleCards(r, withProduct(views, productID), backAgenda)
+	data := &schedulesPageData{
+		Groups: groupSchedules(cards), Count: len(cards), Filtered: productID != uuid.Nil,
+		Filter:       agendaFilter{Action: schedulesPath, ProductID: optionalString(productID), Products: options},
+		CalendarHref: agendaHref(calendarPath, "", productID),
+	}
 	if key, found := scheduleSavedMessages[r.URL.Query().Get("saved")]; found {
 		data.Saved = localizerFrom(r.Context()).T(key)
 	}

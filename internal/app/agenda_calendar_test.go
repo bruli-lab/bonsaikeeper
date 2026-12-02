@@ -1,0 +1,90 @@
+package app_test
+
+import (
+	"testing"
+
+	"github.com/bruli-lab/bonsaiKeeper/internal/app"
+	"github.com/bruli-lab/go-core/cqs"
+	"github.com/google/uuid"
+	"github.com/stretchr/testify/require"
+)
+
+func TestAgendaCalendar_Handle(t *testing.T) {
+	t.Parallel()
+	month := app.AgendaCalendarQuery{From: "2026-11-15", To: "2026-12-20"}
+	withProduct := month
+	withProduct.ProductID = calciumID
+	lateStart := month
+	lateStart.From = "2026-11-25"
+	tests := []struct {
+		name            string
+		query           cqs.Query
+		errs            scheduleErrs
+		expectedErr     error
+		expectedEntries []string
+	}{
+		{name: "an invalid query", query: app.FindApplicationQuery{}, expectedErr: cqs.InvalidQueryError{}},
+		{name: "an invalid start", query: app.AgendaCalendarQuery{From: "2026-13-01", To: "2026-12-20"}, expectedErr: app.ErrInvalidCalendarRange},
+		{name: "an invalid end", query: app.AgendaCalendarQuery{From: "2026-11-15", To: "soon"}, expectedErr: app.ErrInvalidCalendarRange},
+		{name: "an end before the start", query: app.AgendaCalendarQuery{From: "2026-11-15", To: "2026-11-14"}, expectedErr: app.ErrInvalidCalendarRange},
+		{name: "a range too long", query: app.AgendaCalendarQuery{From: "2026-11-15", To: "2027-01-17"}, expectedErr: app.ErrInvalidCalendarRange},
+		{name: "a failing schedule list", query: month, errs: scheduleErrs{list: errTest}, expectedErr: errTest},
+		{name: "a failing application list", query: month, errs: scheduleErrs{careErrs: careErrs{list: errTest}}, expectedErr: errTest},
+		{name: "a failing name lookup", query: month, errs: scheduleErrs{careErrs: careErrs{species: errTest}}, expectedErr: errTest},
+		{
+			name: "applications and schedules in the range", query: month,
+			expectedEntries: []string{
+				"2026-11-20 done Calci", "2026-11-28 planned Calci", "2026-11-30 done Sabó potàssic + Calci", "2026-12-02 planned Sabó potàssic",
+				"2026-12-04 planned Sabó potàssic", "2026-12-12 planned Calci", "2026-12-18 planned Sabó potàssic",
+			},
+		},
+		{
+			name: "a product filter", query: withProduct,
+			expectedEntries: []string{"2026-11-20 done Calci", "2026-11-28 planned Calci", "2026-11-30 done Sabó potàssic + Calci", "2026-12-12 planned Calci"},
+		},
+		{
+			name: "a range that starts after the first application", query: lateStart,
+			expectedEntries: []string{
+				"2026-11-28 planned Calci", "2026-11-30 done Sabó potàssic + Calci", "2026-12-02 planned Sabó potàssic", "2026-12-04 planned Sabó potàssic",
+				"2026-12-12 planned Calci", "2026-12-18 planned Sabó potàssic",
+			},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(`Given `+tt.name+`,
+		when Handle method is called,
+		then it returns the expected result`, func(t *testing.T) {
+			t.Parallel()
+			query := tt.query
+			if q, ok := query.(app.AgendaCalendarQuery); ok {
+				q.OwnerID, q.Locale = careOwnerID, "ca"
+				query = q
+			}
+			deps := newCareDeps(&tt.errs.careErrs)
+
+			result, err := app.NewAgendaCalendar(deps.species, deps.products, deps.trees, deps.applications, newScheduleRepo(&tt.errs), tracer()).
+				Handle(t.Context(), query)
+
+			if tt.expectedErr != nil {
+				requireError(t, tt.expectedErr, err)
+				return
+			}
+			require.NoError(t, err)
+			entries, ok := result.([]app.CalendarEntry)
+			require.True(t, ok)
+			got := make([]string, 0, len(entries))
+			for _, e := range entries {
+				kind := "done"
+				if e.Planned {
+					kind = "planned"
+					require.NotEqual(t, uuid.Nil, e.ScheduleID)
+				} else {
+					require.NotEqual(t, uuid.Nil, e.ApplicationID)
+				}
+				require.NotEmpty(t, e.Species)
+				got = append(got, e.On+" "+kind+" "+e.Products.Names())
+			}
+			require.Equal(t, tt.expectedEntries, got)
+		})
+	}
+}

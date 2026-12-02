@@ -1511,3 +1511,220 @@ div.bk-species {
 .bk-schedule.bk-schedule-overdue {
     border-left: 4px solid var(--bk-bark);
 }
+
+.bk-views {
+    display: inline-flex;
+    gap: .25rem;
+    padding: .2rem;
+    margin-bottom: .75rem;
+    background: var(--bk-surface);
+    border: 1px solid var(--bk-border);
+    border-radius: .6rem;
+}
+
+.bk-view {
+    padding: .3rem .75rem;
+    border-radius: .45rem;
+    color: var(--bk-text-muted);
+    text-decoration: none;
+    font-size: .9rem;
+}
+
+.bk-view.active {
+    color: var(--bk-accent);
+    background: var(--bk-accent-soft);
+    font-weight: 600;
+}
+
+.bk-agenda-filter {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .5rem;
+    margin-bottom: 1.25rem;
+}
+
+.bk-agenda-filter .form-label {
+    margin: 0;
+    font-size: .9rem;
+    color: var(--bk-text-muted);
+}
+
+.bk-agenda-filter .form-select {
+    width: auto;
+    max-width: 100%;
+}
+
+.bk-upcoming {
+    margin-top: 1rem;
+}
+
+.bk-upcoming h2 {
+    margin-bottom: .75rem;
+}
+
+.bk-upcoming-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .4rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.bk-upcoming-list li {
+    padding: .2rem .6rem;
+    border: 1px dashed var(--bk-plan);
+    border-radius: 999px;
+    color: var(--bk-plan);
+    background: var(--bk-plan-soft);
+    font-size: .9rem;
+}
+
+.bk-upcoming-list li:first-child {
+    border-style: solid;
+    font-weight: 600;
+}
+
+.bk-calendar-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .75rem;
+    margin-bottom: .5rem;
+}
+
+.bk-calendar-header h2 {
+    margin: 0;
+    font-size: 1.2rem;
+    font-weight: 600;
+}
+
+.bk-calendar-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem;
+    margin-bottom: .75rem;
+}
+
+.bk-calendar-grid {
+    display: grid;
+    gap: 1px;
+    background: var(--bk-border);
+    border: 1px solid var(--bk-border);
+    border-radius: .75rem;
+    overflow: hidden;
+}
+
+.bk-calendar-row {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 1px;
+}
+
+.bk-calendar-weekdays span {
+    padding: .35rem;
+    text-align: center;
+    font-size: .8rem;
+    font-weight: 600;
+    color: var(--bk-text-muted);
+    background: var(--bk-surface);
+}
+
+.bk-calendar-day {
+    display: flex;
+    flex-direction: column;
+    gap: .25rem;
+    min-height: 6rem;
+    padding: .35rem;
+    background: var(--bk-surface);
+}
+
+.bk-calendar-day time {
+    font-size: .85rem;
+    font-weight: 600;
+}
+
+.bk-calendar-weekday {
+    display: none;
+}
+
+.bk-calendar-outside {
+    background: var(--bk-canvas);
+}
+
+.bk-calendar-outside time {
+    color: var(--bk-text-muted);
+    font-weight: 400;
+}
+
+.bk-calendar-today time {
+    align-self: flex-start;
+    padding: 0 .4rem;
+    border-radius: 999px;
+    color: var(--bk-on-plan);
+    background: var(--bk-plan);
+}
+
+.bk-calendar-entry {
+    display: block;
+    padding: .1rem .4rem;
+    border-radius: .35rem;
+    border-left: 3px solid;
+    font-size: .78rem;
+    line-height: 1.3;
+    text-decoration: none;
+    overflow-wrap: anywhere;
+}
+
+.bk-calendar-legend .bk-calendar-entry {
+    display: inline-block;
+}
+
+.bk-calendar-planned {
+    color: var(--bk-plan);
+    background: var(--bk-plan-soft);
+    border-left-style: dashed;
+}
+
+.bk-calendar-overdue {
+    color: var(--bk-bark);
+    background: var(--bk-canvas);
+}
+
+.bk-calendar-done {
+    color: var(--bk-moss);
+    background: var(--bk-moss-soft);
+}
+
+@media (max-width: 767.98px) {
+    .bk-calendar-grid,
+    .bk-calendar-row {
+        display: block;
+    }
+
+    .bk-calendar-weekdays,
+    .bk-calendar-free {
+        display: none;
+    }
+
+    .bk-calendar-day {
+        min-height: 0;
+        padding: .6rem .75rem;
+        border-bottom: 1px solid var(--bk-border);
+    }
+
+    .bk-calendar-outside {
+        display: none;
+    }
+
+    .bk-calendar-weekday {
+        display: inline;
+        color: var(--bk-text-muted);
+        font-weight: 400;
+    }
+
+    .bk-calendar-entry {
+        font-size: .9rem;
+    }
+}

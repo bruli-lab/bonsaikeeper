@@ -475,3 +475,14 @@ document.addEventListener("click", event => {
 });
 
 document.querySelectorAll("form[data-application-form]").forEach(syncDosing);
+
+document.addEventListener("change", event => {
+    const select = event.target.closest("select[data-auto-submit]");
+    if (select) {
+        select.form.requestSubmit();
+    }
+});
+
+document.querySelectorAll("[data-auto-submit-button]").forEach(button => {
+    button.hidden = true;
+});
