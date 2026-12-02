@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/photo"
+	"github.com/bruli-lab/bonsaiKeeper/internal/fixtures"
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
 )
@@ -152,4 +153,28 @@ func TestPhoto_Describe(t *testing.T) {
 			require.Equal(t, later, p.UpdatedAt())
 		})
 	}
+}
+
+func TestPhoto_LinkCase(t *testing.T) {
+	t.Parallel()
+	t.Run(`Given a tree photo,
+	when LinkCase method is called,
+	then it belongs to the case`, func(t *testing.T) {
+		t.Parallel()
+		p := fixtures.PhotoBuilder{}.Build()
+		caseID := uuid.New()
+
+		require.NoError(t, p.LinkCase(caseID))
+		require.Equal(t, caseID, p.CaseID())
+	})
+
+	t.Run(`Given a product label,
+	when LinkCase method is called,
+	then it returns an error`, func(t *testing.T) {
+		t.Parallel()
+		p := fixtures.PhotoBuilder{ProductID: new(uuid.New())}.Build()
+
+		require.ErrorIs(t, p.LinkCase(uuid.New()), photo.ErrInvalidSubject)
+		require.Equal(t, uuid.Nil, p.CaseID())
+	})
 }

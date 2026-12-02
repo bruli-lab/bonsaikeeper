@@ -4,17 +4,20 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/google/uuid"
+
 	"github.com/bruli-lab/bonsaiKeeper/internal/app"
 )
 
 const weekDays = 7
 
 type homeData struct {
-	Due    int
-	Saved  string
-	Week   []scheduleCard
-	Trees  []treeCare
-	Photos []homePhoto
+	Due       int
+	OpenCases int
+	Saved     string
+	Week      []scheduleCard
+	Trees     []treeCare
+	Photos    []homePhoto
 }
 
 type treeCare struct {
@@ -57,6 +60,13 @@ func (a *server) home(w http.ResponseWriter, r *http.Request) {
 		}
 		data.Trees = append(data.Trees, c)
 	}
+	cases, err := a.listCases(r, uuid.Nil)
+	if err != nil {
+		a.fail(w, r, "Error listing cases", err)
+		return
+	}
+	open, _ := splitCases(cases)
+	data.OpenCases = len(open)
 	for i := range dashboard.Photos {
 		data.Photos = append(data.Photos, homePhoto{DashboardPhotoView: dashboard.Photos[i], Date: formatDate(locale, dashboard.Photos[i].TakenOn)})
 	}

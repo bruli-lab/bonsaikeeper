@@ -1,0 +1,30 @@
+{{define "content"}}{{$d := .Data}}
+<section class="bk-page-header bk-page-header-row">
+    <h1>{{.T "health.title"}}</h1>
+    <a class="btn btn-sm btn-success" href="/health/new{{with $d.TreeID}}?tree={{.}}{{end}}"><i class="bi bi-plus-lg" aria-hidden="true"></i> {{.T "health.new"}}</a>
+</section>
+<p class="bk-page-intro">{{.T "health.intro"}}</p>
+{{with $d.Saved}}<div class="alert alert-success" role="status"><i class="bi bi-check-circle" aria-hidden="true"></i> {{.}}</div>{{end}}
+<div class="bk-toolbar">
+    <form method="get" action="/health" class="bk-case-filter">
+        <label class="visually-hidden" for="tree">{{.T "field.tree"}}</label>
+        <select class="form-select bk-toolbar-select" id="tree" name="tree" data-auto-submit>
+            <option value="">{{.T "health.all_trees"}}</option>
+            {{range $d.Trees}}<option value="{{.ID}}"{{if eq .ID.String $d.TreeID}} selected{{end}}>{{.Name}}</option>{{end}}
+        </select>
+        <button type="submit" class="btn btn-outline-secondary" data-auto-submit-button>{{.T "health.filter"}}</button>
+    </form>
+    <a class="btn btn-sm btn-outline-secondary" href="/problems"><i class="bi bi-book" aria-hidden="true"></i> {{.T "problems.title"}}</a>
+</div>
+<section class="bk-application-month" aria-labelledby="open-title">
+    <h2 id="open-title">{{.T "health.open"}} <span class="bk-count">{{len $d.Open}}</span></h2>
+    {{if $d.Open}}<ul class="bk-applications">{{range $d.Open}}<li>{{template "case_card" (list $ .)}}</li>{{end}}</ul>
+    {{else}}<p class="bk-empty">{{.T "health.open_empty"}}</p>{{end}}
+</section>
+{{if $d.Closed}}
+<section class="bk-application-month" aria-labelledby="closed-title">
+    <h2 id="closed-title">{{.T "health.closed"}} <span class="bk-count">{{len $d.Closed}}</span></h2>
+    <ul class="bk-applications">{{range $d.Closed}}<li>{{template "case_card" (list $ .)}}</li>{{end}}</ul>
+</section>
+{{end}}
+{{end}}

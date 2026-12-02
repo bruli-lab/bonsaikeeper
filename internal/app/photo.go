@@ -14,6 +14,7 @@ import (
 type PhotoView struct {
 	ID           uuid.UUID
 	TreeID       uuid.UUID
+	CaseID       uuid.UUID
 	TakenOn      string
 	Caption      string
 	Width        int
@@ -35,6 +36,7 @@ func newPhotoView(p *photo.Photo, cover bool) PhotoView {
 	view := PhotoView{
 		ID:      p.ID(),
 		TreeID:  p.TreeID(),
+		CaseID:  p.CaseID(),
 		TakenOn: p.TakenOn().String(),
 		Caption: p.Caption().String(),
 		Width:   f.Width,

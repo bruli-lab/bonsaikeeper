@@ -146,6 +146,25 @@ func NewHandler(opts *Options) (http.Handler, error) {
 	mux.Handle("POST /schedules/{id}/pause", a.requireUser(http.HandlerFunc(a.pauseSchedule)))
 	mux.Handle("POST /schedules/{id}/resume", a.requireUser(http.HandlerFunc(a.resumeSchedule)))
 	mux.Handle("POST /schedules/{id}/delete", a.requireUser(http.HandlerFunc(a.deleteSchedule)))
+	mux.Handle("GET /health", a.requireUser(http.HandlerFunc(a.healthPage)))
+	mux.Handle("GET /health/new", a.requireUser(http.HandlerFunc(a.newCaseForm)))
+	mux.Handle("POST /health/new", a.requireUser(http.HandlerFunc(a.openCase)))
+	mux.Handle("GET /health/{id}", a.requireUser(http.HandlerFunc(a.casePage)))
+	mux.Handle("GET /health/{id}/edit", a.requireUser(http.HandlerFunc(a.editCaseForm)))
+	mux.Handle("POST /health/{id}/edit", a.requireUser(http.HandlerFunc(a.updateCase)))
+	mux.Handle("POST /health/{id}/diagnose", a.requireUser(http.HandlerFunc(a.diagnoseCase)))
+	mux.Handle("POST /health/{id}/observations", a.requireUser(http.HandlerFunc(a.addObservation)))
+	mux.Handle("POST /health/{id}/observations/{observation}/delete", a.requireUser(http.HandlerFunc(a.deleteObservation)))
+	mux.Handle("POST /health/{id}/close", a.requireUser(http.HandlerFunc(a.closeCase)))
+	mux.Handle("POST /health/{id}/reopen", a.requireUser(http.HandlerFunc(a.reopenCase)))
+	mux.Handle("POST /health/{id}/delete", a.requireUser(http.HandlerFunc(a.deleteCase)))
+	mux.Handle("GET /problems", a.requireUser(http.HandlerFunc(a.problemsPage)))
+	mux.Handle("GET /problems/new", a.requireUser(http.HandlerFunc(a.newProblemForm)))
+	mux.Handle("POST /problems/new", a.requireUser(http.HandlerFunc(a.createProblem)))
+	mux.Handle("GET /problems/{id}", a.requireUser(http.HandlerFunc(a.problemPage)))
+	mux.Handle("GET /problems/{id}/edit", a.requireUser(http.HandlerFunc(a.editProblemForm)))
+	mux.Handle("POST /problems/{id}/edit", a.requireUser(http.HandlerFunc(a.updateProblem)))
+	mux.Handle("POST /problems/{id}/delete", a.requireUser(http.HandlerFunc(a.deleteProblem)))
 	mux.Handle("GET /{$}", a.requireUser(http.HandlerFunc(a.home)))
 	mux.Handle("/", a.optionalUser(http.HandlerFunc(a.notFound)))
 
@@ -329,6 +348,8 @@ type pageData struct {
 	Locales []localeOption
 	Data    any
 }
+
+func (p *pageData) FormatDate(value string) string { return formatDate(p.Locale(), value) }
 
 func (a *server) render(w http.ResponseWriter, r *http.Request, status int, v *view) {
 	ctx := r.Context()

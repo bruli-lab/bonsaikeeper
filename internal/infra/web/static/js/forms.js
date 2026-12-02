@@ -535,3 +535,20 @@ document.querySelectorAll("dialog.bk-dialog").forEach(dialog => {
         }
     });
 });
+
+document.querySelectorAll("[data-upload-tree]").forEach(select => {
+    const form = select.closest("form");
+    const sync = () => form.setAttribute("action", form.dataset.action.replace("{tree}", select.value));
+    form.querySelector("[data-upload-tree-field]").hidden = false;
+    select.addEventListener("change", sync);
+    sync();
+});
+
+document.querySelectorAll("[data-diagnosis-problem]").forEach(select => {
+    const free = select.closest("form").querySelector("[data-diagnosis-free]");
+    const sync = () => {
+        free.hidden = select.value !== "";
+    };
+    select.addEventListener("change", sync);
+    sync();
+});

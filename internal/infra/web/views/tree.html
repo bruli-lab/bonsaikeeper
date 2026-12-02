@@ -5,8 +5,17 @@
         <h1>{{$t.Name}}</h1>
         <p class="bk-product-brand">{{$t.Species}} · <em>{{$t.ScientificName}}</em></p>
     </div>
-    <a class="btn btn-sm btn-outline-secondary" href="/trees/{{$t.ID}}/edit"><i class="bi bi-pencil" aria-hidden="true"></i> {{.T "trees.edit"}}</a>
+    <div class="bk-header-actions">
+        {{if eq $t.Status "active"}}<a class="btn btn-sm btn-outline-danger" href="/health/new?tree={{$t.ID}}"><i class="bi bi-bandaid" aria-hidden="true"></i> {{.T "health.tree_problem"}}</a>{{end}}
+        <a class="btn btn-sm btn-outline-secondary" href="/trees/{{$t.ID}}/edit"><i class="bi bi-pencil" aria-hidden="true"></i> {{.T "trees.edit"}}</a>
+    </div>
 </section>
+{{with $d.OpenCases}}
+<section class="bk-tree-cases" aria-labelledby="open-cases-title">
+    <h2 class="visually-hidden" id="open-cases-title">{{$.T "health.tree_open"}}</h2>
+    <ul class="bk-applications">{{range .}}<li>{{template "case_card" (list $ .)}}</li>{{end}}</ul>
+</section>
+{{end}}
 {{with $d.Saved}}<div class="alert alert-success" role="status"><i class="bi bi-check-circle" aria-hidden="true"></i> {{.}}</div>{{end}}
 {{template "alert" $d.Error}}
 <div class="bk-tree-layout">
@@ -55,6 +64,7 @@
                     <span class="bk-photo-meta">
                         <span>{{.Date}}</span>
                         {{if .Cover}}<span class="bk-photo-cover"><i class="bi bi-star-fill" aria-hidden="true"></i> {{$.T "photos.cover"}}</span>{{end}}
+                        {{if .InCase}}<span class="bk-photo-case"><i class="bi bi-bandaid" aria-hidden="true"></i> {{$.T "health.photo_badge"}}</span>{{end}}
                     </span>
                     {{with .Caption}}<span class="bk-photo-caption">{{.}}</span>{{end}}
                 </a>
@@ -68,6 +78,14 @@
 <script src="https://cdn.jsdelivr.net/npm/photoswipe@5.4.4/dist/umd/photoswipe.umd.min.js" integrity="sha384-k8EKyYcONphQ7zH4cQ0888JapXwrLTXQl/Ue1/jYgjVYahln1NWpnt2S4IC56LNh" crossorigin="anonymous" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/photoswipe@5.4.4/dist/umd/photoswipe-lightbox.umd.min.js" integrity="sha384-IiBVbUz6+U+Tbm/ijO2P0XRwcVzNfrMzloNLkrqHkbi6w5H0v6ie4fI9BIO4SwdK" crossorigin="anonymous" defer></script>
 <script src="{{asset "js/gallery.js"}}" defer></script>
+{{end}}
+{{with $d.ClosedCases}}
+<section class="bk-tree-applications" id="health" aria-labelledby="health-title">
+    <div class="bk-section-header">
+        <h2 id="health-title">{{$.T "health.tree_history"}} <span class="bk-count">{{len .}}</span></h2>
+    </div>
+    <ul class="bk-applications">{{range .}}<li>{{template "case_card" (list $ .)}}</li>{{end}}</ul>
+</section>
 {{end}}
 {{if eq $t.Status "active"}}
 <section class="bk-tree-applications bk-tree-schedules" id="schedules" aria-labelledby="schedules-title">

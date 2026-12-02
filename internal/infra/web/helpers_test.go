@@ -13,6 +13,7 @@ import (
 
 	"github.com/bruli-lab/bonsaiKeeper/internal/app"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/care"
+	"github.com/bruli-lab/bonsaiKeeper/internal/domain/health"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/photo"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/product"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/session"
@@ -43,6 +44,8 @@ type envOptions struct {
 	schedules     []app.ScheduleView
 	calendar      []app.CalendarEntry
 	dashboard     app.DashboardView
+	cases         []app.CaseView
+	problems      []app.ProblemView
 }
 
 type env struct {
@@ -211,6 +214,24 @@ func (o *envOptions) answerCare(query cqs.Query) (any, error) {
 	return o.applications, nil
 }
 
+func (o *envOptions) answerHealth(query cqs.Query) (any, error) {
+	switch q := query.(type) {
+	case app.ListCasesQuery:
+		views := make([]app.CaseView, 0, len(o.cases))
+		for i := range o.cases {
+			if q.TreeID == uuid.Nil || o.cases[i].Includes(q.TreeID) {
+				views = append(views, o.cases[i])
+			}
+		}
+		return views, nil
+	case app.FindCaseQuery:
+		return findView(o.cases, q.ID, func(v app.CaseView) uuid.UUID { return v.ID }, health.ErrCaseNotFound)
+	case app.FindProblemQuery:
+		return findView(o.problems, q.ID, func(v app.ProblemView) uuid.UUID { return v.ID }, health.ErrProblemNotFound)
+	}
+	return o.problems, nil
+}
+
 func (o *envOptions) answer(query cqs.Query) (any, error) {
 	switch q := query.(type) {
 	case app.ListSpeciesQuery:
@@ -232,6 +253,8 @@ func (o *envOptions) answer(query cqs.Query) (any, error) {
 		return o.photos, nil
 	case app.ListApplicationsQuery, app.FindApplicationQuery, app.ListSchedulesQuery, app.FindScheduleQuery, app.DashboardQuery, app.AgendaCalendarQuery:
 		return o.answerCare(query)
+	case app.ListCasesQuery, app.FindCaseQuery, app.ListProblemsQuery, app.FindProblemQuery:
+		return o.answerHealth(query)
 	case app.ReadPhotoQuery:
 		contentType, ok := o.files[q.ID]
 		if !ok || q.Size == "huge" {

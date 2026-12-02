@@ -1,0 +1,60 @@
+{{define "content"}}{{$f := .Data}}{{$in := $f.Input}}
+<a class="bk-back" href="/problems{{with $f.ID}}/{{.}}{{end}}"><i class="bi bi-arrow-left" aria-hidden="true"></i> {{.T "problems.back"}}</a>
+<section class="bk-page-header">
+    <h1>{{.Title}}</h1>
+</section>
+<section class="bk-panel bk-form-panel">
+    {{template "alert" $f.Error}}
+    <form method="post" action="/problems/{{with $f.ID}}{{.}}/edit{{else}}new{{end}}" class="bk-form" novalidate>
+        {{if $f.ChooseScope}}
+        <fieldset>
+            <legend class="form-label">{{.T "problems.scope"}}</legend>
+            <div class="form-check form-check-inline">
+                <input class="form-check-input" type="radio" name="scope" id="scope-private" value="private"{{if eq $f.Scope "private"}} checked{{end}}>
+                <label class="form-check-label" for="scope-private">{{.T "products.scope.private"}}</label>
+            </div>
+            <div class="form-check form-check-inline">
+                <input class="form-check-input" type="radio" name="scope" id="scope-catalog" value="catalog"{{if eq $f.Scope "catalog"}} checked{{end}}>
+                <label class="form-check-label" for="scope-catalog">{{.T "products.scope.catalog"}}</label>
+            </div>
+        </fieldset>
+        {{else}}<input type="hidden" name="scope" value="{{$f.Scope}}">{{end}}
+        <div class="bk-form-row">
+            <div>
+                <label class="form-label" for="name_ca">{{.T "field.name_ca"}}</label>
+                <input type="text" class="form-control" id="name_ca" name="name_ca" value="{{$in.Catalan}}" maxlength="80" required lang="ca">
+            </div>
+            <div>
+                <label class="form-label" for="name_en">{{.T "field.name_en"}}</label>
+                <input type="text" class="form-control" id="name_en" name="name_en" value="{{$in.English}}" maxlength="80" required lang="en">
+            </div>
+        </div>
+        <div class="bk-form-row">
+            <div>
+                <label class="form-label" for="kind">{{.T "field.kind"}}</label>
+                <select class="form-select" id="kind" name="kind" required>
+                    <option value=""{{if not $in.Kind}} selected{{end}} disabled>{{.T "products.choose"}}</option>
+                    {{range $f.Kinds}}<option value="{{.}}"{{if eq .String $in.Kind}} selected{{end}}>{{$.T (print "health.kind." .)}}</option>{{end}}
+                </select>
+            </div>
+        </div>
+        <div>
+            <label class="form-label" for="signs_ca">{{.T "field.signs_ca"}}</label>
+            <textarea class="form-control" id="signs_ca" name="signs_ca" rows="4" maxlength="2000" lang="ca">{{$in.SignsCatalan}}</textarea>
+        </div>
+        <div>
+            <label class="form-label" for="signs_en">{{.T "field.signs_en"}}</label>
+            <textarea class="form-control" id="signs_en" name="signs_en" rows="4" maxlength="2000" lang="en">{{$in.SignsEnglish}}</textarea>
+        </div>
+        <div>
+            <label class="form-label" for="advice_ca">{{.T "field.advice_ca"}}</label>
+            <textarea class="form-control" id="advice_ca" name="advice_ca" rows="4" maxlength="2000" lang="ca">{{$in.AdviceCatalan}}</textarea>
+        </div>
+        <div>
+            <label class="form-label" for="advice_en">{{.T "field.advice_en"}}</label>
+            <textarea class="form-control" id="advice_en" name="advice_en" rows="4" maxlength="2000" lang="en">{{$in.AdviceEnglish}}</textarea>
+        </div>
+        <button type="submit" class="btn btn-success"><i class="bi bi-check2" aria-hidden="true"></i> {{.T "problems.save"}}</button>
+    </form>
+</section>
+{{end}}

@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/bruli-lab/bonsaiKeeper/internal/app"
+	"github.com/bruli-lab/bonsaiKeeper/internal/domain/health"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/photo"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/product"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/tree"
@@ -113,6 +114,7 @@ func TestUploadTreePhoto_Handle(t *testing.T) {
 		takenAt         time.Time
 		processErr      error
 		putErr, addErr  error
+		inCase          string
 		expectedErr     error
 		expectedTakenOn string
 	}{
@@ -134,6 +136,9 @@ func TestUploadTreePhoto_Handle(t *testing.T) {
 			name: "a photo taken in the future", cmd: app.UploadTreePhotoCmd{Data: []byte("x"), At: now},
 			takenAt: now.AddDate(1, 0, 0), expectedTakenOn: "2026-12-01",
 		},
+		{name: "a case of another user", cmd: app.UploadTreePhotoCmd{Data: []byte("x"), At: now}, inCase: "foreign", expectedErr: health.ErrCaseNotFound},
+		{name: "a case without the tree", cmd: app.UploadTreePhotoCmd{Data: []byte("x"), At: now}, inCase: "other tree", expectedErr: health.ErrTreeNotInCase},
+		{name: "a photo for a case of the tree", cmd: app.UploadTreePhotoCmd{Data: []byte("x"), At: now}, inCase: "tree", expectedTakenOn: "2026-12-01"},
 	}
 	for _, tt := range tests {
 		t.Run(`Given `+tt.name+`,
@@ -145,16 +150,30 @@ func TestUploadTreePhoto_Handle(t *testing.T) {
 			if tt.treeOwner != uuid.Nil {
 				treeOwner = tt.treeOwner
 			}
+			caseID := uuid.Nil
+			if tt.inCase != "" {
+				caseID = uuid.New()
+			}
 			cmd := tt.cmd
 			if c, ok := cmd.(app.UploadTreePhotoCmd); ok {
-				c.ID, c.OwnerID, c.TreeID = id, ownerID, treeID
+				c.ID, c.OwnerID, c.TreeID, c.CaseID = id, ownerID, treeID, caseID
 				cmd = c
 			}
+			caseOwner, caseTree := ownerID, treeID
+			switch tt.inCase {
+			case "foreign":
+				caseOwner = uuid.New()
+			case "other tree":
+				caseTree = uuid.New()
+			}
+			cases := &CaseRepositoryMock{FindByIDFunc: func(_ context.Context, id uuid.UUID) (*health.Case, error) {
+				return fixtures.CaseBuilder{ID: &id, OwnerID: &caseOwner, Trees: &[]health.CaseTree{{TreeID: caseTree}}}.Build(), nil
+			}}
 			photos, storage, images := photosWith(), storageWith(nil), processorWith(tt.takenAt, tt.processErr)
 			photos.AddFunc = func(context.Context, *photo.Photo) error { return tt.addErr }
 			storage.PutFunc = func(context.Context, uuid.UUID, photo.Size, string, []byte) error { return tt.putErr }
 
-			_, err := app.NewUploadTreePhoto(usersWithRole(user.RoleMember, nil), treesOwnedBy(treeOwner, nil), photos, storage, images, tracer()).
+			_, err := app.NewUploadTreePhoto(usersWithRole(user.RoleMember, nil), treesOwnedBy(treeOwner, nil), cases, photos, storage, images, tracer()).
 				Handle(t.Context(), cmd)
 
 			if tt.expectedErr != nil {
@@ -178,6 +197,7 @@ func TestUploadTreePhoto_Handle(t *testing.T) {
 			require.Equal(t, ownerID, saved.OwnerID())
 			require.Equal(t, treeID, saved.TreeID())
 			require.Equal(t, tt.expectedTakenOn, saved.TakenOn().String())
+			require.Equal(t, caseID, saved.CaseID())
 			require.Equal(t, 3000, saved.File().Width)
 			require.Empty(t, storage.DeleteCalls())
 		})

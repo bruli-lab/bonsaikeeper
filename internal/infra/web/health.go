@@ -1,0 +1,659 @@
+package web
+
+import (
+	"errors"
+	"net/http"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/bruli-lab/bonsaiKeeper/internal/app"
+	"github.com/bruli-lab/bonsaiKeeper/internal/domain/health"
+	"github.com/bruli-lab/bonsaiKeeper/internal/domain/tree"
+	"github.com/bruli-lab/bonsaiKeeper/internal/domain/user"
+	"github.com/bruli-lab/go-core/cqs"
+	"github.com/google/uuid"
+)
+
+const (
+	pageHealth   = "health"
+	healthPath   = "/health"
+	problemsPath = "/problems"
+	treesField   = "trees"
+	resultPrefix = "result-"
+)
+
+var caseSavedMessages = map[string]string{
+	"opened":              "health.saved.opened",
+	"updated":             "health.saved.updated",
+	"diagnosed":           "health.saved.diagnosed",
+	"observed":            "health.saved.observed",
+	"observation_deleted": "health.saved.observation_deleted",
+	"closed":              "health.saved.closed",
+	"reopened":            "health.saved.reopened",
+	"deleted":             "health.saved.deleted",
+	"photos":              "health.saved.photos",
+}
+
+var problemSavedMessages = map[string]string{
+	"created": "problems.saved.created",
+	"updated": "problems.saved.updated",
+	"deleted": "problems.saved.deleted",
+}
+
+func savedMessage(r *http.Request, messages map[string]string) string {
+	if key, ok := messages[r.URL.Query().Get("saved")]; ok {
+		return localizerFrom(r.Context()).T(key)
+	}
+	return ""
+}
+
+func casePath(id uuid.UUID) string { return healthPath + "/" + id.String() }
+
+type healthPageData struct {
+	Open   []app.CaseView
+	Closed []app.CaseView
+	Trees  []app.TreeView
+	TreeID string
+	Saved  string
+}
+
+func (a *server) listCases(r *http.Request, treeID uuid.UUID) ([]app.CaseView, error) {
+	u, _ := currentUser(r.Context())
+	result, err := a.opts.Queries.Handle(r.Context(), app.ListCasesQuery{
+		OwnerID: u.ID, Locale: localizerFrom(r.Context()).Locale(), TreeID: treeID, At: time.Now(),
+	})
+	if err != nil {
+		return nil, err
+	}
+	views, ok := result.([]app.CaseView)
+	if !ok {
+		return nil, errUnexpectedResult
+	}
+	return views, nil
+}
+
+func splitCases(views []app.CaseView) (open, closed []app.CaseView) {
+	for i := range views {
+		if views[i].Open {
+			open = append(open, views[i])
+		} else {
+			closed = append(closed, views[i])
+		}
+	}
+	return open, closed
+}
+
+func (a *server) healthPage(w http.ResponseWriter, r *http.Request) {
+	treeID := optionalID(r.URL.Query().Get("tree"))
+	views, err := a.listCases(r, treeID)
+	if err != nil {
+		a.fail(w, r, "Error listing cases", err)
+		return
+	}
+	trees, err := a.listTreeViews(r)
+	if err != nil {
+		a.fail(w, r, "Error listing trees", err)
+		return
+	}
+	data := &healthPageData{Trees: trees, TreeID: idOrEmpty(treeID), Saved: savedMessage(r, caseSavedMessages)}
+	data.Open, data.Closed = splitCases(views)
+	a.render(w, r, http.StatusOK, &view{Template: "health.html", Page: pageHealth, TitleKey: "health.title", Data: data})
+}
+
+type caseTreeOption struct {
+	ID      uuid.UUID
+	Name    string
+	Checked bool
+}
+
+type caseTreeGroup struct {
+	SpeciesID uuid.UUID
+	Species   string
+	Trees     []caseTreeOption
+}
+
+type caseForm struct {
+	ID          string
+	Input       app.CaseInput
+	Groups      []caseTreeGroup
+	Problems    []app.ProblemView
+	Kinds       []health.Kind
+	Certainties []health.Certainty
+	Parts       []health.Part
+	Today       string
+	Error       string
+}
+
+func (f *caseForm) setError(message string) { f.Error = message }
+
+func (f *caseForm) HasPart(part health.Part) bool {
+	return slices.Contains(f.Input.Parts, part.String())
+}
+
+func formIDs(values []string) []uuid.UUID {
+	ids := make([]uuid.UUID, 0, len(values))
+	for _, value := range values {
+		id, err := uuid.Parse(value)
+		if err != nil {
+			id = uuid.Nil
+		}
+		ids = append(ids, id)
+	}
+	return ids
+}
+
+func diagnosisInputFrom(r *http.Request) app.DiagnosisInput {
+	_ = r.ParseForm()
+	return app.DiagnosisInput{
+		Kind:        r.PostFormValue("kind"),
+		ProblemID:   optionalID(r.PostFormValue("problem")),
+		ProblemName: r.PostFormValue("problem_name"),
+		Certainty:   r.PostFormValue("certainty"),
+	}
+}
+
+func caseInputFrom(r *http.Request) app.CaseInput {
+	_ = r.ParseForm()
+	return app.CaseInput{
+		TreeIDs:   formIDs(r.PostForm[treesField]),
+		NoticedOn: r.PostFormValue("noticed_on"),
+		Symptoms:  r.PostFormValue("symptoms"),
+		Parts:     r.PostForm["parts"],
+		Diagnosis: diagnosisInputFrom(r),
+	}
+}
+
+func caseTreeGroups(trees []app.TreeView, checked []uuid.UUID) []caseTreeGroup {
+	var groups []caseTreeGroup
+	for i := range trees {
+		t := &trees[i]
+		selected := slices.Contains(checked, t.ID)
+		if t.Status != tree.Active.String() && !selected {
+			continue
+		}
+		at := slices.IndexFunc(groups, func(g caseTreeGroup) bool { return g.SpeciesID == t.SpeciesID })
+		if at < 0 {
+			groups = append(groups, caseTreeGroup{SpeciesID: t.SpeciesID, Species: t.Species})
+			at = len(groups) - 1
+		}
+		groups[at].Trees = append(groups[at].Trees, caseTreeOption{ID: t.ID, Name: t.Name, Checked: selected})
+	}
+	return groups
+}
+
+func (a *server) listProblemViews(r *http.Request) ([]app.ProblemView, error) {
+	u, _ := currentUser(r.Context())
+	result, err := a.opts.Queries.Handle(r.Context(), app.ListProblemsQuery{UserID: u.ID, Locale: localizerFrom(r.Context()).Locale()})
+	if err != nil {
+		return nil, err
+	}
+	views, ok := result.([]app.ProblemView)
+	if !ok {
+		return nil, errUnexpectedResult
+	}
+	return views, nil
+}
+
+func (a *server) renderCaseForm(w http.ResponseWriter, r *http.Request, status int, form *caseForm) {
+	trees, err := a.listTreeViews(r)
+	if err != nil {
+		a.fail(w, r, "Error listing trees", err)
+		return
+	}
+	if form.Problems, err = a.listProblemViews(r); err != nil {
+		a.fail(w, r, "Error listing problems", err)
+		return
+	}
+	form.Groups = caseTreeGroups(trees, form.Input.TreeIDs)
+	form.Kinds, form.Certainties, form.Parts, form.Today = health.Kinds, health.Certainties, health.AllParts, userToday(r)
+	titleKey := "health.new"
+	if form.ID != "" {
+		titleKey = "health.edit_title"
+	}
+	a.render(w, r, status, &view{Template: "case_form.html", Page: pageHealth, TitleKey: titleKey, Data: form})
+}
+
+func (a *server) newCaseForm(w http.ResponseWriter, r *http.Request) {
+	form := &caseForm{Input: app.CaseInput{
+		NoticedOn: userToday(r),
+		Diagnosis: app.DiagnosisInput{Kind: health.Unknown.String(), Certainty: health.Suspected.String()},
+	}}
+	if id := optionalID(r.URL.Query().Get("tree")); id != uuid.Nil {
+		form.Input.TreeIDs = []uuid.UUID{id}
+	}
+	a.renderCaseForm(w, r, http.StatusOK, form)
+}
+
+func (a *server) openCase(w http.ResponseWriter, r *http.Request) {
+	u, _ := currentUser(r.Context())
+	form := &caseForm{Input: caseInputFrom(r)}
+	cmd := app.OpenCaseCmd{ID: uuid.New(), OwnerID: u.ID, Input: form.Input, At: time.Now()}
+	if _, err := a.opts.Commands.Handle(r.Context(), cmd); err != nil {
+		a.caseFormError(w, r, err, form)
+		return
+	}
+	http.Redirect(w, r, casePath(cmd.ID)+"?saved=opened", http.StatusSeeOther)
+}
+
+func (a *server) caseFormError(w http.ResponseWriter, r *http.Request, err error, form *caseForm) {
+	if errors.Is(err, health.ErrCaseNotFound) {
+		a.notFound(w, r)
+		return
+	}
+	if errors.Is(err, health.ErrCaseClosed) {
+		http.Redirect(w, r, healthPath+"/"+form.ID, http.StatusSeeOther)
+		return
+	}
+	a.formError(w, r, err, form, func(status int) { a.renderCaseForm(w, r, status, form) })
+}
+
+func (a *server) findCase(w http.ResponseWriter, r *http.Request) (app.CaseView, bool) {
+	id, err := uuid.Parse(r.PathValue("id"))
+	if err != nil {
+		a.notFound(w, r)
+		return app.CaseView{}, false
+	}
+	u, _ := currentUser(r.Context())
+	result, err := a.opts.Queries.Handle(r.Context(), app.FindCaseQuery{ID: id, OwnerID: u.ID, Locale: localizerFrom(r.Context()).Locale(), At: time.Now()})
+	switch {
+	case errors.Is(err, health.ErrCaseNotFound):
+		a.notFound(w, r)
+		return app.CaseView{}, false
+	case err != nil:
+		a.fail(w, r, "Error finding case", err)
+		return app.CaseView{}, false
+	}
+	v, ok := result.(app.CaseView)
+	if !ok {
+		a.fail(w, r, "Error finding case", errUnexpectedResult)
+		return app.CaseView{}, false
+	}
+	return v, true
+}
+
+func (a *server) editCaseForm(w http.ResponseWriter, r *http.Request) {
+	v, ok := a.findCase(w, r)
+	if !ok {
+		return
+	}
+	if !v.Open {
+		http.Redirect(w, r, casePath(v.ID), http.StatusSeeOther)
+		return
+	}
+	in := app.CaseInput{NoticedOn: v.NoticedOn, Symptoms: v.Symptoms, Parts: v.Parts}
+	for _, t := range v.Trees {
+		in.TreeIDs = append(in.TreeIDs, t.ID)
+	}
+	a.renderCaseForm(w, r, http.StatusOK, &caseForm{ID: v.ID.String(), Input: in})
+}
+
+func (a *server) updateCase(w http.ResponseWriter, r *http.Request) {
+	id, err := uuid.Parse(r.PathValue("id"))
+	if err != nil {
+		a.notFound(w, r)
+		return
+	}
+	u, _ := currentUser(r.Context())
+	form := &caseForm{ID: id.String(), Input: caseInputFrom(r)}
+	if _, err = a.opts.Commands.Handle(r.Context(), app.UpdateCaseCmd{ID: id, OwnerID: u.ID, Input: form.Input, At: time.Now()}); err != nil {
+		a.caseFormError(w, r, err, form)
+		return
+	}
+	http.Redirect(w, r, casePath(id)+"?saved=updated", http.StatusSeeOther)
+}
+
+type observationInput struct {
+	On    string
+	Trend string
+	Notes string
+}
+
+type closeInput struct {
+	ClosedOn string
+	Results  map[uuid.UUID]string
+	Lessons  string
+}
+
+func (c *closeInput) Result(treeID uuid.UUID) string { return c.Results[treeID] }
+
+type caseDetailData struct {
+	Case        app.CaseView
+	Problems    []app.ProblemView
+	Kinds       []health.Kind
+	Certainties []health.Certainty
+	Trends      []health.Trend
+	Results     []health.Result
+	Diagnosis   app.DiagnosisInput
+	Observation observationInput
+	Close       closeInput
+	Limits      uploadLimits
+	Today       string
+	Saved       string
+	Error       string
+	Section     string
+}
+
+func (d *caseDetailData) setError(message string) { d.Error = message }
+
+func (a *server) casePage(w http.ResponseWriter, r *http.Request) {
+	a.renderCaseDetail(w, r, http.StatusOK, &caseDetailData{Saved: savedMessage(r, caseSavedMessages)})
+}
+
+func (a *server) renderCaseDetail(w http.ResponseWriter, r *http.Request, status int, data *caseDetailData) {
+	v, ok := a.findCase(w, r)
+	if !ok {
+		return
+	}
+	problems, err := a.listProblemViews(r)
+	if err != nil {
+		a.fail(w, r, "Error listing problems", err)
+		return
+	}
+	data.Case, data.Problems, data.Limits, data.Today = v, problems, limits, userToday(r)
+	data.Kinds, data.Certainties, data.Trends, data.Results = health.Kinds, health.Certainties, health.Trends, health.Results
+	if data.Diagnosis.Certainty == "" {
+		data.Diagnosis = app.DiagnosisInput{
+			Kind: v.Diagnosis.Kind, ProblemID: v.Diagnosis.ProblemID, Certainty: v.Diagnosis.Certainty,
+		}
+		if v.Diagnosis.ProblemID == uuid.Nil {
+			data.Diagnosis.ProblemName = v.Diagnosis.Problem
+		}
+	}
+	if data.Close.ClosedOn == "" {
+		data.Close.ClosedOn = data.Today
+	}
+	a.render(w, r, status, &view{Template: "case.html", Page: pageHealth, TitleKey: "health.case_title", Data: data})
+}
+
+func (a *server) caseAction(w http.ResponseWriter, r *http.Request, data *caseDetailData, cmd func(id, ownerID uuid.UUID) cqs.Command, saved string) {
+	id, err := uuid.Parse(r.PathValue("id"))
+	if err != nil {
+		a.notFound(w, r)
+		return
+	}
+	u, _ := currentUser(r.Context())
+	_, err = a.opts.Commands.Handle(r.Context(), cmd(id, u.ID))
+	switch {
+	case errors.Is(err, health.ErrCaseNotFound), errors.Is(err, health.ErrObservationNotFound):
+		a.notFound(w, r)
+	case errors.Is(err, health.ErrCaseClosed), errors.Is(err, health.ErrCaseOpen):
+		http.Redirect(w, r, casePath(id), http.StatusSeeOther)
+	case err != nil:
+		a.formError(w, r, err, data, func(status int) { a.renderCaseDetail(w, r, status, data) })
+	default:
+		http.Redirect(w, r, casePath(id)+"?saved="+saved, http.StatusSeeOther)
+	}
+}
+
+func (a *server) diagnoseCase(w http.ResponseWriter, r *http.Request) {
+	data := &caseDetailData{Diagnosis: diagnosisInputFrom(r), Section: "diagnosis"}
+	if data.Diagnosis.Certainty == "" {
+		data.Diagnosis.Certainty = health.Suspected.String()
+	}
+	a.caseAction(w, r, data, func(id, ownerID uuid.UUID) cqs.Command {
+		return app.DiagnoseCaseCmd{
+			ID: id, ObservationID: uuid.New(), OwnerID: ownerID, Diagnosis: data.Diagnosis, On: r.PostFormValue("on"), At: time.Now(),
+		}
+	}, "diagnosed")
+}
+
+func (a *server) addObservation(w http.ResponseWriter, r *http.Request) {
+	_ = r.ParseForm()
+	in := observationInput{On: r.PostFormValue("on"), Trend: r.PostFormValue("trend"), Notes: r.PostFormValue("notes")}
+	data := &caseDetailData{Observation: in, Section: "observation"}
+	a.caseAction(w, r, data, func(id, ownerID uuid.UUID) cqs.Command {
+		return app.AddObservationCmd{ID: uuid.New(), CaseID: id, OwnerID: ownerID, On: in.On, Trend: in.Trend, Notes: in.Notes, At: time.Now()}
+	}, "observed")
+}
+
+func (a *server) deleteObservation(w http.ResponseWriter, r *http.Request) {
+	observationID, err := uuid.Parse(r.PathValue("observation"))
+	if err != nil {
+		a.notFound(w, r)
+		return
+	}
+	a.caseAction(w, r, &caseDetailData{}, func(id, ownerID uuid.UUID) cqs.Command {
+		return app.DeleteObservationCmd{ID: observationID, CaseID: id, OwnerID: ownerID}
+	}, "observation_deleted")
+}
+
+func (a *server) closeCase(w http.ResponseWriter, r *http.Request) {
+	_ = r.ParseForm()
+	in := closeInput{ClosedOn: r.PostFormValue("closed_on"), Lessons: r.PostFormValue("lessons"), Results: map[uuid.UUID]string{}}
+	for key, values := range r.PostForm {
+		raw, found := strings.CutPrefix(key, resultPrefix)
+		if !found || len(values) == 0 {
+			continue
+		}
+		if treeID, err := uuid.Parse(raw); err == nil {
+			in.Results[treeID] = values[0]
+		}
+	}
+	data := &caseDetailData{Close: in, Section: "close"}
+	a.caseAction(w, r, data, func(id, ownerID uuid.UUID) cqs.Command {
+		return app.CloseCaseCmd{ID: id, OwnerID: ownerID, ClosedOn: in.ClosedOn, Results: in.Results, Lessons: in.Lessons, At: time.Now()}
+	}, "closed")
+}
+
+func (a *server) reopenCase(w http.ResponseWriter, r *http.Request) {
+	a.caseAction(w, r, &caseDetailData{}, func(id, ownerID uuid.UUID) cqs.Command {
+		return app.ReopenCaseCmd{ID: id, OwnerID: ownerID, At: time.Now()}
+	}, "reopened")
+}
+
+func (a *server) deleteCase(w http.ResponseWriter, r *http.Request) {
+	id, err := uuid.Parse(r.PathValue("id"))
+	if err != nil {
+		a.notFound(w, r)
+		return
+	}
+	u, _ := currentUser(r.Context())
+	_, err = a.opts.Commands.Handle(r.Context(), app.DeleteCaseCmd{ID: id, OwnerID: u.ID})
+	switch {
+	case errors.Is(err, health.ErrCaseNotFound):
+		a.notFound(w, r)
+	case err != nil:
+		a.fail(w, r, "Error deleting case", err)
+	default:
+		http.Redirect(w, r, healthPath+"?saved=deleted", http.StatusSeeOther)
+	}
+}
+
+type problemGroup struct {
+	Kind  string
+	Items []app.ProblemView
+}
+
+type problemsPageData struct {
+	Groups  []problemGroup
+	IsAdmin bool
+	Saved   string
+}
+
+func groupProblems(views []app.ProblemView) []problemGroup {
+	groups := make([]problemGroup, 0, len(health.Kinds))
+	for _, k := range health.Kinds {
+		group := problemGroup{Kind: k.String()}
+		for i := range views {
+			if views[i].Kind == k.String() {
+				group.Items = append(group.Items, views[i])
+			}
+		}
+		if len(group.Items) > 0 {
+			groups = append(groups, group)
+		}
+	}
+	return groups
+}
+
+func (a *server) problemsPage(w http.ResponseWriter, r *http.Request) {
+	views, err := a.listProblemViews(r)
+	if err != nil {
+		a.fail(w, r, "Error listing problems", err)
+		return
+	}
+	u, _ := currentUser(r.Context())
+	data := &problemsPageData{Groups: groupProblems(views), IsAdmin: u.IsAdmin, Saved: savedMessage(r, problemSavedMessages)}
+	a.render(w, r, http.StatusOK, &view{Template: "problems.html", Page: pageHealth, TitleKey: "problems.title", Data: data})
+}
+
+type problemDetailData struct {
+	Problem app.ProblemView
+	Saved   string
+	Error   string
+}
+
+func (a *server) findProblem(w http.ResponseWriter, r *http.Request) (app.ProblemView, bool) {
+	id, err := uuid.Parse(r.PathValue("id"))
+	if err != nil {
+		a.notFound(w, r)
+		return app.ProblemView{}, false
+	}
+	u, _ := currentUser(r.Context())
+	result, err := a.opts.Queries.Handle(r.Context(), app.FindProblemQuery{ID: id, UserID: u.ID, Locale: localizerFrom(r.Context()).Locale()})
+	switch {
+	case errors.Is(err, health.ErrProblemNotFound):
+		a.notFound(w, r)
+		return app.ProblemView{}, false
+	case err != nil:
+		a.fail(w, r, "Error finding problem", err)
+		return app.ProblemView{}, false
+	}
+	v, ok := result.(app.ProblemView)
+	if !ok {
+		a.fail(w, r, "Error finding problem", errUnexpectedResult)
+		return app.ProblemView{}, false
+	}
+	return v, true
+}
+
+func (a *server) problemPage(w http.ResponseWriter, r *http.Request) {
+	v, ok := a.findProblem(w, r)
+	if !ok {
+		return
+	}
+	a.renderProblemDetail(w, r, http.StatusOK, &problemDetailData{Problem: v, Saved: savedMessage(r, problemSavedMessages)})
+}
+
+func (a *server) renderProblemDetail(w http.ResponseWriter, r *http.Request, status int, data *problemDetailData) {
+	a.render(w, r, status, &view{Template: "problem.html", Page: pageHealth, TitleKey: "problems.details", Data: data})
+}
+
+type problemForm struct {
+	ID          string
+	Scope       string
+	ChooseScope bool
+	Input       app.ProblemInput
+	Kinds       []health.Kind
+	Error       string
+}
+
+func (f *problemForm) setError(message string) { f.Error = message }
+
+func problemInputFrom(r *http.Request) app.ProblemInput {
+	_ = r.ParseForm()
+	return app.ProblemInput{
+		Catalan:       r.PostFormValue("name_ca"),
+		English:       r.PostFormValue("name_en"),
+		Kind:          r.PostFormValue("kind"),
+		SignsCatalan:  r.PostFormValue("signs_ca"),
+		SignsEnglish:  r.PostFormValue("signs_en"),
+		AdviceCatalan: r.PostFormValue("advice_ca"),
+		AdviceEnglish: r.PostFormValue("advice_en"),
+	}
+}
+
+func (a *server) renderProblemForm(w http.ResponseWriter, r *http.Request, status int, form *problemForm) {
+	form.Kinds = slices.DeleteFunc(slices.Clone(health.Kinds), func(k health.Kind) bool { return k == health.Unknown })
+	titleKey := "problems.new"
+	if form.ID != "" {
+		titleKey = "problems.edit_title"
+	}
+	a.render(w, r, status, &view{Template: "problem_form.html", Page: pageHealth, TitleKey: titleKey, Data: form})
+}
+
+func (a *server) newProblemForm(w http.ResponseWriter, r *http.Request) {
+	u, _ := currentUser(r.Context())
+	form := &problemForm{Scope: scopePrivate, ChooseScope: u.IsAdmin}
+	if u.IsAdmin && r.URL.Query().Get("catalog") == "1" {
+		form.Scope = scopeCatalog
+	}
+	a.renderProblemForm(w, r, http.StatusOK, form)
+}
+
+func (a *server) createProblem(w http.ResponseWriter, r *http.Request) {
+	u, _ := currentUser(r.Context())
+	form := &problemForm{Scope: scopePrivate, ChooseScope: u.IsAdmin, Input: problemInputFrom(r)}
+	if u.IsAdmin && r.PostFormValue("scope") == scopeCatalog {
+		form.Scope = scopeCatalog
+	}
+	cmd := app.CreateProblemCmd{ID: uuid.New(), ActorID: u.ID, Catalog: form.Scope == scopeCatalog, Input: form.Input, At: time.Now()}
+	if _, err := a.opts.Commands.Handle(r.Context(), cmd); err != nil {
+		a.problemCommandError(w, r, err, form)
+		return
+	}
+	http.Redirect(w, r, problemsPath+"/"+cmd.ID.String()+"?saved=created", http.StatusSeeOther)
+}
+
+func (a *server) editProblemForm(w http.ResponseWriter, r *http.Request) {
+	v, ok := a.findProblem(w, r)
+	if !ok {
+		return
+	}
+	if !v.Editable {
+		a.notFound(w, r)
+		return
+	}
+	a.renderProblemForm(w, r, http.StatusOK, &problemForm{ID: v.ID.String(), Scope: productScope(v.Catalog), Input: app.ProblemInput{
+		Catalan: v.Catalan, English: v.English, Kind: v.Kind, SignsCatalan: v.SignsCatalan, SignsEnglish: v.SignsEnglish,
+		AdviceCatalan: v.AdviceCatalan, AdviceEnglish: v.AdviceEnglish,
+	}})
+}
+
+func (a *server) updateProblem(w http.ResponseWriter, r *http.Request) {
+	id, err := uuid.Parse(r.PathValue("id"))
+	if err != nil {
+		a.notFound(w, r)
+		return
+	}
+	u, _ := currentUser(r.Context())
+	form := &problemForm{ID: id.String(), Scope: productScope(r.PostFormValue("scope") == scopeCatalog), Input: problemInputFrom(r)}
+	if _, err = a.opts.Commands.Handle(r.Context(), app.UpdateProblemCmd{ID: id, ActorID: u.ID, Input: form.Input, At: time.Now()}); err != nil {
+		a.problemCommandError(w, r, err, form)
+		return
+	}
+	http.Redirect(w, r, problemsPath+"/"+id.String()+"?saved=updated", http.StatusSeeOther)
+}
+
+func (a *server) deleteProblem(w http.ResponseWriter, r *http.Request) {
+	id, err := uuid.Parse(r.PathValue("id"))
+	if err != nil {
+		a.notFound(w, r)
+		return
+	}
+	u, _ := currentUser(r.Context())
+	_, err = a.opts.Commands.Handle(r.Context(), app.DeleteProblemCmd{ID: id, ActorID: u.ID})
+	switch {
+	case errors.Is(err, health.ErrProblemInUse):
+		v, ok := a.findProblem(w, r)
+		if !ok {
+			return
+		}
+		a.renderProblemDetail(w, r, http.StatusConflict, &problemDetailData{Problem: v, Error: localizerFrom(r.Context()).T("error.problem.in_use")})
+	case errors.Is(err, user.ErrForbidden), errors.Is(err, health.ErrProblemNotFound):
+		a.notFound(w, r)
+	case err != nil:
+		a.fail(w, r, "Error deleting problem", err)
+	default:
+		http.Redirect(w, r, problemsPath+"?saved=deleted", http.StatusSeeOther)
+	}
+}
+
+func (a *server) problemCommandError(w http.ResponseWriter, r *http.Request, err error, form *problemForm) {
+	if errors.Is(err, user.ErrForbidden) || errors.Is(err, health.ErrProblemNotFound) {
+		a.notFound(w, r)
+		return
+	}
+	a.formError(w, r, err, form, func(status int) { a.renderProblemForm(w, r, status, form) })
+}

@@ -108,6 +108,8 @@ type treeDetailData struct {
 	Applications      []applicationCard
 	ApplicationsTotal int
 	Schedules         []scheduleCard
+	OpenCases         []app.CaseView
+	ClosedCases       []app.CaseView
 	Cover             *photoCard
 	Years             []photoYear
 	Count             int
@@ -167,6 +169,12 @@ func (a *server) renderTreePage(w http.ResponseWriter, r *http.Request, status i
 		a.fail(w, r, "Error listing schedules", err)
 		return
 	}
+	cases, err := a.listCases(r, v.ID)
+	if err != nil {
+		a.fail(w, r, "Error listing cases", err)
+		return
+	}
+	data.OpenCases, data.ClosedCases = splitCases(cases)
 	locale := localizerFrom(r.Context()).Locale()
 	cards := photoCards(locale, views)
 	data.Tree, data.AcquiredOn, data.Limits = *v, formatDate(locale, v.AcquiredOn), limits

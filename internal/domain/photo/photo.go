@@ -11,6 +11,7 @@ type Data struct {
 	OwnerID   uuid.UUID
 	TreeID    uuid.UUID
 	ProductID uuid.UUID
+	CaseID    uuid.UUID
 	File      File
 	TakenOn   Date
 	Caption   Caption
@@ -60,6 +61,16 @@ func (p *Photo) OwnerID() uuid.UUID { return p.data.OwnerID }
 func (p *Photo) TreeID() uuid.UUID { return p.data.TreeID }
 
 func (p *Photo) ProductID() uuid.UUID { return p.data.ProductID }
+
+func (p *Photo) CaseID() uuid.UUID { return p.data.CaseID }
+
+func (p *Photo) LinkCase(caseID uuid.UUID) error {
+	if p.IsLabel() {
+		return ErrInvalidSubject
+	}
+	p.data.CaseID = caseID
+	return nil
+}
 
 func (p *Photo) IsLabel() bool { return p.data.ProductID != uuid.Nil }
 

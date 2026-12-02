@@ -1,0 +1,33 @@
+package health
+
+import "errors"
+
+var (
+	ErrInvalidOwner        = errors.New("invalid case owner")
+	ErrInvalidTrees        = errors.New("a case needs at least one tree")
+	ErrInvalidNoticedOn    = errors.New("invalid date the problem was noticed")
+	ErrInvalidSymptoms     = errors.New("invalid symptoms")
+	ErrInvalidParts        = errors.New("invalid affected parts")
+	ErrInvalidKind         = errors.New("invalid problem kind")
+	ErrInvalidCertainty    = errors.New("invalid diagnosis certainty")
+	ErrInvalidProblemName  = errors.New("invalid problem name")
+	ErrInvalidDiagnosis    = errors.New("a diagnosis has either a catalogue problem or a free name")
+	ErrInvalidTrend        = errors.New("invalid follow-up trend")
+	ErrInvalidNotes        = errors.New("invalid notes")
+	ErrEmptyObservation    = errors.New("a follow-up needs a trend or notes")
+	ErrInvalidObservedOn   = errors.New("invalid follow-up date")
+	ErrInvalidClosedOn     = errors.New("invalid closing date")
+	ErrInvalidResult       = errors.New("invalid case result")
+	ErrMissingResult       = errors.New("every tree of the case needs a result")
+	ErrInvalidLessons      = errors.New("invalid lessons")
+	ErrCaseClosed          = errors.New("the case is closed")
+	ErrCaseOpen            = errors.New("the case is open")
+	ErrCaseNotFound        = errors.New("case not found")
+	ErrObservationNotFound = errors.New("follow-up not found")
+	ErrTreeNotInCase       = errors.New("the tree is not part of the case")
+	ErrInvalidSigns        = errors.New("invalid problem signs")
+	ErrInvalidAdvice       = errors.New("invalid problem advice")
+	ErrProblemNotFound     = errors.New("problem not found")
+	ErrProblemNameInUse    = errors.New("problem name already in use")
+	ErrProblemInUse        = errors.New("problem in use")
+)

@@ -5,6 +5,7 @@ import (
 	"net/http"
 
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/care"
+	"github.com/bruli-lab/bonsaiKeeper/internal/domain/health"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/photo"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/product"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/species"
@@ -73,6 +74,28 @@ var formErrors = []struct {
 	{err: care.ErrInvalidRepeat, key: "error.schedule.repeat"},
 	{err: care.ErrInvalidRepeatEnd, key: "error.schedule.repeat_end"},
 	{err: care.ErrInvalidNextOn, key: "error.schedule.next_on"},
+	{err: health.ErrInvalidTrees, key: "error.health.trees"},
+	{err: health.ErrInvalidNoticedOn, key: "error.health.noticed_on"},
+	{err: health.ErrInvalidSymptoms, key: "error.health.symptoms"},
+	{err: health.ErrInvalidParts, key: "error.health.parts"},
+	{err: health.ErrInvalidKind, key: "error.health.kind"},
+	{err: health.ErrInvalidCertainty, key: "error.health.certainty"},
+	{err: health.ErrInvalidProblemName, key: "error.health.problem_name"},
+	{err: health.ErrInvalidDiagnosis, key: "error.health.diagnosis"},
+	{err: health.ErrInvalidTrend, key: "error.health.trend"},
+	{err: health.ErrInvalidNotes, key: "error.health.notes"},
+	{err: health.ErrEmptyObservation, key: "error.health.empty_observation"},
+	{err: health.ErrInvalidObservedOn, key: "error.health.observed_on"},
+	{err: health.ErrInvalidClosedOn, key: "error.health.closed_on"},
+	{err: health.ErrInvalidResult, key: "error.health.result"},
+	{err: health.ErrMissingResult, key: "error.health.missing_result"},
+	{err: health.ErrInvalidLessons, key: "error.health.lessons"},
+	{err: health.ErrTreeNotInCase, key: "error.health.tree_not_in_case"},
+	{err: health.ErrProblemNotFound, key: "error.health.problem_unknown"},
+	{err: health.ErrInvalidSigns, key: "error.problem.signs"},
+	{err: health.ErrInvalidAdvice, key: "error.problem.advice"},
+	{err: health.ErrProblemNameInUse, key: "error.problem.name_in_use"},
+	{err: health.ErrProblemInUse, key: "error.problem.in_use"},
 	{err: photo.ErrInvalidImage, key: "error.photo.invalid"},
 	{err: photo.ErrUnsupportedFormat, key: "error.photo.format"},
 	{err: photo.ErrInvalidCaption, key: "error.photo.caption"},

@@ -126,6 +126,9 @@
 <a class="bk-nav-item{{if eq .Page "applications"}} active{{end}}" href="/applications"{{if eq .Page "applications"}} aria-current="page"{{end}}>
     <i class="bi bi-journal-text" aria-hidden="true"></i><span>{{.T "nav.applications"}}</span>
 </a>
+<a class="bk-nav-item{{if eq .Page "health"}} active{{end}}" href="/health"{{if eq .Page "health"}} aria-current="page"{{end}}>
+    <i class="bi bi-bandaid" aria-hidden="true"></i><span>{{.T "nav.health"}}</span>
+</a>
 {{end}}
 
 {{define "locale_switch"}}
@@ -378,4 +381,56 @@
 </div>
 <p class="form-text">{{$p.T "schedules.done_trees_hint"}}</p>
 <p class="form-text bk-tree-none" data-tree-none hidden>{{$p.T "schedules.done_trees_none"}}</p>
+{{end}}
+
+{{define "case_problem"}}{{$p := index . 0}}{{$d := index . 1}}{{with $d.Problem}}{{.}}{{else}}{{$p.T "health.unknown_problem"}}{{end}}{{end}}
+
+{{define "case_card"}}{{$p := index . 0}}{{$c := index . 1}}
+<article class="bk-panel bk-application bk-case{{if $c.Open}} bk-case-open{{end}}">
+    <header>
+        <a class="bk-application-title" href="/health/{{$c.ID}}">{{template "case_problem" (list $p $c.Diagnosis)}}</a>
+        <span class="bk-card-when">{{if $c.Open}}<span class="bk-case-state">{{$p.T "health.days_open" $c.Days}}</span>{{else}}{{$p.T "health.closed_on" ($p.FormatDate $c.ClosedOn)}}{{end}}</span>
+    </header>
+    <p class="bk-application-meta">
+        <span class="badge bk-kind bk-kind-{{$c.Diagnosis.Kind}}">{{$p.T (print "health.kind." $c.Diagnosis.Kind)}}</span>
+        <span>{{$p.T (print "health.certainty." $c.Diagnosis.Certainty)}}</span>
+        <span>· {{$p.T "health.noticed_on" ($p.FormatDate $c.NoticedOn)}}</span>
+    </p>
+    <ul class="bk-case-trees">
+        {{range $c.Trees}}<li><i class="bi bi-tree" aria-hidden="true"></i> <a href="/trees/{{.ID}}">{{.Name}}</a>{{with .Result}} <span class="bk-result bk-result-{{.}}">{{$p.T (print "health.result." .)}}</span>{{end}}</li>{{end}}
+    </ul>
+    {{with $c.Symptoms}}<p class="bk-multiline bk-application-notes">{{.}}</p>{{end}}
+</article>
+{{end}}
+
+{{define "diagnosis_fields"}}{{$p := index . 0}}{{$in := index . 1}}{{$problems := index . 2}}{{$kinds := index . 3}}{{$certainties := index . 4}}{{$prefix := index . 5}}
+<div data-diagnosis>
+    <label class="form-label" for="{{$prefix}}-problem">{{$p.T "field.problem"}}</label>
+    <select class="form-select" id="{{$prefix}}-problem" name="problem" aria-describedby="{{$prefix}}-problem-hint" data-diagnosis-problem>
+        <option value="">{{$p.T "health.problem_other"}}</option>
+        {{range $kinds}}{{$k := .String}}{{if ne $k "unknown"}}
+        <optgroup label="{{$p.T (print "health.kind." $k)}}">{{range $problems}}{{if eq .Kind $k}}<option value="{{.ID}}"{{if eq .ID $in.ProblemID}} selected{{end}}>{{.Name}}</option>{{end}}{{end}}</optgroup>
+        {{end}}{{end}}
+    </select>
+    <div class="form-text" id="{{$prefix}}-problem-hint">{{$p.T "health.problem_hint"}}</div>
+</div>
+<div class="bk-form-row" data-diagnosis-free>
+    <div>
+        <label class="form-label" for="{{$prefix}}-problem-name">{{$p.T "field.problem_name"}}</label>
+        <input type="text" class="form-control" id="{{$prefix}}-problem-name" name="problem_name" value="{{$in.ProblemName}}" maxlength="80" placeholder="{{$p.T "health.problem_name_placeholder"}}">
+    </div>
+    <div>
+        <label class="form-label" for="{{$prefix}}-kind">{{$p.T "field.kind"}}</label>
+        <select class="form-select" id="{{$prefix}}-kind" name="kind">
+            {{range $kinds}}<option value="{{.}}"{{if eq .String $in.Kind}} selected{{end}}>{{$p.T (print "health.kind." .)}}</option>{{end}}
+        </select>
+    </div>
+</div>
+<fieldset>
+    <legend class="form-label">{{$p.T "field.certainty"}}</legend>
+    {{range $certainties}}<div class="form-check form-check-inline">
+        <input class="form-check-input" type="radio" name="certainty" id="{{$prefix}}-certainty-{{.}}" value="{{.}}"{{if eq .String $in.Certainty}} checked{{end}}>
+        <label class="form-check-label" for="{{$prefix}}-certainty-{{.}}">{{$p.T (print "health.certainty." .)}}</label>
+    </div>{{end}}
+</fieldset>
 {{end}}

@@ -10,6 +10,7 @@ type PhotoBuilder struct {
 	OwnerID   *uuid.UUID
 	TreeID    *uuid.UUID
 	ProductID *uuid.UUID
+	CaseID    *uuid.UUID
 	File      *photo.File
 	TakenOn   *string
 	Caption   *string
@@ -26,6 +27,7 @@ func (b PhotoBuilder) Build() *photo.Photo {
 		OwnerID:   setData(uuid.MustParse("6f1c2d3e-4b5a-4c7d-8e9f-0a1b2c3d4e5f"), b.OwnerID),
 		TreeID:    treeID,
 		ProductID: productID,
+		CaseID:    setData(uuid.Nil, b.CaseID),
 		File:      setData(photo.File{Format: photo.JPEG, Width: 4000, Height: 3000, Bytes: 3 << 20}, b.File),
 		TakenOn:   must(photo.ParseDate(setData("2025-05-10", b.TakenOn))),
 		Caption:   must(photo.ParseCaption(setData("After the spring pruning.", b.Caption))),

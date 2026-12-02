@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/care"
+	"github.com/bruli-lab/bonsaiKeeper/internal/domain/health"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/photo"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/product"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/session"
@@ -15,7 +16,7 @@ import (
 	"github.com/google/uuid"
 )
 
-//go:generate go tool moq -out repositories_mock_test.go -pkg app_test . UserRepository SessionRepository PasswordHasher SpeciesRepository ProductRepository TreeRepository PhotoRepository PhotoStorage ImageProcessor ApplicationRepository ScheduleRepository
+//go:generate go tool moq -out repositories_mock_test.go -pkg app_test . UserRepository SessionRepository PasswordHasher SpeciesRepository ProductRepository TreeRepository PhotoRepository PhotoStorage ImageProcessor ApplicationRepository ScheduleRepository ProblemRepository CaseRepository
 
 type UserRepository interface {
 	Count(ctx context.Context) (int, error)
@@ -69,6 +70,7 @@ type TreeRepository interface {
 type PhotoRepository interface {
 	FindByID(ctx context.Context, id uuid.UUID) (*photo.Photo, error)
 	FindByTree(ctx context.Context, treeID uuid.UUID) ([]*photo.Photo, error)
+	FindByCase(ctx context.Context, caseID uuid.UUID) ([]*photo.Photo, error)
 	FindLabel(ctx context.Context, productID uuid.UUID) (*photo.Photo, error)
 	Covers(ctx context.Context, ownerID uuid.UUID) (map[uuid.UUID]uuid.UUID, error)
 	FindLatest(ctx context.Context, ownerID uuid.UUID, limit int) ([]*photo.Photo, error)
@@ -118,4 +120,24 @@ type ScheduleRepository interface {
 	Complete(ctx context.Context, s *care.Schedule, a *care.Application, finished bool) error
 	FindReminderCandidates(ctx context.Context, now time.Time) ([]*care.Schedule, error)
 	MarkReminded(ctx context.Context, id uuid.UUID, at time.Time) error
+}
+
+type ProblemRepository interface {
+	FindVisible(ctx context.Context, userID uuid.UUID) ([]*health.Problem, error)
+	FindByID(ctx context.Context, id uuid.UUID) (*health.Problem, error)
+	Add(ctx context.Context, p *health.Problem) error
+	Update(ctx context.Context, p *health.Problem) error
+	Delete(ctx context.Context, id uuid.UUID) error
+}
+
+type CaseRepository interface {
+	FindByID(ctx context.Context, id uuid.UUID) (*health.Case, error)
+	FindByOwner(ctx context.Context, ownerID, treeID uuid.UUID) ([]*health.Case, error)
+	Add(ctx context.Context, c *health.Case) error
+	Update(ctx context.Context, c *health.Case, o *health.Observation) error
+	Delete(ctx context.Context, id uuid.UUID) error
+	FindObservations(ctx context.Context, caseID uuid.UUID) ([]*health.Observation, error)
+	FindObservation(ctx context.Context, id uuid.UUID) (*health.Observation, error)
+	AddObservation(ctx context.Context, o *health.Observation) error
+	DeleteObservation(ctx context.Context, id uuid.UUID) error
 }

@@ -7,6 +7,7 @@
 {{$d := .Data}}
 {{with $d.Saved}}<div class="alert alert-success" role="status"><i class="bi bi-check-circle" aria-hidden="true"></i> {{.}}</div>{{end}}
 {{if $d.Due}}<a class="alert alert-warning bk-due" href="/schedules"><i class="bi bi-bell" aria-hidden="true"></i> {{.T "home.due" $d.Due}}</a>{{end}}
+{{if $d.OpenCases}}<a class="alert alert-danger bk-due" href="/health"><i class="bi bi-bandaid" aria-hidden="true"></i> {{.T "home.open_cases" $d.OpenCases}}</a>{{end}}
 <section class="bk-tree-applications bk-home-section" id="week" aria-labelledby="week-title">
     <div class="bk-section-header">
         <h2 id="week-title">{{.T "home.week"}} <span class="bk-count">{{len $d.Week}}</span></h2>

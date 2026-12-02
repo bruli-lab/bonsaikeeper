@@ -1,0 +1,29 @@
+{{define "content"}}{{$d := .Data}}{{$p := $d.Problem}}
+<a class="bk-back" href="/problems"><i class="bi bi-arrow-left" aria-hidden="true"></i> {{.T "problems.back"}}</a>
+<section class="bk-page-header bk-page-header-row">
+    <div>
+        <h1>{{$p.Name}}</h1>
+        <p class="bk-application-meta"><span class="badge bk-kind bk-kind-{{$p.Kind}}">{{.T (print "health.kind." $p.Kind)}}</span></p>
+    </div>
+    {{if $p.Editable}}<a class="btn btn-sm btn-outline-secondary" href="/problems/{{$p.ID}}/edit"><i class="bi bi-pencil" aria-hidden="true"></i> {{.T "problems.edit"}}</a>{{end}}
+</section>
+{{with $d.Saved}}<div class="alert alert-success" role="status"><i class="bi bi-check-circle" aria-hidden="true"></i> {{.}}</div>{{end}}
+{{template "alert" $d.Error}}
+<section class="bk-panel bk-form-panel">
+    <p class="bk-product-origin">{{if $p.Catalog}}<i class="bi bi-globe2" aria-hidden="true"></i> {{.T "problems.origin.catalog"}}{{else}}<i class="bi bi-person-check" aria-hidden="true"></i> {{.T "problems.origin.own"}}{{end}}</p>
+    <dl class="bk-facts">
+        <dt>{{.T "field.signs"}}</dt>
+        <dd class="bk-multiline">{{with $p.Signs}}{{.}}{{else}}{{$.T "problems.no_text"}}{{end}}</dd>
+        <dt>{{.T "field.advice"}}</dt>
+        <dd class="bk-multiline">{{with $p.Advice}}{{.}}{{else}}{{$.T "problems.no_text"}}{{end}}</dd>
+    </dl>
+    <div class="bk-product-actions">
+        <a class="btn btn-sm btn-outline-secondary" href="/products"><i class="bi bi-droplet-half" aria-hidden="true"></i> {{.T "problems.see_products"}}</a>
+    </div>
+</section>
+{{if $p.Editable}}
+<form method="post" action="/problems/{{$p.ID}}/delete" class="bk-danger-zone" data-confirm="{{.T "problems.delete_confirm"}}">
+    <button type="submit" class="btn btn-outline-danger"><i class="bi bi-trash" aria-hidden="true"></i> {{.T "problems.delete"}}</button>
+</form>
+{{end}}
+{{end}}

@@ -4,6 +4,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/bruli-lab/bonsaiKeeper/internal/domain/health"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/photo"
 	"github.com/bruli-lab/go-core/cqs"
 	"github.com/bruli-lab/go-core/event"
@@ -19,6 +20,7 @@ type UploadTreePhotoCmd struct {
 	ID      uuid.UUID
 	OwnerID uuid.UUID
 	TreeID  uuid.UUID
+	CaseID  uuid.UUID
 	Data    []byte
 	At      time.Time
 }
@@ -30,6 +32,7 @@ func (UploadTreePhotoCmd) Name() string {
 type UploadTreePhoto struct {
 	users  UserRepository
 	trees  TreeRepository
+	cases  CaseRepository
 	store  photoStore
 	tracer trace.Tracer
 }
@@ -48,6 +51,9 @@ func (u *UploadTreePhoto) Handle(ctx context.Context, cmd cqs.Command) ([]event.
 	if _, err := findOwnTree(ctx, u.trees, co.TreeID, co.OwnerID); err != nil {
 		return nil, recordError(span, err)
 	}
+	if err := u.checkCase(ctx, &co); err != nil {
+		return nil, recordError(span, err)
+	}
 	now, err := userNow(ctx, u.users, co.OwnerID, co.At)
 	if err != nil {
 		return nil, recordError(span, err)
@@ -57,6 +63,9 @@ func (u *UploadTreePhoto) Handle(ctx context.Context, cmd cqs.Command) ([]event.
 		return nil, recordError(span, err)
 	}
 	p, err := photo.NewTreePhoto(co.ID, co.OwnerID, co.TreeID, img.File, takenOn(img, photo.DateOf(now)), now)
+	if err == nil {
+		err = p.LinkCase(co.CaseID)
+	}
 	if err == nil {
 		err = u.store.photos.Add(ctx, p)
 	}
@@ -68,8 +77,25 @@ func (u *UploadTreePhoto) Handle(ctx context.Context, cmd cqs.Command) ([]event.
 	return nil, nil
 }
 
+func (u *UploadTreePhoto) checkCase(ctx context.Context, co *UploadTreePhotoCmd) error {
+	if co.CaseID == uuid.Nil {
+		return nil
+	}
+	c, err := findOwnCase(ctx, u.cases, co.CaseID, co.OwnerID)
+	if err != nil {
+		return err
+	}
+	if !c.Includes(co.TreeID) {
+		return health.ErrTreeNotInCase
+	}
+	return nil
+}
+
 func NewUploadTreePhoto(
-	users UserRepository, trees TreeRepository, photos PhotoRepository, storage PhotoStorage, images ImageProcessor, tracer trace.Tracer,
+	users UserRepository, trees TreeRepository, cases CaseRepository, photos PhotoRepository, storage PhotoStorage, images ImageProcessor,
+	tracer trace.Tracer,
 ) *UploadTreePhoto {
-	return &UploadTreePhoto{users: users, trees: trees, store: photoStore{photos: photos, storage: storage, images: images}, tracer: tracer}
+	return &UploadTreePhoto{
+		users: users, trees: trees, cases: cases, store: photoStore{photos: photos, storage: storage, images: images}, tracer: tracer,
+	}
 }

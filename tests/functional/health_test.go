@@ -1,0 +1,135 @@
+//go:build functional
+
+package functional_test
+
+import (
+	"net/http"
+	"net/url"
+	"regexp"
+	"testing"
+	"time"
+
+	"github.com/bruli-lab/bonsaiKeeper/internal/fixtures"
+	"github.com/bruli-lab/bonsaiKeeper/tests/harness"
+	"github.com/stretchr/testify/require"
+)
+
+var openedCase = regexp.MustCompile(`^/health/([0-9a-f-]{36})\?saved=opened$`)
+
+func problemOption(t *testing.T, body, name string) string {
+	t.Helper()
+	match := regexp.MustCompile(`<option value="([0-9a-f-]{36})"[^>]*>` + regexp.QuoteMeta(name) + `</option>`).FindStringSubmatch(body)
+	require.NotNil(t, match, name)
+	return match[1]
+}
+
+func TestHealthCases(t *testing.T) {
+	t.Parallel()
+	t.Run(`Given the owner with two junipers and a member,
+	when the owner opens a case, follows it up with photos, changes the diagnosis, closes it and reopens it,
+	then the case, the trees and the dashboard tell the story and the member sees none of it`, func(t *testing.T) {
+		t.Parallel()
+		app := harness.Start(t, &harness.Options{DatabaseURL: harness.NewDatabase(t, adminURL), Registration: true})
+		owner := setUpOwner(t, app)
+		anna := harness.NewBrowser(t)
+		anna.Post(t, app.BaseURL+"/register", url.Values{"name": {"Anna"}, "email": {"anna@example.com"}, "password": {ownerPassword}})
+		juniper := speciesOption(t, owner.Get(t, app.BaseURL+"/trees/new").Body, "Savina pudenta")
+		bigJuniper := addTree(t, owner, app, "Savina gran", juniper, "active")
+		smallJuniper := addTree(t, owner, app, "Savina petita", juniper, "active")
+		day := today(t)
+		date := func(days int) string { return day.AddDate(0, 0, days).Format(time.DateOnly) }
+
+		page := owner.Get(t, app.BaseURL+"/health")
+		require.Contains(t, page.Body, "Cap cas obert.")
+		page = owner.Get(t, app.BaseURL+"/health/new?tree="+bigJuniper)
+		mildew := problemOption(t, page.Body, "Oïdi")
+		page = owner.Post(t, app.BaseURL+"/health/new", url.Values{"noticed_on": {date(-3)}, "kind": {"unknown"}, "certainty": {"suspected"}})
+		require.Equal(t, http.StatusUnprocessableEntity, page.Status)
+		require.Contains(t, page.Body, "Tria almenys un dels teus arbres.")
+		page = owner.Post(t, app.BaseURL+"/health/new", url.Values{
+			"trees": {bigJuniper, smallJuniper}, "noticed_on": {date(-3)}, "symptoms": {"White powder on the new shoots."},
+			"parts": {"needles", "shoots"}, "problem": {mildew}, "kind": {"unknown"}, "certainty": {"suspected"},
+		})
+		match := openedCase.FindStringSubmatch(page.Path)
+		require.NotNil(t, match, page.Path)
+		caseURL := app.BaseURL + "/health/" + match[1]
+		require.Contains(t, page.Body, "<h1>Oïdi</h1>")
+		require.Contains(t, page.Body, "Fong")
+		require.Contains(t, page.Body, "3 dies obert")
+
+		require.Equal(t, http.StatusNotFound, anna.Get(t, caseURL).Status)
+		require.Equal(t, http.StatusNotFound, anna.Post(t, caseURL+"/observations", url.Values{"notes": {"Mine"}}).Status)
+		require.NotContains(t, anna.Get(t, app.BaseURL+"/health").Body, "Oïdi")
+
+		photo := []harness.File{{Field: "photos", Name: "mildew.png", Data: fixtures.PNG(300, 200)}}
+		page = owner.PostFiles(t, app.BaseURL+"/trees/"+smallJuniper+"/photos?case="+match[1], photo, nil)
+		require.Equal(t, "/health/"+match[1]+"?saved=photos", page.Path)
+		require.Contains(t, page.Body, `href="/trees/`+smallJuniper+`/photos/`)
+		require.Contains(t, owner.Get(t, app.BaseURL+"/trees/"+smallJuniper).Body, `<span class="bk-photo-case">`)
+		require.Contains(t, owner.Get(t, app.BaseURL+"/").Body, "Tens 1 casos de salut oberts")
+
+		page = owner.Post(t, caseURL+"/observations", url.Values{"on": {date(0)}})
+		require.Equal(t, http.StatusUnprocessableEntity, page.Status)
+		require.Contains(t, page.Body, "Escriu alguna nota o marca l&#39;evolució.")
+		page = owner.Post(t, caseURL+"/observations", url.Values{"on": {date(-1)}, "trend": {"worse"}, "notes": {"Sprayed sulphur."}})
+		require.Equal(t, "/health/"+match[1]+"?saved=observed", page.Path)
+		require.Contains(t, page.Body, "Sprayed sulphur.")
+		page = owner.Post(t, caseURL+"/diagnose", url.Values{"problem_name": {"Needle cast"}, "kind": {"fungus"}, "certainty": {"confirmed"}, "on": {date(0)}})
+		require.Equal(t, "/health/"+match[1]+"?saved=diagnosed", page.Path)
+		require.Contains(t, page.Body, "<h1>Needle cast</h1>")
+		require.Contains(t, page.Body, "Diagnòstic:")
+
+		page = owner.Post(t, caseURL+"/close", url.Values{"closed_on": {date(0)}, "result-" + bigJuniper: {"cured"}, "lessons": {"Copper twice."}})
+		require.Equal(t, http.StatusUnprocessableEntity, page.Status)
+		require.Contains(t, page.Body, "Tria el resultat de cada arbre.")
+		page = owner.Post(t, caseURL+"/close", url.Values{
+			"closed_on": {date(0)}, "result-" + bigJuniper: {"cured"}, "result-" + smallJuniper: {"lost"}, "lessons": {"Copper twice."},
+		})
+		require.Equal(t, "/health/"+match[1]+"?saved=closed", page.Path)
+		require.Contains(t, page.Body, "Copper twice.")
+		require.Contains(t, page.Body, `<span class="bk-result bk-result-lost">Perdut</span>`)
+		page = owner.Post(t, caseURL+"/observations", url.Values{"notes": {"Late"}})
+		require.Equal(t, "/health/"+match[1], page.Path)
+		require.NotContains(t, page.Body, "Late")
+		tree := owner.Get(t, app.BaseURL+"/trees/"+bigJuniper).Body
+		require.Contains(t, tree, "Historial de salut")
+		require.NotContains(t, owner.Get(t, app.BaseURL+"/").Body, "casos de salut oberts")
+
+		page = owner.Post(t, caseURL+"/reopen", url.Values{})
+		require.Equal(t, "/health/"+match[1]+"?saved=reopened", page.Path)
+		require.NotContains(t, page.Body, "bk-result-lost")
+		page = owner.Post(t, caseURL+"/delete", url.Values{})
+		require.Equal(t, "/health?saved=deleted", page.Path)
+		require.Contains(t, owner.Get(t, app.BaseURL+"/trees/"+smallJuniper).Body, `src="/photos/`)
+	})
+
+	t.Run(`Given the owner and the shared catalogue,
+	when the owner adds an own problem and uses it in a case,
+	then it is listed with the catalogue, the case takes its kind and it cannot be deleted while the case uses it`, func(t *testing.T) {
+		t.Parallel()
+		app := harness.Start(t, &harness.Options{DatabaseURL: harness.NewDatabase(t, adminURL), Registration: true})
+		owner := setUpOwner(t, app)
+		juniper := speciesOption(t, owner.Get(t, app.BaseURL+"/trees/new").Body, "Savina pudenta")
+		bigJuniper := addTree(t, owner, app, "Savina gran", juniper, "active")
+
+		page := owner.Get(t, app.BaseURL+"/problems")
+		require.Contains(t, page.Body, "Oïdi")
+		require.Contains(t, page.Body, "Processionària del pi")
+		page = owner.Post(t, app.BaseURL+"/problems/new", url.Values{
+			"scope": {"private"}, "name_ca": {"Taques del balcó"}, "name_en": {"Balcony spots"}, "kind": {"abiotic"}, "advice_ca": {"Canvia'l de lloc."},
+		})
+		require.Regexp(t, `^/problems/[0-9a-f-]{36}\?saved=created$`, page.Path)
+		require.Contains(t, page.Body, "Canvia&#39;l de lloc.")
+		problemURL := app.BaseURL + page.Path[:len("/problems/")+36]
+		problem := page.Path[len("/problems/") : len("/problems/")+36]
+
+		page = owner.Post(t, app.BaseURL+"/health/new", url.Values{
+			"trees": {bigJuniper}, "noticed_on": {today(t).Format(time.DateOnly)}, "problem": {problem}, "certainty": {"confirmed"},
+		})
+		require.NotNil(t, openedCase.FindStringSubmatch(page.Path), page.Path)
+		require.Contains(t, page.Body, "No biòtic")
+		page = owner.Post(t, problemURL+"/delete", url.Values{})
+		require.Equal(t, http.StatusConflict, page.Status)
+		require.Contains(t, page.Body, "No el pots esborrar: algun cas l&#39;utilitza.")
+	})
+}

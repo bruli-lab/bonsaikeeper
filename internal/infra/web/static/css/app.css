@@ -917,6 +917,11 @@ div.bk-species {
     font-size: .8rem;
 }
 
+.bk-photo-case {
+    color: var(--bk-bark);
+    font-size: .8rem;
+}
+
 .bk-photo-nav,
 .bk-photo-actions {
     display: flex;
@@ -1792,4 +1797,202 @@ div.bk-species {
     justify-content: flex-end;
     gap: 0.5rem;
     margin-top: 1rem;
+}
+
+.bk-header-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem;
+}
+
+.bk-form-section {
+    font-size: 1.05rem;
+    font-weight: 600;
+    margin: .5rem 0 0;
+}
+
+.bk-case-filter {
+    display: flex;
+    gap: .5rem;
+}
+
+.bk-case-trees {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .25rem 1rem;
+    list-style: none;
+    margin: .35rem 0 0;
+    padding: 0;
+    font-size: .9rem;
+}
+
+.bk-case-open {
+    border-left: 4px solid var(--bk-bark);
+}
+
+.bk-case-state {
+    font-size: .9rem;
+    font-weight: 600;
+    color: var(--bk-bark);
+}
+
+.bk-kind {
+    font-weight: 500;
+}
+
+.bk-application-meta .bk-kind-fungus,
+.bk-kind-fungus {
+    background: #efe6f5;
+    color: #5b3a7a;
+}
+
+.bk-application-meta .bk-kind-pest,
+.bk-kind-pest {
+    background: #f8e8dc;
+    color: #8a4a1e;
+}
+
+.bk-application-meta .bk-kind-bacteria,
+.bk-kind-bacteria {
+    background: #e2eef2;
+    color: #22596b;
+}
+
+.bk-application-meta .bk-kind-abiotic,
+.bk-kind-abiotic {
+    background: #f3eed7;
+    color: #6b5a14;
+}
+
+.bk-application-meta .bk-kind-unknown,
+.bk-kind-unknown {
+    background: var(--bk-border);
+    color: var(--bk-text-muted);
+}
+
+[data-bs-theme="dark"] .bk-application-meta .bk-kind-fungus,
+[data-bs-theme="dark"] .bk-kind-fungus {
+    background: #2e2338;
+    color: #cdb3e6;
+}
+
+[data-bs-theme="dark"] .bk-application-meta .bk-kind-pest,
+[data-bs-theme="dark"] .bk-kind-pest {
+    background: #3a2618;
+    color: #f0bb92;
+}
+
+[data-bs-theme="dark"] .bk-application-meta .bk-kind-bacteria,
+[data-bs-theme="dark"] .bk-kind-bacteria {
+    background: #172c33;
+    color: #9fd0e0;
+}
+
+[data-bs-theme="dark"] .bk-application-meta .bk-kind-abiotic,
+[data-bs-theme="dark"] .bk-kind-abiotic {
+    background: #302b14;
+    color: #e2d38f;
+}
+
+.bk-result,
+.bk-trend {
+    display: inline-block;
+    padding: 0 .45rem;
+    border-radius: 1rem;
+    font-size: .8rem;
+    background: var(--bk-moss-soft);
+    color: var(--bk-moss);
+}
+
+.bk-result-no_effect,
+.bk-trend-same {
+    background: var(--bk-border);
+    color: var(--bk-text-muted);
+}
+
+.bk-result-worse,
+.bk-result-lost,
+.bk-trend-worse {
+    background: var(--bs-danger-bg-subtle);
+    color: var(--bs-danger-text-emphasis);
+}
+
+.bk-case-timeline {
+    list-style: none;
+    margin: 1rem 0 0;
+    padding: 0 0 0 1rem;
+    border-left: 2px solid var(--bk-border);
+}
+
+.bk-case-entry {
+    position: relative;
+    padding: 0 0 1rem .75rem;
+}
+
+.bk-case-entry::before {
+    content: "";
+    position: absolute;
+    left: -1.4rem;
+    top: .35rem;
+    width: .75rem;
+    height: .75rem;
+    border-radius: 50%;
+    background: var(--bk-moss);
+}
+
+.bk-case-entry-diagnosis::before {
+    background: var(--bk-bark);
+}
+
+.bk-case-entry header {
+    display: flex;
+    gap: .5rem;
+    align-items: baseline;
+}
+
+.bk-case-entry time {
+    font-weight: 600;
+}
+
+.bk-case-entry p {
+    margin: .25rem 0 0;
+}
+
+.bk-case-diagnosis {
+    color: var(--bk-text-muted);
+}
+
+.bk-case-action {
+    margin-top: 1rem;
+}
+
+.bk-case-action summary {
+    cursor: pointer;
+    font-weight: 600;
+}
+
+.bk-case-action[open] summary {
+    margin-bottom: 1rem;
+}
+
+.bk-case-results {
+    display: grid;
+    gap: .5rem;
+    grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
+}
+
+.bk-case-results legend {
+    grid-column: 1 / -1;
+}
+
+.bk-upload-tree {
+    margin-bottom: .75rem;
+}
+
+.bk-tree-cases {
+    margin-bottom: 1.25rem;
+}
+
+.bk-case-link {
+    margin-top: .75rem;
 }

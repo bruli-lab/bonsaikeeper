@@ -1,0 +1,53 @@
+{{define "content"}}{{$f := .Data}}{{$in := $f.Input}}
+<a class="bk-back" href="/health{{with $f.ID}}/{{.}}{{end}}"><i class="bi bi-arrow-left" aria-hidden="true"></i> {{.T "health.back"}}</a>
+<section class="bk-page-header">
+    <h1>{{.Title}}</h1>
+</section>
+<section class="bk-panel bk-form-panel">
+    {{template "alert" $f.Error}}
+    <form method="post" action="/health/{{with $f.ID}}{{.}}/edit{{else}}new{{end}}" class="bk-form" novalidate>
+        <fieldset>
+            <legend class="form-label">{{.T "field.trees"}}</legend>
+            {{if $f.Groups}}
+            <div class="bk-tree-groups" data-tree-picker>
+                {{range $f.Groups}}<fieldset class="bk-tree-group">
+                    <legend class="form-check">
+                        <input class="form-check-input" type="checkbox" id="case-species-{{.SpeciesID}}" data-check-group>
+                        <label class="form-check-label" for="case-species-{{.SpeciesID}}">{{.Species}}</label>
+                    </legend>
+                    {{range .Trees}}<div class="form-check">
+                        <input class="form-check-input" type="checkbox" name="trees" id="case-tree-{{.ID}}" value="{{.ID}}"{{if .Checked}} checked{{end}}>
+                        <label class="form-check-label" for="case-tree-{{.ID}}">{{.Name}}</label>
+                    </div>{{end}}
+                </fieldset>{{end}}
+            </div>
+            <p class="form-text">{{.T "health.trees_hint"}}</p>
+            <p class="form-text bk-tree-none" data-tree-none hidden>{{.T "health.trees_none"}}</p>
+            {{else}}<p class="bk-empty">{{.T "health.no_trees"}} <a href="/trees/new">{{.T "trees.new"}}</a></p>{{end}}
+        </fieldset>
+        <div class="bk-form-row">
+            <div>
+                <label class="form-label" for="noticed_on">{{.T "field.noticed_on"}}</label>
+                <input type="date" class="form-control" id="noticed_on" name="noticed_on" value="{{$in.NoticedOn}}" max="{{$f.Today}}" required>
+            </div>
+        </div>
+        <fieldset>
+            <legend class="form-label">{{.T "field.parts"}}</legend>
+            {{range $f.Parts}}<div class="form-check form-check-inline">
+                <input class="form-check-input" type="checkbox" name="parts" id="part-{{.}}" value="{{.}}"{{if $f.HasPart .}} checked{{end}}>
+                <label class="form-check-label" for="part-{{.}}">{{$.T (print "health.part." .)}}</label>
+            </div>{{end}}
+        </fieldset>
+        <div>
+            <label class="form-label" for="symptoms">{{.T "field.symptoms"}}</label>
+            <textarea class="form-control" id="symptoms" name="symptoms" rows="4" maxlength="2000" aria-describedby="symptoms-hint">{{$in.Symptoms}}</textarea>
+            <div class="form-text" id="symptoms-hint">{{.T "health.symptoms_hint"}}</div>
+        </div>
+        {{if not $f.ID}}
+        <h2 class="bk-form-section">{{.T "health.diagnosis"}}</h2>
+        {{template "diagnosis_fields" (list $ $in.Diagnosis $f.Problems $f.Kinds $f.Certainties "case")}}
+        {{end}}
+        <button type="submit" class="btn btn-success" data-tree-submit><i class="bi bi-check2" aria-hidden="true"></i> {{if $f.ID}}{{.T "health.save"}}{{else}}{{.T "health.open_case"}}{{end}}</button>
+    </form>
+</section>
+{{end}}

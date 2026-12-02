@@ -17,8 +17,8 @@ import (
 )
 
 const (
-	photoColumns = "id, owner_id, tree_id, product_id, format, width, height, size_bytes, taken_on, caption, created_at, updated_at"
-	photoInsert  = "INSERT INTO photos (" + photoColumns + ") VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)"
+	photoColumns = "id, owner_id, tree_id, product_id, format, width, height, size_bytes, taken_on, caption, created_at, updated_at, case_id"
+	photoInsert  = "INSERT INTO photos (" + photoColumns + ") VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)"
 	photoOrder   = " ORDER BY taken_on DESC, created_at DESC, id"
 )
 
@@ -55,6 +55,21 @@ func (r *PhotoRepository) FindByTree(ctx context.Context, treeID uuid.UUID) ([]*
 	}
 	span.SetAttributes(attribute.Int("photos.count", len(found)))
 	span.SetStatus(codes.Ok, "photos listed")
+	return found, nil
+}
+
+func (r *PhotoRepository) FindByCase(ctx context.Context, caseID uuid.UUID) ([]*photo.Photo, error) {
+	ctx, span := r.tracer.Start(ctx, "PhotoRepository.FindByCase", trace.WithAttributes(attribute.String("case.id", caseID.String())))
+	defer span.End()
+	rows, err := r.pool.Query(ctx, "SELECT "+photoColumns+" FROM photos WHERE case_id = $1"+photoOrder, caseID)
+	if err != nil {
+		return nil, recordError(span, fmt.Errorf("failed to list case photos: %w", err))
+	}
+	found, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (*photo.Photo, error) { return scanPhoto(row) })
+	if err != nil {
+		return nil, recordError(span, err)
+	}
+	span.SetStatus(codes.Ok, "case photos listed")
 	return found, nil
 }
 
@@ -173,7 +188,7 @@ func photoArgs(p *photo.Photo) []any {
 	f := p.File()
 	return []any{
 		p.ID(), p.OwnerID(), nullableID(p.TreeID()), nullableID(p.ProductID()), f.Format.String(), f.Width, f.Height, f.Bytes,
-		p.TakenOn().Time(), p.Caption().String(), p.CreatedAt(), p.UpdatedAt(),
+		p.TakenOn().Time(), p.Caption().String(), p.CreatedAt(), p.UpdatedAt(), nullableID(p.CaseID()),
 	}
 }
 
@@ -196,11 +211,12 @@ func scanPhoto(row pgx.Row) (*photo.Photo, error) {
 	var (
 		d                 photo.Data
 		treeID, productID *uuid.UUID
+		caseID            *uuid.UUID
 		format, caption   string
 		takenOn           time.Time
 	)
 	err := row.Scan(&d.ID, &d.OwnerID, &treeID, &productID, &format, &d.File.Width, &d.File.Height, &d.File.Bytes,
-		&takenOn, &caption, &d.CreatedAt, &d.UpdatedAt)
+		&takenOn, &caption, &d.CreatedAt, &d.UpdatedAt, &caseID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, photo.ErrNotFound
 	}
@@ -212,6 +228,9 @@ func scanPhoto(row pgx.Row) (*photo.Photo, error) {
 	}
 	if productID != nil {
 		d.ProductID = *productID
+	}
+	if caseID != nil {
+		d.CaseID = *caseID
 	}
 	if d.File.Format, err = photo.ParseFormat(format); err != nil {
 		return nil, fmt.Errorf("invalid stored photo %s: %w", d.ID, err)

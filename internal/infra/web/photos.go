@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/bruli-lab/bonsaiKeeper/internal/app"
+	"github.com/bruli-lab/bonsaiKeeper/internal/domain/health"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/photo"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/product"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/tree"
@@ -138,6 +139,7 @@ func (a *server) uploadTreePhotos(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	u, _ := currentUser(r.Context())
+	caseID := optionalID(r.URL.Query().Get("case"))
 	count := 0
 	for {
 		file, err := nextUpload(reader, photosField)
@@ -152,7 +154,7 @@ func (a *server) uploadTreePhotos(w http.ResponseWriter, r *http.Request) {
 			err = errTooManyFiles
 		}
 		if err == nil {
-			_, err = a.opts.Commands.Handle(r.Context(), app.UploadTreePhotoCmd{ID: uuid.New(), OwnerID: u.ID, TreeID: treeID, Data: file.data, At: time.Now()})
+			_, err = a.opts.Commands.Handle(r.Context(), app.UploadTreePhotoCmd{ID: uuid.New(), OwnerID: u.ID, TreeID: treeID, CaseID: caseID, Data: file.data, At: time.Now()})
 		}
 		if err != nil {
 			a.treeUploadError(w, r, treeID, name, err)
@@ -168,11 +170,15 @@ func (a *server) uploadTreePhotos(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusNoContent)
 		return
 	}
+	if caseID != uuid.Nil {
+		http.Redirect(w, r, casePath(caseID)+"?saved=photos"+photosAnchor, http.StatusSeeOther)
+		return
+	}
 	http.Redirect(w, r, treesPath+"/"+treeID.String()+"?saved=photos"+photosAnchor, http.StatusSeeOther)
 }
 
 func (a *server) treeUploadError(w http.ResponseWriter, r *http.Request, treeID uuid.UUID, fileName string, err error) {
-	if errors.Is(err, tree.ErrNotFound) {
+	if errors.Is(err, tree.ErrNotFound) || errors.Is(err, health.ErrCaseNotFound) {
 		if isFetch(r) {
 			writeJSONError(w, http.StatusNotFound, localizerFrom(r.Context()).T("error.not_found.title"))
 			return
@@ -230,6 +236,8 @@ type photoCard struct {
 	app.PhotoView
 	Date string
 }
+
+func (c *photoCard) InCase() bool { return c.CaseID != uuid.Nil }
 
 func photoCards(locale string, views []app.PhotoView) []photoCard {
 	cards := make([]photoCard, 0, len(views))

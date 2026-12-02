@@ -1,0 +1,179 @@
+{{define "content"}}{{$d := .Data}}{{$c := $d.Case}}
+<a class="bk-back" href="/health"><i class="bi bi-arrow-left" aria-hidden="true"></i> {{.T "health.back"}}</a>
+<section class="bk-page-header bk-page-header-row">
+    <div>
+        <h1>{{template "case_problem" (list $ $c.Diagnosis)}}</h1>
+        <p class="bk-application-meta">
+            <span class="badge bk-kind bk-kind-{{$c.Diagnosis.Kind}}">{{.T (print "health.kind." $c.Diagnosis.Kind)}}</span>
+            <span>{{.T (print "health.certainty." $c.Diagnosis.Certainty)}}</span>
+            <span class="bk-case-status{{if $c.Open}} bk-case-status-open{{end}}">· {{if $c.Open}}{{.T "health.status.open"}}{{else}}{{.T "health.status.closed"}}{{end}}</span>
+        </p>
+    </div>
+    {{if $c.Open}}<a class="btn btn-sm btn-outline-secondary" href="/health/{{$c.ID}}/edit"><i class="bi bi-pencil" aria-hidden="true"></i> {{.T "health.edit"}}</a>{{end}}
+</section>
+{{with $d.Saved}}<div class="alert alert-success" role="status"><i class="bi bi-check-circle" aria-hidden="true"></i> {{.}}</div>{{end}}
+{{if not $d.Section}}{{template "alert" $d.Error}}{{end}}
+<section class="bk-panel bk-form-panel">
+    <dl class="bk-facts">
+        <dt>{{.T "field.trees"}}</dt>
+        <dd><ul class="bk-case-trees">{{range $c.Trees}}<li><a href="/trees/{{.ID}}">{{.Name}}</a> <span class="bk-product-meta">{{.Species}}</span>{{with .Result}} <span class="bk-result bk-result-{{.}}">{{$.T (print "health.result." .)}}</span>{{end}}</li>{{end}}</ul></dd>
+        <dt>{{.T "field.noticed_on"}}</dt>
+        <dd>{{.FormatDate $c.NoticedOn}} · {{if $c.Open}}{{.T "health.days_open" $c.Days}}{{else}}{{.T "health.days_lasted" $c.Days}}{{end}}</dd>
+        {{with $c.Parts}}<dt>{{$.T "field.parts"}}</dt><dd>{{range $i, $part := .}}{{if $i}}, {{end}}{{$.T (print "health.part." $part)}}{{end}}</dd>{{end}}
+        {{with $c.Symptoms}}<dt>{{$.T "field.symptoms"}}</dt><dd class="bk-multiline">{{.}}</dd>{{end}}
+        {{if not $c.Open}}
+        <dt>{{.T "field.closed_on"}}</dt><dd>{{.FormatDate $c.ClosedOn}}</dd>
+        {{with $c.Lessons}}<dt>{{$.T "field.lessons"}}</dt><dd class="bk-multiline">{{.}}</dd>{{end}}
+        {{end}}
+    </dl>
+    {{if $c.Diagnosis.Catalog}}
+    <a class="btn btn-sm btn-outline-secondary bk-case-link" href="/problems/{{$c.Diagnosis.ProblemID}}"><i class="bi bi-book" aria-hidden="true"></i> {{.T "health.see_problem"}}</a>
+    {{end}}
+    {{if not $c.Open}}
+    <form method="post" action="/health/{{$c.ID}}/reopen" class="bk-inline-form">
+        <button type="submit" class="btn btn-sm btn-outline-success"><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i> {{.T "health.reopen"}}</button>
+    </form>
+    {{end}}
+</section>
+
+<section class="bk-photos" id="photos" aria-labelledby="photos-title">
+    <div class="bk-section-header">
+        <h2 id="photos-title">{{.T "photos.title"}} <span class="bk-count">{{len $c.Photos}}</span></h2>
+    </div>
+    {{if and $c.Open $c.Trees}}{{$first := index $c.Trees 0}}
+    <form method="post" action="/trees/{{$first.ID}}/photos?case={{$c.ID}}" enctype="multipart/form-data" class="bk-panel bk-upload" data-upload
+          data-action="/trees/{tree}/photos?case={{$c.ID}}"
+          data-progress="{{.T "photos.uploading"}}" data-failed="{{.T "photos.upload_failed"}}" data-partial="{{.T "photos.partial"}}" data-show-saved="{{.T "photos.show_saved"}}"
+          data-too-large="{{.T "error.photo.too_large" $d.Limits.MaxMB}}" data-max-bytes="{{$d.Limits.MaxBytes}}" data-done="/health/{{$c.ID}}?saved=photos#photos">
+        {{if gt (len $c.Trees) 1}}
+        <div class="bk-upload-tree" data-upload-tree-field hidden>
+            <label class="form-label" for="photos-tree">{{.T "health.photo_tree"}}</label>
+            <select class="form-select" id="photos-tree" data-upload-tree>
+                {{range $c.Trees}}<option value="{{.ID}}">{{.Name}}</option>{{end}}
+            </select>
+        </div>
+        {{end}}
+        <label class="form-label" for="photos-input">{{.T "health.add_photos"}}</label>
+        <div class="bk-upload-row">
+            <input class="form-control" type="file" id="photos-input" name="photos" accept="image/jpeg,image/png,image/webp" multiple required aria-describedby="photos-hint">
+            <button type="submit" class="btn btn-success"><i class="bi bi-cloud-arrow-up" aria-hidden="true"></i> {{.T "photos.upload"}}</button>
+        </div>
+        <div class="form-text" id="photos-hint">{{.T "health.photos_hint"}}</div>
+        <p class="bk-upload-status" data-upload-status role="status" aria-live="polite"></p>
+    </form>
+    {{end}}
+    {{if $c.Photos}}
+    <ul class="bk-photo-grid">
+        {{range $c.Photos}}<li>
+            <a class="bk-photo" href="/trees/{{.TreeID}}/photos/{{.ID}}">
+                <img src="/photos/{{.ID}}/thumb" width="{{.ThumbWidth}}" height="{{.ThumbHeight}}" loading="lazy" alt="{{$.T "health.photo_alt" ($.FormatDate .TakenOn)}}">
+                <span class="bk-photo-meta"><span>{{$.FormatDate .TakenOn}}</span></span>
+                {{with .Caption}}<span class="bk-photo-caption">{{.}}</span>{{end}}
+            </a>
+        </li>{{end}}
+    </ul>
+    {{else}}<p class="bk-empty">{{.T "health.photos_empty"}}</p>{{end}}
+</section>
+
+<section class="bk-tree-applications" id="observations" aria-labelledby="observations-title">
+    <div class="bk-section-header">
+        <h2 id="observations-title">{{.T "health.observations"}} <span class="bk-count">{{len $c.Observations}}</span></h2>
+    </div>
+    {{if $c.Open}}
+    <form method="post" action="/health/{{$c.ID}}/observations#observations" class="bk-panel bk-form-panel bk-form" novalidate>
+        <h3 class="bk-form-section">{{.T "health.add_observation"}}</h3>
+        {{if eq $d.Section "observation"}}{{template "alert" $d.Error}}{{end}}
+        <div class="bk-form-row">
+            <div>
+                <label class="form-label" for="observation-on">{{.T "field.date"}}</label>
+                <input type="date" class="form-control" id="observation-on" name="on" value="{{with $d.Observation.On}}{{.}}{{else}}{{$d.Today}}{{end}}" max="{{$d.Today}}" min="{{$c.NoticedOn}}">
+            </div>
+        </div>
+        <fieldset>
+            <legend class="form-label">{{.T "field.trend"}}</legend>
+            <div class="form-check form-check-inline">
+                <input class="form-check-input" type="radio" name="trend" id="trend-none" value=""{{if not $d.Observation.Trend}} checked{{end}}>
+                <label class="form-check-label" for="trend-none">{{.T "health.trend.none"}}</label>
+            </div>
+            {{range $d.Trends}}<div class="form-check form-check-inline">
+                <input class="form-check-input" type="radio" name="trend" id="trend-{{.}}" value="{{.}}"{{if eq .String $d.Observation.Trend}} checked{{end}}>
+                <label class="form-check-label" for="trend-{{.}}">{{$.T (print "health.trend." .)}}</label>
+            </div>{{end}}
+        </fieldset>
+        <div>
+            <label class="form-label" for="observation-notes">{{.T "field.notes"}}</label>
+            <textarea class="form-control" id="observation-notes" name="notes" rows="3" maxlength="2000" aria-describedby="observation-hint">{{$d.Observation.Notes}}</textarea>
+            <div class="form-text" id="observation-hint">{{.T "health.observation_hint"}}</div>
+        </div>
+        <button type="submit" class="btn btn-success"><i class="bi bi-plus-lg" aria-hidden="true"></i> {{.T "health.save_observation"}}</button>
+    </form>
+    {{end}}
+    {{if $c.Observations}}
+    <ol class="bk-case-timeline">
+        {{range $c.Observations}}<li class="bk-case-entry{{if .Diagnosis}} bk-case-entry-diagnosis{{end}}">
+            <header>
+                <time datetime="{{.On}}">{{$.FormatDate .On}}</time>
+                {{with .Trend}}<span class="bk-trend bk-trend-{{.}}">{{$.T (print "health.trend." .)}}</span>{{end}}
+            </header>
+            {{with .Diagnosis}}<p class="bk-case-diagnosis"><i class="bi bi-clipboard2-pulse" aria-hidden="true"></i> {{$.T "health.diagnosis_changed"}} <strong>{{template "case_problem" (list $ .)}}</strong>
+                · {{$.T (print "health.kind." .Kind)}} · {{$.T (print "health.certainty." .Certainty)}}</p>{{end}}
+            {{with .Notes}}<p class="bk-multiline">{{.}}</p>{{end}}
+            {{if and $c.Open (not .Diagnosis)}}
+            <form method="post" action="/health/{{$c.ID}}/observations/{{.ID}}/delete" class="bk-inline-form" data-confirm="{{$.T "health.observation_delete_confirm"}}">
+                <button type="submit" class="btn btn-sm btn-link text-danger p-0"><i class="bi bi-trash" aria-hidden="true"></i> {{$.T "health.observation_delete"}}</button>
+            </form>
+            {{end}}
+        </li>{{end}}
+    </ol>
+    {{else}}<p class="bk-empty">{{.T "health.observations_empty"}}</p>{{end}}
+</section>
+
+{{if $c.Open}}
+<details class="bk-panel bk-form-panel bk-case-action" id="diagnosis"{{if eq $d.Section "diagnosis"}} open{{end}}>
+    <summary><i class="bi bi-clipboard2-pulse" aria-hidden="true"></i> {{.T "health.change_diagnosis"}}</summary>
+    <form method="post" action="/health/{{$c.ID}}/diagnose#diagnosis" class="bk-form" novalidate>
+        {{if eq $d.Section "diagnosis"}}{{template "alert" $d.Error}}{{end}}
+        {{template "diagnosis_fields" (list $ $d.Diagnosis $d.Problems $d.Kinds $d.Certainties "diagnose")}}
+        <div class="bk-form-row">
+            <div>
+                <label class="form-label" for="diagnose-on">{{.T "field.date"}}</label>
+                <input type="date" class="form-control" id="diagnose-on" name="on" value="{{$d.Today}}" max="{{$d.Today}}" min="{{$c.NoticedOn}}">
+            </div>
+        </div>
+        <button type="submit" class="btn btn-success"><i class="bi bi-check2" aria-hidden="true"></i> {{.T "health.save_diagnosis"}}</button>
+    </form>
+</details>
+<details class="bk-panel bk-form-panel bk-case-action" id="close"{{if eq $d.Section "close"}} open{{end}}>
+    <summary><i class="bi bi-flag" aria-hidden="true"></i> {{.T "health.close"}}</summary>
+    <form method="post" action="/health/{{$c.ID}}/close#close" class="bk-form" novalidate>
+        {{if eq $d.Section "close"}}{{template "alert" $d.Error}}{{end}}
+        <p class="form-text">{{.T "health.close_hint"}}</p>
+        <div class="bk-form-row">
+            <div>
+                <label class="form-label" for="closed_on">{{.T "field.closed_on"}}</label>
+                <input type="date" class="form-control" id="closed_on" name="closed_on" value="{{$d.Close.ClosedOn}}" max="{{$d.Today}}" min="{{$c.NoticedOn}}">
+            </div>
+        </div>
+        <fieldset class="bk-case-results">
+            <legend class="form-label">{{.T "health.results"}}</legend>
+            {{range $c.Trees}}{{$tree := .}}<div class="bk-case-result">
+                <label class="form-label" for="result-{{.ID}}">{{.Name}}</label>
+                <select class="form-select" id="result-{{.ID}}" name="result-{{.ID}}" required>
+                    <option value="">{{$.T "health.choose_result"}}</option>
+                    {{range $d.Results}}<option value="{{.}}"{{if eq .String ($d.Close.Result $tree.ID)}} selected{{end}}>{{$.T (print "health.result." .)}}</option>{{end}}
+                </select>
+            </div>{{end}}
+        </fieldset>
+        <div>
+            <label class="form-label" for="lessons">{{.T "field.lessons"}}</label>
+            <textarea class="form-control" id="lessons" name="lessons" rows="3" maxlength="2000" aria-describedby="lessons-hint">{{$d.Close.Lessons}}</textarea>
+            <div class="form-text" id="lessons-hint">{{.T "health.lessons_hint"}}</div>
+        </div>
+        <button type="submit" class="btn btn-success"><i class="bi bi-flag" aria-hidden="true"></i> {{.T "health.close_case"}}</button>
+    </form>
+</details>
+{{end}}
+<form method="post" action="/health/{{$c.ID}}/delete" class="bk-danger-zone" data-confirm="{{.T "health.delete_confirm"}}">
+    <button type="submit" class="btn btn-outline-danger"><i class="bi bi-trash" aria-hidden="true"></i> {{.T "health.delete"}}</button>
+</form>
+{{end}}
