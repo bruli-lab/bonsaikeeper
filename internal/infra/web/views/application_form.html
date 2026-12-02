@@ -1,8 +1,10 @@
 {{define "content"}}{{$f := .Data}}{{$in := $f.Input}}
+<div class="bk-care-page bk-care-history">
 <a class="bk-back" href="/applications"><i class="bi bi-arrow-left" aria-hidden="true"></i> {{.T "applications.back"}}</a>
 <section class="bk-page-header">
     <h1>{{.Title}}</h1>
 </section>
+{{template "care_mode" (list . "history")}}
 {{with $f.Saved}}<div class="alert alert-success" role="status"><i class="bi bi-check-circle" aria-hidden="true"></i> {{.}}</div>{{end}}
 <section class="bk-panel bk-form-panel">
     {{template "alert" $f.Error}}
@@ -69,4 +71,5 @@
     <button type="submit" class="btn btn-outline-danger"><i class="bi bi-trash" aria-hidden="true"></i> {{.T "applications.delete"}}</button>
 </form>
 {{end}}
+</div>
 {{end}}

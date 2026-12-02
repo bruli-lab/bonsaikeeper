@@ -89,6 +89,8 @@ func TestHandler_ApplicationsPage(t *testing.T) {
 		require.Contains(t, resp.Body, "Aplicacions trobades: 2")
 		require.Contains(t, resp.Body, `<details class="bk-panel bk-filters">`)
 		require.Contains(t, resp.Body, `<a class="bk-nav-item active" href="/applications" aria-current="page">`)
+		require.Contains(t, resp.Body, `<a class="bk-tab bk-tab-history active" href="/applications" aria-current="page">`)
+		require.Contains(t, resp.Body, `<strong>Historial: el que ja has fet</strong>`)
 		query, ok := e.queriesOf(app.ListApplicationsQueryName)[0].(app.ListApplicationsQuery)
 		require.True(t, ok)
 		require.Equal(t, app.ListApplicationsQuery{OwnerID: e.user.ID, Locale: "ca"}, query)
@@ -576,7 +578,7 @@ func TestHandler_TreePageApplications(t *testing.T) {
 
 		require.Equal(t, http.StatusOK, resp.StatusCode)
 		require.Contains(t, resp.Body, `Aplicacions <span class="bk-count">6</span>`)
-		require.Equal(t, 5, strings.Count(resp.Body, `class="bk-panel bk-application"`))
+		require.Equal(t, 5, strings.Count(resp.Body, `class="bk-panel bk-application bk-application-done"`))
 		require.Contains(t, resp.Body, `href="/applications?tree=`+balconyPomegranate.ID.String()+`">Mostra-les totes (6)`)
 		require.Contains(t, resp.Body, `href="/applications/new?species=`+nejikan.ID.String()+`"`)
 		query, ok := e.queriesOf(app.ListApplicationsQueryName)[0].(app.ListApplicationsQuery)

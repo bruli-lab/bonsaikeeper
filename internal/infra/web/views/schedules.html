@@ -1,9 +1,11 @@
 {{define "content"}}{{$d := .Data}}
+<div class="bk-care-page bk-care-agenda">
 <section class="bk-page-header bk-page-header-row">
-    <h1>{{.T "applications.title"}}</h1>
-    <a class="btn btn-sm btn-success" href="/schedules/new"><i class="bi bi-plus-lg" aria-hidden="true"></i> {{.T "schedules.new"}}</a>
+    <h1><span class="bk-care-eyebrow">{{.T "applications.title"}}</span>{{.T "schedules.title"}}</h1>
+    <a class="btn btn-sm bk-btn-care" href="/schedules/new"><i class="bi bi-plus-lg" aria-hidden="true"></i> {{.T "schedules.new"}}</a>
 </section>
 {{template "care_tabs" (list . "agenda")}}
+{{template "care_mode" (list . "agenda")}}
 <p class="bk-page-intro">{{.T "schedules.intro"}}</p>
 {{with $d.Saved}}<div class="alert alert-success" role="status"><i class="bi bi-check-circle" aria-hidden="true"></i> {{.}}</div>{{end}}
 {{if not $d.Groups}}
@@ -17,4 +19,5 @@
     </ul>
 </section>
 {{end}}
+</div>
 {{end}}

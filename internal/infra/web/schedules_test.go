@@ -84,7 +84,8 @@ func TestHandler_SchedulesPage(t *testing.T) {
 
 		require.Equal(t, http.StatusOK, resp.StatusCode)
 		require.Contains(t, resp.Body, "S&#39;ha apuntat a l&#39;historial i s&#39;ha programat la propera.")
-		require.Contains(t, resp.Body, `<a class="bk-tab active" href="/schedules" aria-current="page">`)
+		require.Contains(t, resp.Body, `<a class="bk-tab bk-tab-agenda active" href="/schedules" aria-current="page">`)
+		require.Contains(t, resp.Body, `<strong>Agenda: el que tens previst</strong>`)
 		require.Contains(t, resp.Body, `<a class="bk-nav-item active" href="/applications" aria-current="page">`)
 		body := resp.Body
 		positions := []int{

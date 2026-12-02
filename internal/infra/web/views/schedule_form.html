@@ -1,8 +1,10 @@
 {{define "content"}}{{$f := .Data}}{{$in := $f.Input}}
+<div class="bk-care-page bk-care-agenda">
 <a class="bk-back" href="/schedules"><i class="bi bi-arrow-left" aria-hidden="true"></i> {{.T "schedules.back"}}</a>
 <section class="bk-page-header">
     <h1>{{.Title}}</h1>
 </section>
+{{template "care_mode" (list . "agenda")}}
 {{with $f.Saved}}<div class="alert alert-success" role="status"><i class="bi bi-check-circle" aria-hidden="true"></i> {{.}}</div>{{end}}
 {{with $f.Card}}
 {{template "alert" $f.Error}}
@@ -81,7 +83,7 @@
             <label class="form-label" for="notes">{{.T "field.notes"}}</label>
             <textarea class="form-control" id="notes" name="notes" rows="3" maxlength="1000">{{$in.Notes}}</textarea>
         </div>
-        <button type="submit" class="btn btn-success"><i class="bi bi-check2" aria-hidden="true"></i> {{if $f.ID}}{{.T "applications.save"}}{{else}}{{.T "schedules.create"}}{{end}}</button>
+        <button type="submit" class="btn bk-btn-care"><i class="bi bi-check2" aria-hidden="true"></i> {{if $f.ID}}{{.T "applications.save"}}{{else}}{{.T "schedules.create"}}{{end}}</button>
     </form>
 </section>
 {{if $f.ID}}
@@ -89,4 +91,5 @@
     <button type="submit" class="btn btn-outline-danger"><i class="bi bi-trash" aria-hidden="true"></i> {{.T "schedules.delete"}}</button>
 </form>
 {{end}}
+</div>
 {{end}}

@@ -7,6 +7,9 @@
     --bk-canvas: #f5f6f1;
     --bk-border: #dfe3d8;
     --bk-text-muted: #5c6658;
+    --bk-plan: #2c5f8f;
+    --bk-plan-soft: #e4edf7;
+    --bk-on-plan: #ffffff;
     --bk-sidebar-width: 15rem;
     --bk-bottomnav-height: 4rem;
 }
@@ -20,6 +23,9 @@
     --bk-canvas: #121512;
     --bk-border: #2c332b;
     --bk-text-muted: #a3ad9f;
+    --bk-plan: #8db8e6;
+    --bk-plan-soft: #1a2736;
+    --bk-on-plan: #0d1a28;
 }
 
 body {
@@ -1371,4 +1377,137 @@ div.bk-species {
 .bk-done-trees summary {
     cursor: pointer;
     color: var(--bk-muted, inherit);
+}
+
+.bk-care-agenda,
+.bk-schedule {
+    --bk-accent: var(--bk-plan);
+    --bk-accent-soft: var(--bk-plan-soft);
+    --bk-on-accent: var(--bk-on-plan);
+}
+
+.bk-care-history,
+.bk-application-done {
+    --bk-accent: var(--bk-moss);
+    --bk-accent-soft: var(--bk-moss-soft);
+    --bk-on-accent: var(--bk-on-moss);
+}
+
+.bk-care-page .bk-page-header h1 {
+    color: var(--bk-accent);
+}
+
+.bk-care-eyebrow {
+    display: block;
+    font-size: .8rem;
+    font-weight: 600;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    color: var(--bk-text-muted);
+}
+
+.bk-care-mode {
+    display: flex;
+    align-items: flex-start;
+    gap: .75rem;
+    padding: .85rem 1rem;
+    margin-bottom: 1.25rem;
+    background: var(--bk-accent-soft);
+    border: 1px solid var(--bk-accent);
+    border-left-width: 6px;
+    border-radius: .75rem;
+}
+
+.bk-care-mode > i {
+    font-size: 1.6rem;
+    line-height: 1;
+    color: var(--bk-accent);
+}
+
+.bk-care-mode strong {
+    display: block;
+    color: var(--bk-accent);
+}
+
+.bk-care-mode span {
+    font-size: .9rem;
+}
+
+.bk-care-page .bk-tabs {
+    gap: .5rem;
+    border-bottom: 0;
+}
+
+.bk-care-page .bk-tab {
+    border: 1px solid var(--bk-border);
+    border-radius: 999px;
+    margin-bottom: 0;
+}
+
+.bk-care-page .bk-tab-agenda.active {
+    color: var(--bk-on-plan);
+    background: var(--bk-plan);
+    border-color: var(--bk-plan);
+}
+
+.bk-care-page .bk-tab-history.active {
+    color: var(--bk-on-moss);
+    background: var(--bk-moss);
+    border-color: var(--bk-moss);
+}
+
+.bk-btn-care {
+    --bs-btn-color: var(--bk-on-accent);
+    --bs-btn-bg: var(--bk-accent);
+    --bs-btn-border-color: var(--bk-accent);
+    --bs-btn-hover-color: var(--bk-on-accent);
+    --bs-btn-hover-bg: var(--bk-accent);
+    --bs-btn-hover-border-color: var(--bk-accent);
+    --bs-btn-active-color: var(--bk-on-accent);
+    --bs-btn-active-bg: var(--bk-accent);
+    --bs-btn-active-border-color: var(--bk-accent);
+}
+
+.bk-btn-care:hover {
+    filter: brightness(1.1);
+}
+
+.bk-schedule,
+.bk-application-done {
+    border-left: 4px solid var(--bk-accent);
+}
+
+.bk-schedule {
+    border-left-style: dashed;
+}
+
+.bk-schedule .bk-application-title {
+    color: var(--bk-plan);
+}
+
+.bk-care-agenda .bk-panel.bk-form-panel {
+    border-top: 4px solid var(--bk-plan);
+}
+
+.bk-care-history .bk-panel.bk-form-panel {
+    border-top: 4px solid var(--bk-moss);
+}
+
+.bk-card-when {
+    display: inline-flex;
+    align-items: baseline;
+    gap: .5rem;
+}
+
+.bk-card-kind {
+    font-size: .75rem;
+    font-weight: 600;
+    padding: .1rem .5rem;
+    border-radius: 999px;
+    color: var(--bk-accent);
+    background: var(--bk-accent-soft);
+}
+
+.bk-schedule.bk-schedule-overdue {
+    border-left: 4px solid var(--bk-bark);
 }
