@@ -18,6 +18,7 @@ type homeData struct {
 	Week      []scheduleCard
 	Works     []workCard
 	WeekCount int
+	Upcoming  []upcomingEntry
 	Calendar  *calendarMonthData
 	Trees     []treeCare
 	Photos    []homePhoto
@@ -129,4 +130,5 @@ func (a *server) homeWorks(r *http.Request, data *homeData, planned []app.WorkVi
 	}
 	data.Works = a.workCards(r, week, backHome)
 	data.WeekCount = len(data.Week) + len(data.Works)
+	data.Upcoming = mergeUpcoming(data.Week, data.Works)
 }

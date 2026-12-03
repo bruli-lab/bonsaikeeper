@@ -15,8 +15,7 @@
     </div>
     {{if not (or $d.Week $d.Works)}}<p class="bk-empty">{{.T "home.week_empty"}}</p>{{end}}
     <ul class="bk-applications">
-        {{range $d.Week}}<li>{{template "schedule_card" (list $ .)}}</li>{{end}}
-        {{range $d.Works}}<li>{{template "work_card" (list $ .)}}</li>{{end}}
+        {{range $d.Upcoming}}<li>{{with .Schedule}}{{template "schedule_card" (list $ .)}}{{else}}{{template "work_card" (list $ .Work)}}{{end}}</li>{{end}}
     </ul>
 </section>
 <section class="bk-tree-applications bk-home-section" id="calendar" aria-labelledby="calendar-title">

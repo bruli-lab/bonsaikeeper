@@ -110,3 +110,28 @@ func TestHandler_Home(t *testing.T) {
 		require.Equal(t, http.StatusInternalServerError, resp.StatusCode)
 	})
 }
+
+func TestHandler_HomeWeekOrder(t *testing.T) {
+	t.Parallel()
+	t.Run(`Given an application due in five days and a work planned for tomorrow,
+	when the home page is requested,
+	then the week shows the work first, in date order`, func(t *testing.T) {
+		t.Parallel()
+		later := scheduleView(uuid.New(), "Aliette", dayFrom(t, 5))
+		pinching := app.WorkView{ID: uuid.New(), Trees: []app.NamedRef{pomegranateRef}, Kind: "pinching", On: dayFrom(t, 1), Planned: true}
+		e := newEnv(t, func(o *envOptions) {
+			withApplications(o)
+			o.schedules = []app.ScheduleView{later}
+			o.planned = []app.WorkView{pinching}
+		})
+
+		resp := e.get(t, "/", true)
+
+		require.Equal(t, http.StatusOK, resp.StatusCode)
+		work := strings.Index(resp.Body, `/planned-works/`+pinching.ID.String())
+		application := strings.Index(resp.Body, schedulePath(later.ID, ""))
+		require.Positive(t, work)
+		require.Positive(t, application)
+		require.Less(t, work, application)
+	})
+}
