@@ -64,7 +64,6 @@ func TestNew(t *testing.T) {
 
 		require.NoError(t, err)
 		require.True(t, conf.Ntfy.Enabled())
-		require.Equal(t, "bonsai-actions", conf.Ntfy.ActionsTopic)
 		require.Equal(t, "https://bonsai.example.com", conf.PublicURL)
 	})
 
@@ -114,9 +113,7 @@ func TestNew(t *testing.T) {
 		{name: "a zero reminder tick", key: "REMINDER_TICK", value: "0s", expectedErr: config.ErrInvalidReminderTimers},
 		{name: "a public URL without scheme", key: "PUBLIC_URL", value: "bonsai.example.com", expectedErr: config.ErrInvalidPublicURL},
 		{name: "an ntfy URL without scheme", key: "NTFY_URL", value: "ntfy.example.com", ntfy: true, expectedErr: config.ErrInvalidNtfyURL},
-		{name: "an ntfy public URL without scheme", key: "NTFY_PUBLIC_URL", value: "localhost:8097", ntfy: true, expectedErr: config.ErrInvalidNtfyURL},
 		{name: "an ntfy URL without user", key: "NTFY_USER", value: "", ntfy: true, expectedErr: config.ErrMissingNtfySettings},
-		{name: "an actions topic with a slash", key: "NTFY_ACTIONS_TOPIC", value: "bonsai/actions", ntfy: true, expectedErr: config.ErrInvalidActionsTopic},
 	}
 	for _, tt := range invalid {
 		t.Run(`Given `+tt.name+`,
@@ -164,5 +161,4 @@ func setNtfyEnv(t *testing.T) {
 	t.Setenv("NTFY_URL", "https://ntfy.example.com")
 	t.Setenv("NTFY_USER", "bonsai")
 	t.Setenv("NTFY_PASSWORD", "secret")
-	t.Setenv("NTFY_ACTIONS_TOPIC", "bonsai-actions")
 }

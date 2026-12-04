@@ -52,9 +52,9 @@ func TestPublishReminder_Listen(t *testing.T) {
 			name: "a first reminder in Catalan with a public URL", ev: dueReminder("ca"), publicURL: "https://bonsai.example.com/",
 			expected: &listener.Reminder{
 				Topic: "bonsai-pau", Title: "🌱 Calci",
-				Body:  "Reg · 5 ml/L  \nEspècies: Savina, Ullastre  \nArbres: Savina gran\n\nEvening \\*only\\*  \nNo wind.\n\n_Programada per al 05/12/2026_",
-				Click: "https://bonsai.example.com/schedules/7e9a1c3b-5d2f-4e6a-9b8c-0d1e2f3a4b5c", DueOn: "2026-12-05",
-				DoneLabel: "Fet", PostponeLabel: "Demà", OpenLabel: "Obre",
+				Body:      "Reg · 5 ml/L  \nEspècies: Savina, Ullastre  \nArbres: Savina gran\n\nEvening \\*only\\*  \nNo wind.\n\n_Programada per al 05/12/2026_",
+				Click:     "https://bonsai.example.com/schedules/7e9a1c3b-5d2f-4e6a-9b8c-0d1e2f3a4b5c",
+				OpenLabel: "Obre",
 			},
 		},
 		{
@@ -64,7 +64,6 @@ func TestPublishReminder_Listen(t *testing.T) {
 				Topic: "bonsai-pau", Title: "🌱 Sulfatodyo + Biorend",
 				Body: "Reg  \nSulfatodyo · 2 ml/L  \nBiorend  \nEspècies: Savina, Ullastre  \nArbres: Savina gran\n\nEvening \\*only\\*  \nNo wind.\n\n" +
 					"_Programada per al 05/12/2026_",
-				DueOn: "2026-12-05", DoneLabel: "Fet", PostponeLabel: "Demà",
 			},
 		},
 		{
@@ -81,7 +80,6 @@ func TestPublishReminder_Listen(t *testing.T) {
 				Topic: "bonsai-pau", Title: "🌱 Bio-Rend",
 				Body: "Rec automatitzat · 2,5 ml/L  \nBarreja per a la bomba: 60 ml per a 10 L de rec  \n· Bio-Rend: 25 ml  \n· Aigua: 35 ml  \n" +
 					"Espècies: Savina, Ullastre  \nArbres: Savina gran\n\nEvening \\*only\\*  \nNo wind.\n\n_Programada per al 05/12/2026_",
-				DueOn: "2026-12-05", DoneLabel: "Fet", PostponeLabel: "Demà",
 			},
 		},
 		{
@@ -93,16 +91,14 @@ func TestPublishReminder_Listen(t *testing.T) {
 			}(),
 			expected: &listener.Reminder{
 				Topic: "bonsai-pau", Title: "🌱 Calci",
-				Body:  "**Tractament**  \nReg · 5 ml/L  \nEspècies: Savina, Ullastre  \nArbres: Savina gran\n\nEvening \\*only\\*  \nNo wind.\n\n_Programada per al 05/12/2026_",
-				DueOn: "2026-12-05", DoneLabel: "Fet", PostponeLabel: "Demà",
+				Body: "**Tractament**  \nReg · 5 ml/L  \nEspècies: Savina, Ullastre  \nArbres: Savina gran\n\nEvening \\*only\\*  \nNo wind.\n\n_Programada per al 05/12/2026_",
 			},
 		},
 		{
 			name: "a reminder in English", ev: dueReminder("en"),
 			expected: &listener.Reminder{
 				Topic: "bonsai-pau", Title: "🌱 Calci",
-				Body:  "Watering · 5 ml/L  \nSpecies: Savina, Ullastre  \nTrees: Savina gran\n\nEvening \\*only\\*  \nNo wind.\n\n_Due Sat, Dec 5_",
-				DueOn: "2026-12-05", DoneLabel: "Done", PostponeLabel: "Tomorrow",
+				Body: "Watering · 5 ml/L  \nSpecies: Savina, Ullastre  \nTrees: Savina gran\n\nEvening \\*only\\*  \nNo wind.\n\n_Due Sat, Dec 5_",
 			},
 		},
 	}
@@ -126,7 +122,7 @@ func TestPublishReminder_Listen(t *testing.T) {
 			}
 			require.NoError(t, err)
 			got := publisher.PublishReminderCalls()[0].R
-			tt.expected.ScheduleID, tt.expected.OwnerID = got.ScheduleID, got.OwnerID
+			tt.expected.ScheduleID = got.ScheduleID
 			require.Equal(t, tt.expected, got)
 		})
 	}

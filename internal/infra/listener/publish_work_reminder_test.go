@@ -55,7 +55,7 @@ func TestPublishWorkReminder_Listen(t *testing.T) {
 				Topic: "bonsai-pau", Title: "🌱 Pinçat",
 				Body:          "**Treball**  \nArbres: Magraner del balcó, Savina gran\n\nOnly the \\*strong\\* shoots  \nKeep two leaves.\n\n_Planificat per al 05/12/2026_",
 				Click:         "https://bonsai.example.com/planned-works/" + dueWorkID.String(),
-				PlannedWorkID: dueWorkID, OwnerID: dueWorkOwner, DueOn: "2026-12-05", DoneLabel: "Fet", PostponeLabel: "Demà", OpenLabel: "Obre",
+				PlannedWorkID: dueWorkID, OpenLabel: "Obre",
 			},
 		},
 		{
@@ -66,14 +66,14 @@ func TestPublishWorkReminder_Listen(t *testing.T) {
 			}),
 			expected: &listener.Reminder{
 				Topic: "bonsai-pau", Title: "🌱 Inspecció", Body: "**Treball · Cas**  \nArbres: Magraner del balcó\n\n_Planificat per al 05/12/2026_",
-				PlannedWorkID: dueWorkID, OwnerID: dueWorkOwner, DueOn: "2026-12-05", DoneLabel: "Fet", PostponeLabel: "Demà",
+				PlannedWorkID: dueWorkID,
 			},
 		},
 		{
 			name: "a reminder in English", ev: dueWork("en", func(w *app.WorkView) { w.Notes = "" }),
 			expected: &listener.Reminder{
 				Topic: "bonsai-pau", Title: "🌱 Pinching", Body: "**Work**  \nTrees: Magraner del balcó, Savina gran\n\n_Planned for Sat, Dec 5_",
-				PlannedWorkID: dueWorkID, OwnerID: dueWorkOwner, DueOn: "2026-12-05", DoneLabel: "Done", PostponeLabel: "Tomorrow",
+				PlannedWorkID: dueWorkID,
 			},
 		},
 	}

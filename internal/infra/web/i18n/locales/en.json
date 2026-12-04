@@ -494,8 +494,6 @@
   "field.reminders_at": "Notification time",
   "error.invalid_topic": "The topic can only have letters, digits, dashes and underscores (up to 64).",
   "error.invalid_reminder_time": "Enter a valid time.",
-  "reminder.done": "Done",
-  "reminder.postpone": "Tomorrow",
   "reminder.open": "Open",
   "reminder.species": "Species: %s",
   "reminder.trees": "Trees: %s",

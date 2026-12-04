@@ -3,7 +3,6 @@
 package harness
 
 import (
-	"bytes"
 	"context"
 	"crypto/rand"
 	"encoding/json"
@@ -23,11 +22,9 @@ const (
 )
 
 type Action struct {
-	Label   string            `json:"label"`
-	URL     string            `json:"url"`
-	Method  string            `json:"method"`
-	Headers map[string]string `json:"headers"`
-	Body    string            `json:"body"`
+	Action string `json:"action"`
+	Label  string `json:"label"`
+	URL    string `json:"url"`
 }
 
 type Message struct {
@@ -96,26 +93,6 @@ func WaitForMessage(t *testing.T, ntfyURL, topic string, match func(Message) boo
 		return false
 	}, messageTimeout, 200*time.Millisecond, "message not published to topic %s", topic)
 	return found
-}
-
-func PressButton(t *testing.T, msg *Message, label string) {
-	t.Helper()
-	for _, action := range msg.Actions {
-		if action.Label != label {
-			continue
-		}
-		req, err := http.NewRequestWithContext(t.Context(), action.Method, action.URL, bytes.NewBufferString(action.Body))
-		require.NoError(t, err)
-		for key, value := range action.Headers {
-			req.Header.Set(key, value)
-		}
-		resp, err := http.DefaultClient.Do(req)
-		require.NoError(t, err)
-		_ = resp.Body.Close()
-		require.Equal(t, http.StatusOK, resp.StatusCode)
-		return
-	}
-	require.Failf(t, "button not found", "message %q has no %q button", msg.Title, label)
 }
 
 func Topic() string {

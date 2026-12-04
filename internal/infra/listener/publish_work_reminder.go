@@ -44,8 +44,7 @@ func (p *PublishWorkReminder) reminder(due *app.WorkReminderDue) *Reminder {
 	localizer := p.bundle.Localizer(due.Locale, "")
 	w := &due.Work
 	r := &Reminder{
-		Topic: due.Topic, Title: firstPrefix + localizer.T("works.kind."+w.Kind), Body: workReminderBody(localizer, w), PlannedWorkID: w.ID, OwnerID: due.OwnerID, DueOn: w.On,
-		DoneLabel: localizer.T("reminder.done"), PostponeLabel: localizer.T("reminder.postpone"),
+		Topic: due.Topic, Title: firstPrefix + localizer.T("works.kind."+w.Kind), Body: workReminderBody(localizer, w), PlannedWorkID: w.ID,
 	}
 	if p.publicURL != "" {
 		r.Click, r.OpenLabel = strings.TrimRight(p.publicURL, "/")+"/planned-works/"+w.ID.String(), localizer.T("reminder.open")

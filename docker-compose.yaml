@@ -31,10 +31,8 @@ services:
       OTEL_SERVICE_NAME: bonsai-keeper
       PUBLIC_URL: http://localhost:8095
       NTFY_URL: http://ntfy
-      NTFY_PUBLIC_URL: http://localhost:8097
       NTFY_USER: bonsai
       NTFY_PASSWORD: bonsai_dev
-      NTFY_ACTIONS_TOPIC: bonsai-actions
     volumes:
       - .:/app
       - go-mod-cache:/home/dev/go/pkg/mod

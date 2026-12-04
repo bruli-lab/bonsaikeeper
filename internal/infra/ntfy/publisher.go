@@ -3,7 +3,6 @@ package ntfy
 import (
 	"bytes"
 	"context"
-	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -28,36 +27,27 @@ type message struct {
 	Markdown bool     `json:"markdown"`
 	Priority int      `json:"priority"`
 	Click    string   `json:"click,omitempty"`
-	Actions  []button `json:"actions"`
+	Actions  []button `json:"actions,omitempty"`
 }
 
 type button struct {
-	Action  string            `json:"action"`
-	Label   string            `json:"label"`
-	URL     string            `json:"url"`
-	Method  string            `json:"method,omitempty"`
-	Headers map[string]string `json:"headers,omitempty"`
-	Body    string            `json:"body,omitempty"`
-	Clear   bool              `json:"clear,omitempty"`
+	Action string `json:"action"`
+	Label  string `json:"label"`
+	URL    string `json:"url"`
 }
 
 type Options struct {
-	URL          string
-	PublicURL    string
-	User         string
-	Password     string
-	ActionToken  string
-	ActionsTopic string
+	URL      string
+	User     string
+	Password string
 }
 
 type Publisher struct {
-	user        string
-	password    string
-	serverURL   *url.URL
-	actionsURL  string
-	actionsAuth string
-	tracer      trace.Tracer
-	client      *http.Client
+	user      string
+	password  string
+	serverURL *url.URL
+	tracer    trace.Tracer
+	client    *http.Client
 }
 
 func (p *Publisher) PublishReminder(ctx context.Context, r *listener.Reminder) error {
@@ -65,15 +55,9 @@ func (p *Publisher) PublishReminder(ctx context.Context, r *listener.Reminder) e
 		attribute.String("schedule.id", r.ScheduleID.String()), attribute.String("planned_work.id", r.PlannedWorkID.String()),
 	))
 	defer span.End()
-	action := Action{ScheduleID: r.ScheduleID, PlannedWorkID: r.PlannedWorkID, OwnerID: r.OwnerID, DueOn: r.DueOn}
-	done, postpone := action, action
-	done.Kind, postpone.Kind = ActionDone, ActionPostpone
-	msg := message{
-		Topic: r.Topic, Title: r.Title, Message: r.Body, Markdown: true, Priority: defaultPriority, Click: r.Click,
-		Actions: []button{p.button(r.DoneLabel, &done), p.button(r.PostponeLabel, &postpone)},
-	}
+	msg := message{Topic: r.Topic, Title: r.Title, Message: r.Body, Markdown: true, Priority: defaultPriority, Click: r.Click}
 	if r.Click != "" {
-		msg.Actions = append(msg.Actions, button{Action: "view", Label: r.OpenLabel, URL: r.Click})
+		msg.Actions = []button{{Action: "view", Label: r.OpenLabel, URL: r.Click}}
 	}
 	payload, err := json.Marshal(msg)
 	if err != nil {
@@ -99,29 +83,10 @@ func (p *Publisher) PublishReminder(ctx context.Context, r *listener.Reminder) e
 	return nil
 }
 
-func (p *Publisher) button(label string, action *Action) button {
-	return button{
-		Action:  "http",
-		Label:   label,
-		URL:     p.actionsURL,
-		Method:  http.MethodPost,
-		Headers: map[string]string{"Authorization": p.actionsAuth},
-		Body:    action.encode(),
-		Clear:   true,
-	}
-}
-
 func recordError(span trace.Span, err error) error {
 	span.RecordError(err)
 	span.SetStatus(codes.Error, err.Error())
 	return err
-}
-
-func authorization(user, password, token string) string {
-	if token != "" {
-		return "Bearer " + token
-	}
-	return "Basic " + base64.StdEncoding.EncodeToString([]byte(user+":"+password))
 }
 
 func NewPublisher(opts *Options, tracer trace.Tracer) (*Publisher, error) {
@@ -129,19 +94,11 @@ func NewPublisher(opts *Options, tracer trace.Tracer) (*Publisher, error) {
 	if err != nil {
 		return nil, fmt.Errorf("failed to parse publisher url: %w", err)
 	}
-	actionsBase := serverURL
-	if opts.PublicURL != "" {
-		if actionsBase, err = url.Parse(opts.PublicURL); err != nil {
-			return nil, fmt.Errorf("failed to parse public url: %w", err)
-		}
-	}
 	return &Publisher{
-		user:        opts.User,
-		password:    opts.Password,
-		serverURL:   serverURL,
-		actionsURL:  actionsBase.JoinPath(opts.ActionsTopic).String(),
-		actionsAuth: authorization(opts.User, opts.Password, opts.ActionToken),
-		tracer:      tracer,
-		client:      &http.Client{Timeout: requestTimeout},
+		user:      opts.User,
+		password:  opts.Password,
+		serverURL: serverURL,
+		tracer:    tracer,
+		client:    &http.Client{Timeout: requestTimeout},
 	}, nil
 }

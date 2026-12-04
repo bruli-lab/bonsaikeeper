@@ -121,9 +121,6 @@ spec:
             - name: NTFY_URL
               value: https://ntfy.bru-li.me
 
-            - name: NTFY_ACTIONS_TOPIC
-              value: bonsai-keeper-actions
-
             - name: NTFY_USER
               valueFrom:
                 secretKeyRef:

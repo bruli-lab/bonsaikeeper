@@ -3,7 +3,6 @@
 package ntfy_test
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"net/http"
@@ -17,19 +16,12 @@ import (
 	"go.opentelemetry.io/otel/trace/noop"
 )
 
-const (
-	ntfyImage    = "binwiederhier/ntfy:v2.38.3"
-	actionsTopic = "actions-run"
-)
+const ntfyImage = "binwiederhier/ntfy:v2.38.3"
 
 type ntfyAction struct {
-	Action  string            `json:"action"`
-	Label   string            `json:"label"`
-	URL     string            `json:"url"`
-	Method  string            `json:"method"`
-	Headers map[string]string `json:"headers"`
-	Body    string            `json:"body"`
-	Clear   bool              `json:"clear"`
+	Action string `json:"action"`
+	Label  string `json:"label"`
+	URL    string `json:"url"`
 }
 
 type ntfyMessage struct {
@@ -82,24 +74,6 @@ func pollMessages(ctx context.Context, t *testing.T, serverURL, topic string) []
 	return messages
 }
 
-func pressButton(ctx context.Context, t *testing.T, action *ntfyAction) {
-	t.Helper()
-	req, err := http.NewRequestWithContext(ctx, action.Method, action.URL, bytes.NewBufferString(action.Body))
-	require.NoError(t, err)
-	for key, value := range action.Headers {
-		req.Header.Set(key, value)
-	}
-	resp, err := http.DefaultClient.Do(req)
-	require.NoError(t, err)
-	_ = resp.Body.Close()
-	require.Equal(t, http.StatusOK, resp.StatusCode)
-}
-
-func publishAction(ctx context.Context, t *testing.T, serverURL, body string) {
-	t.Helper()
-	pressButton(ctx, t, &ntfyAction{Method: http.MethodPost, URL: serverURL + "/" + actionsTopic, Body: body})
-}
-
 func options(serverURL string) *ntfy.Options {
-	return &ntfy.Options{URL: serverURL, User: "user", Password: "pass", ActionsTopic: actionsTopic}
+	return &ntfy.Options{URL: serverURL, User: "user", Password: "pass"}
 }

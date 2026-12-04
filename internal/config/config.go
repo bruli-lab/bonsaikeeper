@@ -6,7 +6,6 @@ import (
 	"log/slog"
 	"net"
 	"net/url"
-	"regexp"
 	"strconv"
 	"time"
 
@@ -20,14 +19,11 @@ var (
 	ErrInvalidSessionTTL     = errors.New("SESSION_TTL must be positive")
 	ErrInvalidStorageURL     = errors.New("STORAGE_ENDPOINT must be an HTTP(S) origin")
 	ErrInvalidConcurrency    = errors.New("PHOTO_CONCURRENCY must be positive")
-	ErrInvalidNtfyURL        = errors.New("NTFY_URL and NTFY_PUBLIC_URL must be HTTP(S) URLs")
-	ErrMissingNtfySettings   = errors.New("NTFY_USER, NTFY_PASSWORD and NTFY_ACTIONS_TOPIC are required with NTFY_URL")
-	ErrInvalidActionsTopic   = errors.New("NTFY_ACTIONS_TOPIC must have 1 to 64 letters, digits, dashes or underscores")
+	ErrInvalidNtfyURL        = errors.New("NTFY_URL must be an HTTP(S) URL")
+	ErrMissingNtfySettings   = errors.New("NTFY_USER and NTFY_PASSWORD are required with NTFY_URL")
 	ErrInvalidReminderTimers = errors.New("REMINDER_TICK and REMINDER_TIMEOUT must be positive")
 	ErrInvalidPublicURL      = errors.New("PUBLIC_URL must be an HTTP(S) URL")
 )
-
-var topicPattern = regexp.MustCompile(`^[A-Za-z0-9_-]{1,64}$`)
 
 type Config struct {
 	ServerHost      string        `env:"SERVER_HOST,required,notEmpty"`
@@ -48,12 +44,9 @@ type Config struct {
 }
 
 type Ntfy struct {
-	URL          string `env:"URL"`
-	PublicURL    string `env:"PUBLIC_URL"`
-	User         string `env:"USER"`
-	Password     string `env:"PASSWORD"`
-	ActionToken  string `env:"ACTION_TOKEN"`
-	ActionsTopic string `env:"ACTIONS_TOPIC"`
+	URL      string `env:"URL"`
+	User     string `env:"USER"`
+	Password string `env:"PASSWORD"`
 }
 
 func (n *Ntfy) Enabled() bool { return n.URL != "" }
@@ -62,14 +55,11 @@ func (n *Ntfy) validate() error {
 	if !n.Enabled() {
 		return nil
 	}
-	if !httpURL(n.URL) || (n.PublicURL != "" && !httpURL(n.PublicURL)) {
+	if !httpURL(n.URL) {
 		return ErrInvalidNtfyURL
 	}
-	if n.User == "" || n.Password == "" || n.ActionsTopic == "" {
+	if n.User == "" || n.Password == "" {
 		return ErrMissingNtfySettings
-	}
-	if !topicPattern.MatchString(n.ActionsTopic) {
-		return ErrInvalidActionsTopic
 	}
 	return nil
 }

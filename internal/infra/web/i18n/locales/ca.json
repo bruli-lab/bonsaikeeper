@@ -494,8 +494,6 @@
   "field.reminders_at": "Hora de l'avís",
   "error.invalid_topic": "El topic només pot tenir lletres, xifres, guions i guions baixos (fins a 64).",
   "error.invalid_reminder_time": "Posa una hora vàlida.",
-  "reminder.done": "Fet",
-  "reminder.postpone": "Demà",
   "reminder.open": "Obre",
   "reminder.species": "Espècies: %s",
   "reminder.trees": "Arbres: %s",

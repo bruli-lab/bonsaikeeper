@@ -31,17 +31,13 @@ type reminderDeps struct {
 }
 
 type reminderWorkers struct {
-	commands   cqs.CommandBus
-	queries    cqs.QueryBus
-	subscriber *ntfy.Subscriber
-	scheduler  *scheduler.Scheduler
+	commands  cqs.CommandBus
+	queries   cqs.QueryBus
+	scheduler *scheduler.Scheduler
 }
 
 func (w *reminderWorkers) build(d *reminderDeps) error {
-	opts := &ntfy.Options{
-		URL: d.conf.Ntfy.URL, PublicURL: d.conf.Ntfy.PublicURL, User: d.conf.Ntfy.User, Password: d.conf.Ntfy.Password, ActionToken: d.conf.Ntfy.ActionToken,
-		ActionsTopic: d.conf.Ntfy.ActionsTopic,
-	}
+	opts := &ntfy.Options{URL: d.conf.Ntfy.URL, User: d.conf.Ntfy.User, Password: d.conf.Ntfy.Password}
 	publisher, err := ntfy.NewPublisher(opts, d.tracer)
 	if err != nil {
 		return err
@@ -56,9 +52,6 @@ func (w *reminderWorkers) build(d *reminderDeps) error {
 	w.commands.Subscribe(app.MarkWorkReminderSentCmdName, app.NewMarkWorkReminderSent(d.planned, d.tracer))
 	w.queries.Subscribe(app.FindDueRemindersQueryName, app.NewFindDueReminders(d.users, d.schedules, d.tracer))
 	w.queries.Subscribe(app.FindDueWorkRemindersQueryName, app.NewFindDueWorkReminders(d.users, d.planned, d.tracer))
-	if w.subscriber, err = ntfy.NewSubscriber(opts, w.commands, d.tracer, d.log); err != nil {
-		return err
-	}
 	w.scheduler = scheduler.New(w.queries, w.commands, d.conf.ReminderTick, d.conf.ReminderTimeout, d.log)
 	return nil
 }
@@ -70,7 +63,6 @@ func (w *reminderWorkers) start(ctx context.Context, log *slog.Logger) func() {
 	}
 	workersCtx, cancel := context.WithCancel(ctx)
 	var wg sync.WaitGroup
-	wg.Go(func() { w.subscriber.Run(workersCtx) })
 	wg.Go(func() { w.scheduler.Run(workersCtx) })
 	log.InfoContext(ctx, "Reminders started")
 	return func() {

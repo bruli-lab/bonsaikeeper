@@ -15,10 +15,6 @@ type Reminder struct {
 	Click         string
 	ScheduleID    uuid.UUID
 	PlannedWorkID uuid.UUID
-	OwnerID       uuid.UUID
-	DueOn         string
-	DoneLabel     string
-	PostponeLabel string
 	OpenLabel     string
 }
 
