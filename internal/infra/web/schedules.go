@@ -43,6 +43,7 @@ type scheduleCard struct {
 	Date          string
 	Repeat        string
 	Overdue       bool
+	DueToday      bool
 	Today         string
 	Tomorrow      string
 	Back          string
@@ -107,7 +108,7 @@ func (a *server) scheduleCards(r *http.Request, views []app.ScheduleView, back s
 		v := &views[i]
 		card := scheduleCard{
 			ScheduleView: *v, Date: formatDate(localizer.Locale(), v.DueOn), Repeat: repeatLabel(localizer.Locale(), localizer.T, v),
-			Overdue: !v.Paused && v.DueOn < today, Today: today, Tomorrow: tomorrowOf(today), Back: back,
+			Overdue: !v.Paused && v.DueOn < today, DueToday: !v.Paused && v.DueOn == today, Today: today, Tomorrow: tomorrowOf(today), Back: back,
 		}
 		for _, d := range v.Upcoming {
 			card.UpcomingDates = append(card.UpcomingDates, formatDate(localizer.Locale(), d))

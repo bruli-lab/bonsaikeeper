@@ -762,3 +762,25 @@ func TestHandler_AgendaTabs(t *testing.T) {
 		})
 	}
 }
+
+func TestHandler_AgendaDueToday(t *testing.T) {
+	t.Parallel()
+	t.Run(`Given applications and planned works for several days, some of them today,
+	when the agenda is requested,
+	then only the ones due today are highlighted`, func(t *testing.T) {
+		t.Parallel()
+		pinching := app.WorkView{ID: uuid.New(), Trees: []app.NamedRef{pomegranateRef}, Kind: "pinching", On: dayFrom(t, 0), Planned: true}
+		e := newEnv(t, func(o *envOptions) {
+			withWorks(o)
+			o.schedules = withSchedulesOf(t)
+			o.planned = append(o.planned, pinching)
+		})
+
+		resp := e.get(t, "/schedules", true)
+
+		require.Equal(t, http.StatusOK, resp.StatusCode)
+		require.Equal(t, 2, strings.Count(resp.Body, "bk-schedule-today"))
+		require.Contains(t, resp.Body, `class="bk-panel bk-application bk-schedule bk-schedule-today"`)
+		require.Contains(t, resp.Body, `class="bk-panel bk-application bk-work bk-schedule bk-work-planned bk-schedule-today"`)
+	})
+}

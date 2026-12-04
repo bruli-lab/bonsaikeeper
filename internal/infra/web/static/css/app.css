@@ -10,6 +10,8 @@
     --bk-plan: #2c5f8f;
     --bk-plan-soft: #e4edf7;
     --bk-on-plan: #ffffff;
+    --bk-today: #b7791f;
+    --bk-today-soft: #fdf3e1;
     --bk-sidebar-width: 15rem;
     --bk-bottomnav-height: 4rem;
 }
@@ -26,6 +28,8 @@
     --bk-plan: #8db8e6;
     --bk-plan-soft: #1a2736;
     --bk-on-plan: #0d1a28;
+    --bk-today: #e3b35f;
+    --bk-today-soft: #2c2415;
 }
 
 body {
@@ -1561,6 +1565,12 @@ div.bk-species {
 
 .bk-schedule.bk-schedule-overdue {
     border-left: 4px solid var(--bk-bark);
+}
+
+.bk-schedule.bk-schedule-today {
+    background: var(--bk-today-soft);
+    border-color: var(--bk-today);
+    border-left: 4px solid var(--bk-today);
 }
 
 .bk-views {

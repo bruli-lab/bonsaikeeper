@@ -232,7 +232,7 @@
 {{end}}
 
 {{define "work_card"}}{{$p := index . 0}}{{$w := index . 1}}
-<article class="bk-panel bk-application bk-work{{if $w.Planned}} bk-schedule bk-work-planned{{else}} bk-application-done{{end}}{{if $w.Overdue}} bk-schedule-overdue{{end}}">
+<article class="bk-panel bk-application bk-work{{if $w.Planned}} bk-schedule bk-work-planned{{else}} bk-application-done{{end}}{{if $w.Overdue}} bk-schedule-overdue{{end}}{{if $w.DueToday}} bk-schedule-today{{end}}">
     <header>
         <a class="bk-application-title" href="{{if $w.Planned}}/planned-works{{else}}/works{{end}}/{{$w.ID}}{{with $w.Back}}?back={{.}}{{end}}">{{$p.T (print "works.kind." $w.Kind)}}</a>
         <span class="bk-card-when"><span class="bk-card-kind">{{if $w.Planned}}<i class="bi bi-calendar2-week" aria-hidden="true"></i> {{$p.T "care.kind.planned"}}{{else}}<i class="bi bi-check2-circle" aria-hidden="true"></i> {{$p.T "care.kind.done"}}{{end}}</span> <time datetime="{{$w.On}}">{{$w.Date}}</time></span>
@@ -372,7 +372,7 @@
 {{end}}
 
 {{define "schedule_card"}}{{$p := index . 0}}{{$s := index . 1}}
-<article class="bk-panel bk-application bk-schedule{{if $s.Overdue}} bk-schedule-overdue{{end}}{{if $s.Paused}} bk-schedule-paused{{end}}">
+<article class="bk-panel bk-application bk-schedule{{if $s.Overdue}} bk-schedule-overdue{{end}}{{if $s.DueToday}} bk-schedule-today{{end}}{{if $s.Paused}} bk-schedule-paused{{end}}">
     <header>
         <a class="bk-application-title" href="/schedules/{{$s.ID}}">{{template "product_names" $s.Products}}</a>
         <span class="bk-card-when"><span class="bk-card-kind"><i class="bi bi-calendar2-week" aria-hidden="true"></i> {{$p.T "care.kind.planned"}}</span> <time datetime="{{$s.DueOn}}">{{$s.Date}}</time></span>

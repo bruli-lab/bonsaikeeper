@@ -36,6 +36,7 @@ type workCard struct {
 	CaseHref string
 	Date     string
 	Overdue  bool
+	DueToday bool
 	Today    string
 	Tomorrow string
 	Back     string
@@ -52,7 +53,7 @@ func (a *server) workCards(r *http.Request, views []app.WorkView, back string) [
 		}
 		cards = append(cards, workCard{
 			WorkView: views[i], CaseHref: caseHref, Date: formatDate(locale, views[i].On), Overdue: views[i].Planned && views[i].On < today,
-			Today: today, Tomorrow: tomorrowOf(today), Back: back,
+			DueToday: views[i].Planned && views[i].On == today, Today: today, Tomorrow: tomorrowOf(today), Back: back,
 		})
 	}
 	return cards
