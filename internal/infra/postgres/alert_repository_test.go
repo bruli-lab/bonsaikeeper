@@ -9,6 +9,7 @@ import (
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/alert"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/care"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/health"
+	"github.com/bruli-lab/bonsaiKeeper/internal/domain/memo"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/work"
 	"github.com/bruli-lab/bonsaiKeeper/internal/fixtures"
 	"github.com/bruli-lab/bonsaiKeeper/internal/infra/postgres"
@@ -18,7 +19,7 @@ import (
 
 func TestAlertRepository_Facts(t *testing.T) {
 	t.Parallel()
-	t.Run(`Given due and future tasks, wirings, an open case and the trees of an owner, and a schedule of someone else,
+	t.Run(`Given due and future tasks and reminders, wirings, an open case and the trees of an owner, and a schedule of someone else,
 	when the alert facts are read,
 	then only the owner's due tasks, open wirings, open cases and active trees come back with their names and dates`, func(t *testing.T) {
 		t.Parallel()
@@ -42,6 +43,17 @@ func TestAlertRepository_Facts(t *testing.T) {
 			ID: new(uuid.New()), OwnerID: &w.owner, TreeIDs: new(sorted(w.bigJuniper.ID(), w.olive1.ID())), Kind: new(work.Pinching), DueOn: new("2026-12-04"),
 		}.Build()
 		require.NoError(t, planned.Add(t.Context(), pinching))
+		memos := postgres.NewMemoRepository(w.pool, tracer())
+		look := fixtures.MemoBuilder{
+			ID: new(uuid.New()), OwnerID: &w.owner, Title: new("Look at the roots"), TreeIDs: new([]uuid.UUID{w.olive1.ID()}), StartOn: new("2026-12-02"),
+		}.Build()
+		for _, m := range []*memo.Memo{
+			look,
+			fixtures.MemoBuilder{ID: new(uuid.New()), OwnerID: &w.owner, StartOn: new("2026-12-05")}.Build(),
+			fixtures.MemoBuilder{ID: new(uuid.New()), OwnerID: &w.other, StartOn: new("2026-12-01")}.Build(),
+		} {
+			require.NoError(t, memos.Add(t.Context(), m))
+		}
 		logWork := func(treeID uuid.UUID, kind work.Kind, on string) {
 			require.NoError(t, works.Add(t.Context(), fixtures.WorkBuilder{ID: new(uuid.New()), OwnerID: &w.owner, TreeID: &treeID, Kind: &kind, DoneOn: &on}.Build()))
 		}
@@ -59,9 +71,10 @@ func TestAlertRepository_Facts(t *testing.T) {
 		facts, err := postgres.NewAlertRepository(w.pool, tracer()).Facts(t.Context(), w.owner, today, "ca")
 
 		require.NoError(t, err)
-		require.Len(t, facts.Tasks, 2)
+		require.Len(t, facts.Tasks, 3)
 		require.Equal(t, alert.Task{ID: due.ID(), Label: "Calci", Trees: "Ullastre", DueOn: date(t, "2026-12-01")}, facts.Tasks[0])
 		require.Equal(t, alert.Task{ID: pinching.ID(), Work: true, Label: "pinching", Trees: "Savina gran, Ullastre", DueOn: today}, facts.Tasks[1])
+		require.Equal(t, alert.Task{ID: look.ID(), Memo: true, Label: "Look at the roots", Trees: "Ullastre", DueOn: date(t, "2026-12-02")}, facts.Tasks[2])
 		require.Equal(t, []alert.Wiring{{TreeID: w.bigJuniper.ID(), Tree: "Savina gran", On: date(t, "2026-08-01")}}, facts.Wirings)
 		require.Equal(t, []alert.OpenCase{{ID: open.ID(), Name: "Yellow tips", Trees: "Savina gran", LastNews: date(t, "2026-11-01")}}, facts.Cases)
 		require.Len(t, facts.Trees, 2)

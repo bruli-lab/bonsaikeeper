@@ -87,6 +87,8 @@ func run() error {
 	caseRepo := postgres.NewCaseRepository(pool, tracer)
 	workRepo := postgres.NewWorkRepository(pool, tracer)
 	plannedRepo := postgres.NewPlannedWorkRepository(pool, tracer)
+	memoRepo := postgres.NewMemoRepository(pool, tracer)
+	doneMemoRepo := postgres.NewDoneMemoRepository(pool, tracer)
 	templateRepo := postgres.NewWorkTemplateRepository(pool, tracer)
 	alertRepo := postgres.NewAlertRepository(pool, tracer)
 	dismissedRepo := postgres.NewDismissedAlertRepository(pool, tracer)
@@ -154,6 +156,12 @@ func run() error {
 	commandBus.Subscribe(app.PostponePlannedWorkCmdName, app.NewPostponePlannedWork(users, plannedRepo, tracer))
 	commandBus.Subscribe(app.DoPlannedWorkCmdName, app.NewDoPlannedWork(users, plannedRepo, tracer))
 	commandBus.Subscribe(app.DeletePlannedWorkCmdName, app.NewDeletePlannedWork(plannedRepo, tracer))
+	commandBus.Subscribe(app.CreateMemoCmdName, app.NewCreateMemo(users, treeRepo, caseRepo, memoRepo, tracer))
+	commandBus.Subscribe(app.UpdateMemoCmdName, app.NewUpdateMemo(users, treeRepo, caseRepo, memoRepo, tracer))
+	commandBus.Subscribe(app.PostponeMemoCmdName, app.NewPostponeMemo(users, memoRepo, tracer))
+	commandBus.Subscribe(app.DoMemoCmdName, app.NewDoMemo(users, memoRepo, tracer))
+	commandBus.Subscribe(app.DeleteMemoCmdName, app.NewDeleteMemo(memoRepo, tracer))
+	commandBus.Subscribe(app.DeleteDoneMemoCmdName, app.NewDeleteDoneMemo(doneMemoRepo, tracer))
 	commandBus.Subscribe(app.DismissAlertCmdName, app.NewDismissAlert(users, alertRepo, dismissedRepo, tracer))
 	commandBus.Subscribe(app.RestoreAlertCmdName, app.NewRestoreAlert(dismissedRepo, tracer))
 
@@ -173,7 +181,7 @@ func run() error {
 	queryBus.Subscribe(app.FindApplicationQueryName, app.NewFindApplication(speciesRepo, productRepo, treeRepo, applicationRepo, tracer))
 	queryBus.Subscribe(app.ListSchedulesQueryName, app.NewListSchedules(speciesRepo, productRepo, treeRepo, scheduleRepo, tracer))
 	queryBus.Subscribe(app.AgendaCalendarQueryName, app.NewAgendaCalendar(
-		speciesRepo, productRepo, treeRepo, applicationRepo, scheduleRepo, workRepo, plannedRepo, tracer,
+		speciesRepo, productRepo, treeRepo, applicationRepo, scheduleRepo, workRepo, plannedRepo, memoRepo, doneMemoRepo, tracer,
 	))
 	queryBus.Subscribe(app.ListWorksQueryName, app.NewListWorks(treeRepo, workRepo, tracer))
 	queryBus.Subscribe(app.FindWorkQueryName, app.NewFindWork(treeRepo, workRepo, tracer))
@@ -181,6 +189,9 @@ func run() error {
 	queryBus.Subscribe(app.ListPlannedWorksQueryName, app.NewListPlannedWorks(treeRepo, plannedRepo, tracer))
 	queryBus.Subscribe(app.ListWorkTemplatesQueryName, app.NewListWorkTemplates(users, treeRepo, speciesRepo, plannedRepo, templateRepo, tracer))
 	queryBus.Subscribe(app.FindPlannedWorkQueryName, app.NewFindPlannedWork(treeRepo, plannedRepo, tracer))
+	queryBus.Subscribe(app.ListMemosQueryName, app.NewListMemos(treeRepo, memoRepo, tracer))
+	queryBus.Subscribe(app.FindMemoQueryName, app.NewFindMemo(treeRepo, memoRepo, tracer))
+	queryBus.Subscribe(app.ListDoneMemosQueryName, app.NewListDoneMemos(treeRepo, doneMemoRepo, tracer))
 	queryBus.Subscribe(app.ListAlertsQueryName, app.NewListAlerts(users, alertRepo, dismissedRepo, tracer))
 	queryBus.Subscribe(app.CountAlertsQueryName, app.NewCountAlerts(users, alertRepo, dismissedRepo, tracer))
 	queryBus.Subscribe(app.FindScheduleQueryName, app.NewFindSchedule(speciesRepo, productRepo, treeRepo, scheduleRepo, tracer))
@@ -196,7 +207,7 @@ func run() error {
 	if conf.Ntfy.Enabled() {
 		if err = workers.build(&reminderDeps{
 			conf: conf, bundle: bundle, log: log, tracer: tracer, users: users, species: speciesRepo, products: productRepo, trees: treeRepo,
-			schedules: scheduleRepo, planned: plannedRepo,
+			schedules: scheduleRepo, planned: plannedRepo, memos: memoRepo,
 		}); err != nil {
 			log.ErrorContext(ctx, "Error initializing reminders", "err", err)
 			return err

@@ -56,9 +56,10 @@ type scheduleGroup struct {
 	Key       string
 	Schedules []scheduleCard
 	Works     []workCard
+	Memos     []memoCard
 }
 
-func (g *scheduleGroup) Count() int { return len(g.Schedules) + len(g.Works) }
+func (g *scheduleGroup) Count() int { return len(g.Schedules) + len(g.Works) + len(g.Memos) }
 
 const (
 	agendaTabApplications = "applications"
@@ -69,8 +70,13 @@ const (
 type schedulesPageData struct {
 	Groups       []scheduleGroup
 	WorkGroups   []scheduleGroup
+	MemoGroups   []scheduleGroup
+	DoneMemos    []doneMemoCard
+	MoreDone     bool
+	AllDone      bool
 	Applications int
 	Works        int
+	Memos        int
 	Tabs         bool
 	DefaultTab   string
 	Count        int
@@ -85,6 +91,9 @@ func agendaSavedMessage(r *http.Request) string {
 	key, found := scheduleSavedMessages[saved]
 	if !found {
 		key, found = workSavedMessages[saved]
+	}
+	if !found {
+		key, found = memoSavedMessages[saved]
 	}
 	if !found {
 		return ""
@@ -107,7 +116,7 @@ func (a *server) scheduleCards(r *http.Request, views []app.ScheduleView, back s
 	for i := range views {
 		v := &views[i]
 		card := scheduleCard{
-			ScheduleView: *v, Date: formatDate(localizer.Locale(), v.DueOn), Repeat: repeatLabel(localizer.Locale(), localizer.T, v),
+			ScheduleView: *v, Date: formatDate(localizer.Locale(), v.DueOn), Repeat: repeatLabel(localizer.Locale(), localizer.T, scheduleRepeat(v)),
 			Overdue: !v.Paused && v.DueOn < today, DueToday: !v.Paused && v.DueOn == today, Today: today, Tomorrow: tomorrowOf(today), Back: back,
 		}
 		for _, d := range v.Upcoming {
@@ -124,7 +133,7 @@ func (a *server) scheduleCards(r *http.Request, views []app.ScheduleView, back s
 	return cards
 }
 
-func groupSchedules(cards []scheduleCard, works []workCard) []scheduleGroup {
+func groupSchedules(cards []scheduleCard, works []workCard, memos ...memoCard) []scheduleGroup {
 	groups := []scheduleGroup{{Key: "overdue"}, {Key: "today"}, {Key: "upcoming"}, {Key: "paused"}}
 	for i := range cards {
 		index := 2
@@ -147,6 +156,16 @@ func groupSchedules(cards []scheduleCard, works []workCard) []scheduleGroup {
 			index = 1
 		}
 		groups[index].Works = append(groups[index].Works, works[i])
+	}
+	for i := range memos {
+		index := 2
+		switch {
+		case memos[i].Overdue:
+			index = 0
+		case memos[i].DueToday:
+			index = 1
+		}
+		groups[index].Memos = append(groups[index].Memos, memos[i])
 	}
 	out := groups[:0]
 	for i := range groups {
@@ -180,28 +199,60 @@ func (a *server) schedulesPage(w http.ResponseWriter, r *http.Request) {
 	productID := optionalID(r.URL.Query().Get("product"))
 	options := productOptions(localizerFrom(r.Context()).Locale(), views, productID)
 	cards := a.scheduleCards(r, withProduct(views, productID), backAgenda)
-	var works []workCard
-	if productID == uuid.Nil {
-		planned, err := a.listPlannedWorks(r, uuid.Nil)
-		if err != nil {
-			a.fail(w, r, "Error listing planned works", err)
-			return
-		}
-		works = a.workCards(r, planned, backAgenda)
-	}
 	data := &schedulesPageData{
-		Groups: groupSchedules(cards, nil), WorkGroups: groupSchedules(nil, works), Applications: len(cards), Works: len(works),
-		Count: len(cards) + len(works), Filtered: productID != uuid.Nil,
+		Groups: groupSchedules(cards, nil), Applications: len(cards), Filtered: productID != uuid.Nil,
 		Filter:       agendaFilter{Action: schedulesPath, ProductID: optionalString(productID), Products: options},
 		CalendarHref: agendaHref(calendarPath, "", productID),
 	}
-	data.Tabs = !data.Filtered && data.Count > 0
-	data.DefaultTab = agendaTabApplications
-	if r.URL.Query().Get("show") == agendaTabWorks || (len(cards) == 0 && len(works) > 0) {
-		data.DefaultTab = agendaTabWorks
+	if !data.Filtered {
+		if err := a.agendaTasks(r, data); err != nil {
+			a.fail(w, r, "Error listing the agenda", err)
+			return
+		}
 	}
+	data.Count = data.Applications + data.Works + data.Memos
+	data.Tabs = !data.Filtered && (data.Count > 0 || len(data.DoneMemos) > 0)
+	data.DefaultTab = agendaTab(r.URL.Query().Get("show"), data)
 	data.Saved = agendaSavedMessage(r)
 	a.render(w, r, http.StatusOK, &view{Template: "schedules.html", Page: pageApplications, TitleKey: "schedules.title", Data: data})
+}
+
+func (a *server) agendaTasks(r *http.Request, data *schedulesPageData) error {
+	planned, err := a.listPlannedWorks(r, uuid.Nil)
+	if err != nil {
+		return err
+	}
+	works := a.workCards(r, planned, backAgenda)
+	data.WorkGroups, data.Works = groupSchedules(nil, works), len(works)
+	memos, err := a.listMemos(r, uuid.Nil, uuid.Nil)
+	if err != nil {
+		return err
+	}
+	data.MemoGroups, data.Memos = groupSchedules(nil, nil, a.memoCards(r, memos, backAgenda)...), len(memos)
+	limit := doneMemosLimit
+	if data.AllDone = r.URL.Query().Get("done") == "all"; data.AllDone {
+		limit = 0
+	}
+	done, err := a.listDoneMemos(r, uuid.Nil, limit)
+	if err != nil {
+		return err
+	}
+	data.DoneMemos, data.MoreDone = a.doneMemoCards(r, done.Items, backAgenda), done.More
+	return nil
+}
+
+func agendaTab(show string, data *schedulesPageData) string {
+	switch {
+	case show == agendaTabWorks || show == agendaTabMemos:
+		return show
+	case data.Applications > 0:
+		return agendaTabApplications
+	case data.Works > 0:
+		return agendaTabWorks
+	case data.Memos > 0 || len(data.DoneMemos) > 0:
+		return agendaTabMemos
+	}
+	return agendaTabApplications
 }
 
 type scheduleFormInput struct {
@@ -477,7 +528,7 @@ func scheduleFormOf(r *http.Request, v *app.ScheduleView) *scheduleForm {
 		species = append(species, s.ID.String())
 	}
 	form := &scheduleForm{ID: v.ID.String(), View: v, Input: scheduleFormInput{
-		Products: productDoseInputsOf(v.Products), Method: v.Method, Notes: v.Notes, NextOn: v.DueOn, Species: species, Repeat: repeatFormOf(v),
+		Products: productDoseInputsOf(v.Products), Method: v.Method, Notes: v.Notes, NextOn: v.DueOn, Species: species, Repeat: repeatFormOf(scheduleRepeat(v)),
 		Dosing: dosingInputOf(r, v.Recipe),
 	}}
 	if v.CaseID != uuid.Nil {

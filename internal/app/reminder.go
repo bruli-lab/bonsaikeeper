@@ -31,6 +31,17 @@ type WorkReminderDue struct {
 	Work    WorkView
 }
 
+const MemoReminderDueEventName = "memo_reminder_due"
+
+type MemoReminderDue struct {
+	event.BasicEvent
+	OwnerID uuid.UUID
+	Topic   string
+	Locale  string
+	Slot    time.Time
+	Memo    MemoView
+}
+
 type remindable interface {
 	OwnerID() uuid.UUID
 	ReminderSlot(now time.Time, at time.Duration) (slot time.Time, due bool)

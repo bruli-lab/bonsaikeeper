@@ -222,11 +222,8 @@ func (a *server) renderNewWorkForm(w http.ResponseWriter, r *http.Request, plann
 		form.Input.TreeIDs = []uuid.UUID{treeID}
 	}
 	switch {
-	case form.CaseID != "":
-		form.Input.Kind = work.Inspection.String()
-		if form.Back == "" {
-			form.Back = backCase
-		}
+	case form.CaseID != "" && form.Back == "":
+		form.Back = backCase
 	case form.Back == "" && treeID != uuid.Nil:
 		form.Back = backTree + treeID.String()
 	}

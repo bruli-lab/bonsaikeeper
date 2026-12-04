@@ -191,7 +191,33 @@ func (in *repeatFormInput) validate(date string) error {
 	return rep.Validate(start)
 }
 
-func repeatFormOf(v *app.ScheduleView) repeatFormInput {
+type repeatView struct {
+	Unit      string
+	Every     int
+	Weekdays  []int
+	MonthBy   string
+	EndsOn    string
+	Count     int
+	SeasonEnd string
+	StartOn   string
+	DueOn     string
+}
+
+func scheduleRepeat(v *app.ScheduleView) *repeatView {
+	return &repeatView{
+		Unit: v.Unit, Every: v.Every, Weekdays: v.Weekdays, MonthBy: v.MonthBy, EndsOn: v.EndsOn, Count: v.Count, SeasonEnd: v.SeasonEnd,
+		StartOn: v.StartOn, DueOn: v.DueOn,
+	}
+}
+
+func memoRepeat(v *app.MemoView) *repeatView {
+	return &repeatView{
+		Unit: v.Unit, Every: v.Every, Weekdays: v.Weekdays, MonthBy: v.MonthBy, EndsOn: v.EndsOn, Count: v.Count, SeasonEnd: v.SeasonEnd,
+		StartOn: v.StartOn, DueOn: v.DueOn,
+	}
+}
+
+func repeatFormOf(v *repeatView) repeatFormInput {
 	in := defaultRepeatInput(presetCustom)
 	in.Unit, in.Every = v.Unit, strconv.Itoa(max(v.Every, 1))
 	for _, wd := range v.Weekdays {
@@ -214,7 +240,7 @@ func repeatFormOf(v *app.ScheduleView) repeatFormInput {
 	return in
 }
 
-func presetOf(v *app.ScheduleView) string {
+func presetOf(v *repeatView) string {
 	if v.Unit == care.Once.String() {
 		return presetOnce
 	}
@@ -260,6 +286,7 @@ type repeatFields struct {
 	Input      repeatFormInput
 	Date       string
 	DateField  string
+	DateLabel  string
 	Presets    []repeatChoice
 	Units      []repeatChoice
 	Weekdays   []weekdayChoice
@@ -356,7 +383,7 @@ func newRepeatFields(localize func(key string, args ...any) string, in *repeatFo
 	return f
 }
 
-func repeatLabel(locale string, localize func(key string, args ...any) string, v *app.ScheduleView) string {
+func repeatLabel(locale string, localize func(key string, args ...any) string, v *repeatView) string {
 	if v.Unit == care.Once.String() || v.Unit == "" {
 		return localize("schedules.repeat.once")
 	}

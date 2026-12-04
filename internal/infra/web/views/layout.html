@@ -73,6 +73,9 @@
 
 {{define "user_menu"}}{{with .User}}
 <div class="bk-user">
+    <a class="bk-nav-item bk-nav-alerts{{if $.Alerts}} bk-nav-alerts-on{{end}}{{if eq $.Page "alerts"}} active{{end}}" href="/alerts"{{if eq $.Page "alerts"}} aria-current="page"{{end}} aria-label="{{if $.Alerts}}{{$.T "alerts.bell_count" $.Alerts}}{{else}}{{$.T "alerts.title"}}{{end}}">
+        <i class="bi {{if $.Alerts}}bi-bell-fill{{else}}bi-bell{{end}}" aria-hidden="true"></i><span>{{$.T "alerts.title"}}</span>{{if $.Alerts}}<span class="bk-nav-count" aria-hidden="true">{{$.Alerts}}</span>{{end}}
+    </a>
     <a class="bk-nav-item{{if eq $.Page "profile"}} active{{end}}" href="/profile"{{if eq $.Page "profile"}} aria-current="page"{{end}}>
         <i class="bi bi-person-circle" aria-hidden="true"></i><span>{{.Name}}</span>
     </a>
@@ -272,6 +275,50 @@
 </article>
 {{end}}
 
+{{define "memo_card"}}{{$p := index . 0}}{{$m := index . 1}}
+<article class="bk-panel bk-application bk-memo bk-schedule{{if $m.Overdue}} bk-schedule-overdue{{end}}{{if $m.DueToday}} bk-schedule-today{{end}}">
+    <header>
+        <a class="bk-application-title" href="/reminders/{{$m.ID}}{{with $m.Back}}?back={{.}}{{end}}">{{$m.Title}}</a>
+        <span class="bk-card-when"><span class="bk-card-kind"><i class="bi bi-calendar2-week" aria-hidden="true"></i> {{$p.T "care.kind.planned"}}</span> <time datetime="{{$m.DueOn}}">{{$m.Date}}</time></span>
+    </header>
+    <span class="bk-work-chip bk-memo-chip"><i class="bi bi-bell" aria-hidden="true"></i> {{$p.T "memos.chip"}}</span>
+    {{with $m.CaseHref}}<a class="bk-treatment-chip" href="{{.}}"><i class="bi bi-bandaid" aria-hidden="true"></i> {{$p.T "works.case_chip"}}</a>{{end}}
+    {{if $m.Repeats}}<p class="bk-schedule-repeat"><i class="bi bi-arrow-repeat" aria-hidden="true"></i> {{$m.Repeat}}{{if $m.PostponedTo}} · <span class="bk-postponed">{{$p.T "schedules.postponed"}}</span>{{end}}</p>{{end}}
+    {{with $m.Trees}}<p class="bk-application-species"><i class="bi bi-tree" aria-hidden="true"></i> {{range $i, $t := .}}{{if $i}}, {{end}}<a href="/trees/{{$t.ID}}">{{$t.Name}}</a>{{end}}</p>{{end}}
+    {{with $m.Notes}}<p class="bk-multiline bk-application-notes">{{.}}</p>{{end}}
+    <div class="bk-schedule-buttons">
+        <form method="post" action="/reminders/{{$m.ID}}/done">
+            <input type="hidden" name="back" value="{{$m.Back}}">
+            <input type="hidden" name="done_on" value="{{$m.Today}}">
+            <button type="submit" class="btn btn-sm btn-success"><i class="bi bi-check2" aria-hidden="true"></i> {{$p.T "memos.done"}}</button>
+        </form>
+        <form method="post" action="/reminders/{{$m.ID}}/postpone">
+            <input type="hidden" name="back" value="{{$m.Back}}">
+            <input type="hidden" name="to" value="{{$m.Tomorrow}}">
+            <button type="submit" class="btn btn-sm btn-outline-secondary"><i class="bi bi-calendar-plus" aria-hidden="true"></i> {{$p.T "memos.tomorrow"}}</button>
+        </form>
+    </div>
+</article>
+{{end}}
+
+{{define "done_memo_card"}}{{$p := index . 0}}{{$m := index . 1}}
+<article class="bk-panel bk-application bk-memo bk-application-done">
+    <header>
+        <span class="bk-application-title">{{$m.Title}}</span>
+        <span class="bk-card-when"><span class="bk-card-kind"><i class="bi bi-check2-circle" aria-hidden="true"></i> {{$p.T "care.kind.done"}}</span> <time datetime="{{$m.DoneOn}}">{{$m.Date}}</time></span>
+    </header>
+    <span class="bk-work-chip bk-memo-chip"><i class="bi bi-bell" aria-hidden="true"></i> {{$p.T "memos.chip"}}</span>
+    {{with $m.CaseHref}}<a class="bk-treatment-chip" href="{{.}}"><i class="bi bi-bandaid" aria-hidden="true"></i> {{$p.T "works.case_chip"}}</a>{{end}}
+    {{with $m.Trees}}<p class="bk-application-species"><i class="bi bi-tree" aria-hidden="true"></i> {{range $i, $t := .}}{{if $i}}, {{end}}<a href="/trees/{{$t.ID}}">{{$t.Name}}</a>{{end}}</p>{{end}}
+    {{with $m.Notes}}<p class="bk-multiline bk-application-notes">{{.}}</p>{{end}}
+    <form method="post" action="/reminders/done/{{$m.ID}}/delete" class="bk-memo-delete" data-confirm="{{$p.T "memos.done_delete_confirm"}}">
+        <input type="hidden" name="back" value="{{$m.Back}}">
+        {{if eq $m.Back "case"}}<input type="hidden" name="case" value="{{$m.CaseID}}">{{end}}
+        <button type="submit" class="btn btn-sm btn-link bk-link-danger"><i class="bi bi-trash" aria-hidden="true"></i> {{$p.T "memos.done_delete"}}</button>
+    </form>
+</article>
+{{end}}
+
 {{define "work_done_trees"}}{{$p := index . 0}}{{$trees := index . 1}}{{$prefix := index . 2}}
 <input type="hidden" name="trees_listed" value="true">
 <div class="bk-tree-groups" data-tree-picker>
@@ -329,7 +376,7 @@
     <legend class="form-label">{{$p.T "schedules.repeat"}}</legend>
     <div class="bk-form-row">
         {{if eq $f.DateField "next_on"}}<div>
-            <label class="form-label" for="next_on">{{$p.T "field.next_on"}}</label>
+            <label class="form-label" for="next_on">{{if $f.DateLabel}}{{$p.T $f.DateLabel}}{{else}}{{$p.T "field.next_on"}}{{end}}</label>
             <input type="date" class="form-control" id="next_on" name="next_on" value="{{$f.Date}}" required>
         </div>{{end}}
         <div>
@@ -518,7 +565,7 @@
         {{range $m.Weeks}}<div class="bk-calendar-row" role="row">
             {{range .}}<div class="bk-calendar-day{{if not .InMonth}} bk-calendar-outside{{end}}{{if .Today}} bk-calendar-today{{end}}{{if not .Entries}} bk-calendar-free{{end}}" role="cell">
                 <time datetime="{{.Date}}"><span class="bk-calendar-weekday">{{.Weekday}}</span> {{.Day}}</time>
-                {{range .Entries}}<a class="bk-calendar-entry {{if .Overdue}}bk-calendar-overdue{{else if .Planned}}bk-calendar-planned{{else}}bk-calendar-done{{end}}{{if .Treatment}} bk-calendar-treatment{{end}}{{if .Work}} bk-calendar-work{{end}}" href="{{.Href}}" title="{{.Species}}">{{if .Treatment}}<i class="bi bi-bandaid" aria-hidden="true"></i><span class="visually-hidden">{{$p.T "care.treatment"}}: </span>{{end}}{{if .Work}}<i class="bi bi-scissors" aria-hidden="true"></i><span class="visually-hidden">{{$p.T "works.chip"}}: </span>{{end}}{{.Label}}{{if .Work}} · {{.Species}}{{end}}</a>{{end}}
+                {{range .Entries}}<a class="bk-calendar-entry {{if .Overdue}}bk-calendar-overdue{{else if .Planned}}bk-calendar-planned{{else}}bk-calendar-done{{end}}{{if .Treatment}} bk-calendar-treatment{{end}}{{if .Work}} bk-calendar-work{{end}}{{if .Memo}} bk-calendar-memo{{end}}" href="{{.Href}}" title="{{.Species}}">{{if .Treatment}}<i class="bi bi-bandaid" aria-hidden="true"></i><span class="visually-hidden">{{$p.T "care.treatment"}}: </span>{{end}}{{if .Work}}<i class="bi bi-scissors" aria-hidden="true"></i><span class="visually-hidden">{{$p.T "works.chip"}}: </span>{{end}}{{if .Memo}}<i class="bi bi-bell" aria-hidden="true"></i><span class="visually-hidden">{{$p.T "memos.chip"}}: </span>{{end}}{{.Label}}{{if and (or .Work .Memo) .Species}} · {{.Species}}{{end}}</a>{{end}}
             </div>{{end}}
         </div>{{end}}
     </div>

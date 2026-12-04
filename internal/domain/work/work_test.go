@@ -39,7 +39,7 @@ func TestParseKind(t *testing.T) {
 	}{
 		{name: "a transplant", value: "transplant", expected: work.Transplant},
 		{name: "candle removal", value: "candle_removal", expected: work.CandleRemoval},
-		{name: "an inspection", value: "inspection", expected: work.Inspection},
+		{name: "an inspection, now a reminder", value: "inspection", expectedErr: work.ErrInvalidKind},
 		{name: "a layering", value: "layering", expected: work.Layering},
 		{name: "an empty value", value: "", expectedErr: work.ErrInvalidKind},
 		{name: "an unknown kind", value: "watering", expectedErr: work.ErrInvalidKind},

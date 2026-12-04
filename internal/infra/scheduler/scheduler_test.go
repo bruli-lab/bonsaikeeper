@@ -22,11 +22,13 @@ func TestScheduler_Tick(t *testing.T) {
 	now := time.Date(2026, time.December, 5, 9, 0, 0, 0, time.UTC)
 	a, b := uuid.MustParse("a0000000-0000-4000-8000-000000000001"), uuid.MustParse("b0000000-0000-4000-8000-000000000002")
 	w := uuid.MustParse("c0000000-0000-4000-8000-000000000003")
+	m := uuid.MustParse("d0000000-0000-4000-8000-000000000004")
 	reminder := []event.Event{app.ReminderDue{}}
 	tests := []struct {
 		name              string
 		result            any
 		workResult        any
+		memoResult        []uuid.UUID
 		queryErr          error
 		workQueryErr      error
 		sendResults       map[uuid.UUID][]event.Event
@@ -38,6 +40,7 @@ func TestScheduler_Tick(t *testing.T) {
 		expectedMarks     []uuid.UUID
 		expectedWorkSends []uuid.UUID
 		expectedWorkMarks []uuid.UUID
+		expectedMemos     []uuid.UUID
 	}{
 		{
 			name:     "and the schedule query fails, then it returns that error and still reminds the planned works",
@@ -56,8 +59,9 @@ func TestScheduler_Tick(t *testing.T) {
 		{name: "with no due reminders, then it sends nothing", result: []uuid.UUID{}, workResult: []uuid.UUID{}},
 		{
 			name:   "with due reminders, then it sends every reminder and marks only the ones that produced a reminder",
-			result: []uuid.UUID{a, b}, workResult: []uuid.UUID{w}, sendResults: map[uuid.UUID][]event.Event{a: reminder, w: reminder},
+			result: []uuid.UUID{a, b}, workResult: []uuid.UUID{w}, memoResult: []uuid.UUID{m}, sendResults: map[uuid.UUID][]event.Event{a: reminder, w: reminder, m: reminder},
 			expectedSends: []uuid.UUID{a, b}, expectedMarks: []uuid.UUID{a}, expectedWorkSends: []uuid.UUID{w}, expectedWorkMarks: []uuid.UUID{w},
+			expectedMemos: []uuid.UUID{m},
 		},
 		{
 			name:   "with a reminder that fails to publish, then it does not mark it but keeps sending the others",
@@ -81,12 +85,14 @@ func TestScheduler_Tick(t *testing.T) {
 						return tt.result, tt.queryErr
 					case app.FindDueWorkRemindersQuery{Now: now}:
 						return tt.workResult, tt.workQueryErr
+					case app.FindDueMemoRemindersQuery{Now: now}:
+						return append([]uuid.UUID{}, tt.memoResult...), nil
 					default:
 						return nil, errTest
 					}
 				},
 			}
-			var sends, marks, workSends, workMarks []uuid.UUID
+			var sends, marks, workSends, workMarks, memoMarks []uuid.UUID
 			commands := &cqs.CommandHandlerMock{
 				HandleFunc: func(_ context.Context, cmd cqs.Command) ([]event.Event, error) {
 					switch co := cmd.(type) {
@@ -105,6 +111,12 @@ func TestScheduler_Tick(t *testing.T) {
 					case app.MarkWorkReminderSentCmd:
 						require.Equal(t, now, co.At)
 						workMarks = append(workMarks, co.PlannedWorkID)
+						return nil, nil
+					case app.SendMemoReminderCmd:
+						return tt.sendResults[co.MemoID], nil
+					case app.MarkMemoReminderSentCmd:
+						require.Equal(t, now, co.At)
+						memoMarks = append(memoMarks, co.MemoID)
 						return nil, nil
 					default:
 						return nil, errTest
@@ -128,6 +140,7 @@ func TestScheduler_Tick(t *testing.T) {
 			require.Equal(t, tt.expectedMarks, marks)
 			require.Equal(t, tt.expectedWorkSends, workSends)
 			require.Equal(t, tt.expectedWorkMarks, workMarks)
+			require.Equal(t, tt.expectedMemos, memoMarks)
 		})
 	}
 }

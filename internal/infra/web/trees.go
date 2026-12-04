@@ -130,15 +130,19 @@ type upcomingEntry struct {
 	On       string
 	Schedule *scheduleCard
 	Work     *workCard
+	Memo     *memoCard
 }
 
-func mergeUpcoming(schedules []scheduleCard, works []workCard) []upcomingEntry {
-	entries := make([]upcomingEntry, 0, len(schedules)+len(works))
+func mergeUpcoming(schedules []scheduleCard, works []workCard, memos []memoCard) []upcomingEntry {
+	entries := make([]upcomingEntry, 0, len(schedules)+len(works)+len(memos))
 	for i := range schedules {
 		entries = append(entries, upcomingEntry{On: schedules[i].DueOn, Schedule: &schedules[i]})
 	}
 	for i := range works {
 		entries = append(entries, upcomingEntry{On: works[i].On, Work: &works[i]})
+	}
+	for i := range memos {
+		entries = append(entries, upcomingEntry{On: memos[i].DueOn, Memo: &memos[i]})
 	}
 	slices.SortStableFunc(entries, func(a, b upcomingEntry) int { return strings.Compare(a.On, b.On) })
 	return entries
@@ -197,7 +201,12 @@ func (a *server) renderTreePage(w http.ResponseWriter, r *http.Request, status i
 		a.fail(w, r, "Error listing schedules", err)
 		return
 	}
-	data.Upcoming = mergeUpcoming(schedules, data.plannedWorks)
+	memos, err := a.listMemos(r, v.ID, uuid.Nil)
+	if err != nil {
+		a.fail(w, r, "Error listing reminders", err)
+		return
+	}
+	data.Upcoming = mergeUpcoming(schedules, data.plannedWorks, a.memoCards(r, memos, backTree+v.ID.String()))
 	if v.Status == "active" {
 		if data.UsualWorks, err = a.usualWorks(r, v.ID); err != nil {
 			a.fail(w, r, "Error listing usual works", err)

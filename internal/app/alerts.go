@@ -18,6 +18,7 @@ type AlertView struct {
 	Fingerprint string
 	SubjectID   uuid.UUID
 	Work        bool
+	Memo        bool
 	Name        string
 	Detail      string
 	Count       int
@@ -80,7 +81,7 @@ func (f *foundAlerts) view() AlertsView {
 	for i := range f.all {
 		a := &f.all[i]
 		v := AlertView{
-			Kind: string(a.Kind), Fingerprint: a.Fingerprint(), SubjectID: a.SubjectID, Work: a.Work, Name: a.Name, Detail: a.Detail, Count: a.Count,
+			Kind: string(a.Kind), Fingerprint: a.Fingerprint(), SubjectID: a.SubjectID, Work: a.Work, Memo: a.Memo, Name: a.Name, Detail: a.Detail, Count: a.Count,
 			Since: a.Since.String(), Days: int(f.today.Time().Sub(a.Since.Time()).Hours() / 24),
 		}
 		if f.hidden[v.Fingerprint] {

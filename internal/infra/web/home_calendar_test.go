@@ -21,7 +21,7 @@ func TestHandler_HomeCalendar(t *testing.T) {
 			withDashboard(t)(o)
 			o.calendar = []app.CalendarEntry{
 				{On: dayFrom(t, 0), ApplicationID: applicationID, Products: app.ProductDoses{{Name: "Sulfatodyo"}}},
-				{On: dayFrom(t, 0), Planned: true, WorkID: workID, WorkKind: "inspection", Tree: app.NamedRef{Name: "Pi"}},
+				{On: dayFrom(t, 0), Planned: true, WorkID: workID, WorkKind: "transplant", Tree: app.NamedRef{Name: "Pi"}},
 			}
 		})
 
@@ -31,7 +31,7 @@ func TestHandler_HomeCalendar(t *testing.T) {
 		require.Contains(t, resp.Body, `<h2 id="calendar-title">Calendari</h2>`)
 		require.Contains(t, resp.Body, `href="/applications/`+applicationID.String()+`"`)
 		require.Contains(t, resp.Body, `href="/planned-works/`+workID.String()+`"`)
-		require.Contains(t, resp.Body, "Inspecció · Pi")
+		require.Contains(t, resp.Body, "Trasplantament · Pi")
 		today, err := time.Parse(time.DateOnly, dayFrom(t, 0))
 		require.NoError(t, err)
 		next := time.Date(today.Year(), today.Month(), 1, 0, 0, 0, 0, time.UTC).AddDate(0, 1, 0)

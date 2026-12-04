@@ -3,6 +3,7 @@
 <section class="bk-page-header bk-page-header-row">
     <h1><span class="bk-care-eyebrow">{{.T "nav.applications"}}</span>{{.T "schedules.title"}}</h1>
     <div class="bk-header-actions">
+        <a class="btn btn-sm btn-outline-secondary" href="/reminders/new?back=agenda"><i class="bi bi-bell" aria-hidden="true"></i> {{.T "memos.new"}}</a>
         <a class="btn btn-sm btn-outline-secondary" href="/planned-works/new?back=agenda"><i class="bi bi-scissors" aria-hidden="true"></i> {{.T "works.plan"}}</a>
         <a class="btn btn-sm bk-btn-care" href="/schedules/new"><i class="bi bi-plus-lg" aria-hidden="true"></i> {{.T "schedules.new"}}</a>
     </div>
@@ -17,12 +18,24 @@
 <nav class="bk-tabs bk-agenda-tabs" aria-label="{{.T "schedules.kinds"}}" data-tabs data-default="{{$d.DefaultTab}}">
     <a class="bk-tab bk-tab-agenda" href="#applications"><i class="bi bi-droplet" aria-hidden="true"></i> {{.T "schedules.tab_applications"}} <span class="bk-count">{{$d.Applications}}</span></a>
     <a class="bk-tab bk-tab-agenda" href="#works"><i class="bi bi-scissors" aria-hidden="true"></i> {{.T "schedules.tab_works"}} <span class="bk-count">{{$d.Works}}</span></a>
+    <a class="bk-tab bk-tab-agenda" href="#reminders"><i class="bi bi-bell" aria-hidden="true"></i> {{.T "schedules.tab_memos"}} <span class="bk-count">{{$d.Memos}}</span></a>
 </nav>
 <div id="applications" class="bk-agenda-panel">
     {{if $d.Groups}}{{template "agenda_groups" (list . $d.Groups "applications")}}{{else}}<p class="bk-empty">{{.T "schedules.empty_applications"}}</p>{{end}}
 </div>
 <div id="works" class="bk-agenda-panel">
     {{if $d.WorkGroups}}{{template "agenda_groups" (list . $d.WorkGroups "works")}}{{else}}<p class="bk-empty">{{.T "schedules.empty_works"}}</p>{{end}}
+</div>
+<div id="reminders" class="bk-agenda-panel">
+    <p class="form-text">{{.T "memos.intro"}}</p>
+    {{if $d.MemoGroups}}{{template "agenda_groups" (list . $d.MemoGroups "reminders")}}{{else}}<p class="bk-empty">{{.T "schedules.empty_memos"}}</p>{{end}}
+    {{if $d.DoneMemos}}<section class="bk-application-month bk-memos-done" id="done-reminders" aria-labelledby="done-reminders-title">
+        <h2 id="done-reminders-title">{{.T "memos.done_title"}}{{if $d.AllDone}} <span class="bk-count">{{len $d.DoneMemos}}</span>{{end}}</h2>
+        <ul class="bk-applications">
+            {{range $d.DoneMemos}}<li>{{template "done_memo_card" (list $ .)}}</li>{{end}}
+        </ul>
+        {{if $d.MoreDone}}<a class="btn btn-sm btn-outline-secondary" href="/schedules?show=reminders&amp;done=all#done-reminders">{{.T "memos.show_all_done"}}</a>{{end}}
+    </section>{{end}}
 </div>
 {{else if $d.Groups}}{{template "agenda_groups" (list . $d.Groups "applications")}}
 {{else}}<p class="bk-empty">{{if $d.Filtered}}{{.T "schedules.none_found"}}{{else}}{{.T "schedules.empty"}}{{end}}</p>
@@ -37,6 +50,7 @@
     <ul class="bk-applications">
         {{range .Schedules}}<li>{{template "schedule_card" (list $p .)}}</li>{{end}}
         {{range .Works}}<li>{{template "work_card" (list $p .)}}</li>{{end}}
+        {{range .Memos}}<li>{{template "memo_card" (list $p .)}}</li>{{end}}
     </ul>
 </section>
 {{end}}

@@ -30,6 +30,10 @@ const (
 		COALESCE((SELECT string_agg(t.name, ', ' ORDER BY t.name) FROM planned_work_trees pt JOIN trees t ON t.id = pt.tree_id AND t.deleted_at IS NULL
 			WHERE pt.planned_work_id = p.id AND NOT pt.done), '')
 		FROM planned_works p WHERE p.owner_id = $1 AND p.due_on <= $2`
+	alertMemoTasks = `SELECT m.id, COALESCE(m.postponed_to, m.next_on), m.title,
+		COALESCE((SELECT string_agg(t.name, ', ' ORDER BY t.name) FROM memo_trees mt JOIN trees t ON t.id = mt.tree_id AND t.deleted_at IS NULL
+			WHERE mt.memo_id = m.id), '')
+		FROM memos m WHERE m.owner_id = $1 AND COALESCE(m.postponed_to, m.next_on) <= $2`
 	alertWirings = `SELECT t.id, t.name, w.on
 		FROM trees t
 		JOIN LATERAL (SELECT max(done_on) AS on FROM tree_works WHERE tree_id = t.id AND kind = 'wiring_on') w ON w.on IS NOT NULL
@@ -86,6 +90,11 @@ func (r *AlertRepository) Facts(ctx context.Context, ownerID uuid.UUID, today ca
 		return nil, recordError(span, err)
 	}
 	facts.Tasks = append(facts.Tasks, works...)
+	memos, err := collect(ctx, r.pool, alertMemoTasks, scanMemoTask, ownerID, day)
+	if err != nil {
+		return nil, recordError(span, err)
+	}
+	facts.Tasks = append(facts.Tasks, memos...)
 	if facts.Wirings, err = collect(ctx, r.pool, alertWirings, scanWiring, ownerID); err != nil {
 		return nil, recordError(span, err)
 	}
@@ -131,6 +140,16 @@ func scanWorkTask(row pgx.CollectableRow) (alert.Task, error) {
 	)
 	err := row.Scan(&t.ID, &due, &t.Label, &t.Trees)
 	t.DueOn, t.Work = care.DateOf(due), true
+	return t, err
+}
+
+func scanMemoTask(row pgx.CollectableRow) (alert.Task, error) {
+	var (
+		t   alert.Task
+		due time.Time
+	)
+	err := row.Scan(&t.ID, &due, &t.Label, &t.Trees)
+	t.DueOn, t.Memo = care.DateOf(due), true
 	return t, err
 }
 

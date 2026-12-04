@@ -15,6 +15,7 @@ type Reminder struct {
 	Click         string
 	ScheduleID    uuid.UUID
 	PlannedWorkID uuid.UUID
+	MemoID        uuid.UUID
 	OpenLabel     string
 }
 

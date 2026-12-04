@@ -28,6 +28,7 @@ type reminderDeps struct {
 	trees     *postgres.TreeRepository
 	schedules *postgres.ScheduleRepository
 	planned   *postgres.PlannedWorkRepository
+	memos     *postgres.MemoRepository
 }
 
 type reminderWorkers struct {
@@ -45,13 +46,17 @@ func (w *reminderWorkers) build(d *reminderDeps) error {
 	eventBus := event.NewBus()
 	eventBus.Subscribe(app.ReminderDueEventName, listener.NewPublishReminder(publisher, d.bundle, d.conf.PublicURL, d.tracer))
 	eventBus.Subscribe(app.WorkReminderDueEventName, listener.NewPublishWorkReminder(publisher, d.bundle, d.conf.PublicURL, d.tracer))
+	eventBus.Subscribe(app.MemoReminderDueEventName, listener.NewPublishMemoReminder(publisher, d.bundle, d.conf.PublicURL, d.tracer))
 	withEvents := cqs.NewCommandHandlerEventBusMiddleware(&eventBus, d.tracer)
 	w.commands.Subscribe(app.SendReminderCmdName, withEvents(app.NewSendReminder(d.users, d.species, d.products, d.trees, d.schedules, d.tracer)))
 	w.commands.Subscribe(app.MarkReminderSentCmdName, app.NewMarkReminderSent(d.schedules, d.tracer))
 	w.commands.Subscribe(app.SendWorkReminderCmdName, withEvents(app.NewSendWorkReminder(d.users, d.trees, d.planned, d.tracer)))
 	w.commands.Subscribe(app.MarkWorkReminderSentCmdName, app.NewMarkWorkReminderSent(d.planned, d.tracer))
+	w.commands.Subscribe(app.SendMemoReminderCmdName, withEvents(app.NewSendMemoReminder(d.users, d.trees, d.memos, d.tracer)))
+	w.commands.Subscribe(app.MarkMemoReminderSentCmdName, app.NewMarkMemoReminderSent(d.memos, d.tracer))
 	w.queries.Subscribe(app.FindDueRemindersQueryName, app.NewFindDueReminders(d.users, d.schedules, d.tracer))
 	w.queries.Subscribe(app.FindDueWorkRemindersQueryName, app.NewFindDueWorkReminders(d.users, d.planned, d.tracer))
+	w.queries.Subscribe(app.FindDueMemoRemindersQueryName, app.NewFindDueMemoReminders(d.users, d.memos, d.tracer))
 	w.scheduler = scheduler.New(w.queries, w.commands, d.conf.ReminderTick, d.conf.ReminderTimeout, d.log)
 	return nil
 }

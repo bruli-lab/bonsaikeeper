@@ -259,3 +259,5 @@ func addMonths(t time.Time, months int) time.Time {
 	last := first.AddDate(0, 1, -1).Day()
 	return first.AddDate(0, 0, min(t.Day(), last)-1)
 }
+
+func (r Repeat) After(start, limit Date) (Date, bool) { return r.after(start, limit) }

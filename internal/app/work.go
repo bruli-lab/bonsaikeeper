@@ -183,13 +183,7 @@ func (v *WorkView) Includes(treeID uuid.UUID) bool {
 	return slices.ContainsFunc(v.Trees, func(t NamedRef) bool { return t.ID == treeID })
 }
 
-func (v *WorkView) TreeNames() string {
-	names := make([]string, 0, len(v.Trees))
-	for _, t := range v.Trees {
-		names = append(names, t.Name)
-	}
-	return strings.Join(names, ", ")
-}
+func (v *WorkView) TreeNames() string { return joinNames(v.Trees) }
 
 func workViewOf(w *work.Work, names map[uuid.UUID]string) WorkView {
 	d := w.Details()

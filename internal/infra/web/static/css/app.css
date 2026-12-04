@@ -2254,6 +2254,23 @@ div.bk-species {
     position: relative;
 }
 
+.bk-nav-alerts-on i {
+    color: var(--bk-today);
+}
+
+.bk-nav-count {
+    margin-left: auto;
+    min-width: 1.35rem;
+    padding: 0 .4rem;
+    font-size: .75rem;
+    font-weight: 700;
+    line-height: 1.35rem;
+    text-align: center;
+    color: #fff;
+    background: #c0392b;
+    border-radius: 999px;
+}
+
 .bk-bell-on {
     color: var(--bk-today);
     border-color: var(--bk-today);

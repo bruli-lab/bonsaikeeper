@@ -9,6 +9,7 @@ import (
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/alert"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/care"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/health"
+	"github.com/bruli-lab/bonsaiKeeper/internal/domain/memo"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/photo"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/product"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/session"
@@ -5321,5 +5322,641 @@ func (mock *WorkTemplateRepositoryMock) FindDeclinedCalls() []struct {
 	mock.lockFindDeclined.RLock()
 	calls = mock.calls.FindDeclined
 	mock.lockFindDeclined.RUnlock()
+	return calls
+}
+
+// Ensure, that MemoRepositoryMock does implement app.MemoRepository.
+// If this is not the case, regenerate this file with moq.
+var _ app.MemoRepository = &MemoRepositoryMock{}
+
+// MemoRepositoryMock is a mock implementation of app.MemoRepository.
+//
+//	func TestSomethingThatUsesMemoRepository(t *testing.T) {
+//
+//		// make and configure a mocked app.MemoRepository
+//		mockedMemoRepository := &MemoRepositoryMock{
+//			AddFunc: func(ctx context.Context, m *memo.Memo) error {
+//				panic("mock out the Add method")
+//			},
+//			CompleteFunc: func(ctx context.Context, m *memo.Memo, done *memo.Done, finished bool) error {
+//				panic("mock out the Complete method")
+//			},
+//			DeleteFunc: func(ctx context.Context, id uuid.UUID) error {
+//				panic("mock out the Delete method")
+//			},
+//			FindByIDFunc: func(ctx context.Context, id uuid.UUID) (*memo.Memo, error) {
+//				panic("mock out the FindByID method")
+//			},
+//			FindByOwnerFunc: func(ctx context.Context, ownerID uuid.UUID, treeID uuid.UUID, caseID uuid.UUID) ([]*memo.Memo, error) {
+//				panic("mock out the FindByOwner method")
+//			},
+//			FindReminderCandidatesFunc: func(ctx context.Context, now time.Time) ([]*memo.Memo, error) {
+//				panic("mock out the FindReminderCandidates method")
+//			},
+//			MarkRemindedFunc: func(ctx context.Context, id uuid.UUID, at time.Time) error {
+//				panic("mock out the MarkReminded method")
+//			},
+//			UpdateFunc: func(ctx context.Context, m *memo.Memo) error {
+//				panic("mock out the Update method")
+//			},
+//		}
+//
+//		// use mockedMemoRepository in code that requires app.MemoRepository
+//		// and then make assertions.
+//
+//	}
+type MemoRepositoryMock struct {
+	// AddFunc mocks the Add method.
+	AddFunc func(ctx context.Context, m *memo.Memo) error
+
+	// CompleteFunc mocks the Complete method.
+	CompleteFunc func(ctx context.Context, m *memo.Memo, done *memo.Done, finished bool) error
+
+	// DeleteFunc mocks the Delete method.
+	DeleteFunc func(ctx context.Context, id uuid.UUID) error
+
+	// FindByIDFunc mocks the FindByID method.
+	FindByIDFunc func(ctx context.Context, id uuid.UUID) (*memo.Memo, error)
+
+	// FindByOwnerFunc mocks the FindByOwner method.
+	FindByOwnerFunc func(ctx context.Context, ownerID uuid.UUID, treeID uuid.UUID, caseID uuid.UUID) ([]*memo.Memo, error)
+
+	// FindReminderCandidatesFunc mocks the FindReminderCandidates method.
+	FindReminderCandidatesFunc func(ctx context.Context, now time.Time) ([]*memo.Memo, error)
+
+	// MarkRemindedFunc mocks the MarkReminded method.
+	MarkRemindedFunc func(ctx context.Context, id uuid.UUID, at time.Time) error
+
+	// UpdateFunc mocks the Update method.
+	UpdateFunc func(ctx context.Context, m *memo.Memo) error
+
+	// calls tracks calls to the methods.
+	calls struct {
+		// Add holds details about calls to the Add method.
+		Add []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// M is the m argument value.
+			M *memo.Memo
+		}
+		// Complete holds details about calls to the Complete method.
+		Complete []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// M is the m argument value.
+			M *memo.Memo
+			// Done is the done argument value.
+			Done *memo.Done
+			// Finished is the finished argument value.
+			Finished bool
+		}
+		// Delete holds details about calls to the Delete method.
+		Delete []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// ID is the id argument value.
+			ID uuid.UUID
+		}
+		// FindByID holds details about calls to the FindByID method.
+		FindByID []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// ID is the id argument value.
+			ID uuid.UUID
+		}
+		// FindByOwner holds details about calls to the FindByOwner method.
+		FindByOwner []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// OwnerID is the ownerID argument value.
+			OwnerID uuid.UUID
+			// TreeID is the treeID argument value.
+			TreeID uuid.UUID
+			// CaseID is the caseID argument value.
+			CaseID uuid.UUID
+		}
+		// FindReminderCandidates holds details about calls to the FindReminderCandidates method.
+		FindReminderCandidates []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// Now is the now argument value.
+			Now time.Time
+		}
+		// MarkReminded holds details about calls to the MarkReminded method.
+		MarkReminded []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// ID is the id argument value.
+			ID uuid.UUID
+			// At is the at argument value.
+			At time.Time
+		}
+		// Update holds details about calls to the Update method.
+		Update []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// M is the m argument value.
+			M *memo.Memo
+		}
+	}
+	lockAdd                    sync.RWMutex
+	lockComplete               sync.RWMutex
+	lockDelete                 sync.RWMutex
+	lockFindByID               sync.RWMutex
+	lockFindByOwner            sync.RWMutex
+	lockFindReminderCandidates sync.RWMutex
+	lockMarkReminded           sync.RWMutex
+	lockUpdate                 sync.RWMutex
+}
+
+// Add calls AddFunc.
+func (mock *MemoRepositoryMock) Add(ctx context.Context, m *memo.Memo) error {
+	if mock.AddFunc == nil {
+		panic("MemoRepositoryMock.AddFunc: method is nil but MemoRepository.Add was just called")
+	}
+	callInfo := struct {
+		Ctx context.Context
+		M   *memo.Memo
+	}{
+		Ctx: ctx,
+		M:   m,
+	}
+	mock.lockAdd.Lock()
+	mock.calls.Add = append(mock.calls.Add, callInfo)
+	mock.lockAdd.Unlock()
+	return mock.AddFunc(ctx, m)
+}
+
+// AddCalls gets all the calls that were made to Add.
+// Check the length with:
+//
+//	len(mockedMemoRepository.AddCalls())
+func (mock *MemoRepositoryMock) AddCalls() []struct {
+	Ctx context.Context
+	M   *memo.Memo
+} {
+	var calls []struct {
+		Ctx context.Context
+		M   *memo.Memo
+	}
+	mock.lockAdd.RLock()
+	calls = mock.calls.Add
+	mock.lockAdd.RUnlock()
+	return calls
+}
+
+// Complete calls CompleteFunc.
+func (mock *MemoRepositoryMock) Complete(ctx context.Context, m *memo.Memo, done *memo.Done, finished bool) error {
+	if mock.CompleteFunc == nil {
+		panic("MemoRepositoryMock.CompleteFunc: method is nil but MemoRepository.Complete was just called")
+	}
+	callInfo := struct {
+		Ctx      context.Context
+		M        *memo.Memo
+		Done     *memo.Done
+		Finished bool
+	}{
+		Ctx:      ctx,
+		M:        m,
+		Done:     done,
+		Finished: finished,
+	}
+	mock.lockComplete.Lock()
+	mock.calls.Complete = append(mock.calls.Complete, callInfo)
+	mock.lockComplete.Unlock()
+	return mock.CompleteFunc(ctx, m, done, finished)
+}
+
+// CompleteCalls gets all the calls that were made to Complete.
+// Check the length with:
+//
+//	len(mockedMemoRepository.CompleteCalls())
+func (mock *MemoRepositoryMock) CompleteCalls() []struct {
+	Ctx      context.Context
+	M        *memo.Memo
+	Done     *memo.Done
+	Finished bool
+} {
+	var calls []struct {
+		Ctx      context.Context
+		M        *memo.Memo
+		Done     *memo.Done
+		Finished bool
+	}
+	mock.lockComplete.RLock()
+	calls = mock.calls.Complete
+	mock.lockComplete.RUnlock()
+	return calls
+}
+
+// Delete calls DeleteFunc.
+func (mock *MemoRepositoryMock) Delete(ctx context.Context, id uuid.UUID) error {
+	if mock.DeleteFunc == nil {
+		panic("MemoRepositoryMock.DeleteFunc: method is nil but MemoRepository.Delete was just called")
+	}
+	callInfo := struct {
+		Ctx context.Context
+		ID  uuid.UUID
+	}{
+		Ctx: ctx,
+		ID:  id,
+	}
+	mock.lockDelete.Lock()
+	mock.calls.Delete = append(mock.calls.Delete, callInfo)
+	mock.lockDelete.Unlock()
+	return mock.DeleteFunc(ctx, id)
+}
+
+// DeleteCalls gets all the calls that were made to Delete.
+// Check the length with:
+//
+//	len(mockedMemoRepository.DeleteCalls())
+func (mock *MemoRepositoryMock) DeleteCalls() []struct {
+	Ctx context.Context
+	ID  uuid.UUID
+} {
+	var calls []struct {
+		Ctx context.Context
+		ID  uuid.UUID
+	}
+	mock.lockDelete.RLock()
+	calls = mock.calls.Delete
+	mock.lockDelete.RUnlock()
+	return calls
+}
+
+// FindByID calls FindByIDFunc.
+func (mock *MemoRepositoryMock) FindByID(ctx context.Context, id uuid.UUID) (*memo.Memo, error) {
+	if mock.FindByIDFunc == nil {
+		panic("MemoRepositoryMock.FindByIDFunc: method is nil but MemoRepository.FindByID was just called")
+	}
+	callInfo := struct {
+		Ctx context.Context
+		ID  uuid.UUID
+	}{
+		Ctx: ctx,
+		ID:  id,
+	}
+	mock.lockFindByID.Lock()
+	mock.calls.FindByID = append(mock.calls.FindByID, callInfo)
+	mock.lockFindByID.Unlock()
+	return mock.FindByIDFunc(ctx, id)
+}
+
+// FindByIDCalls gets all the calls that were made to FindByID.
+// Check the length with:
+//
+//	len(mockedMemoRepository.FindByIDCalls())
+func (mock *MemoRepositoryMock) FindByIDCalls() []struct {
+	Ctx context.Context
+	ID  uuid.UUID
+} {
+	var calls []struct {
+		Ctx context.Context
+		ID  uuid.UUID
+	}
+	mock.lockFindByID.RLock()
+	calls = mock.calls.FindByID
+	mock.lockFindByID.RUnlock()
+	return calls
+}
+
+// FindByOwner calls FindByOwnerFunc.
+func (mock *MemoRepositoryMock) FindByOwner(ctx context.Context, ownerID uuid.UUID, treeID uuid.UUID, caseID uuid.UUID) ([]*memo.Memo, error) {
+	if mock.FindByOwnerFunc == nil {
+		panic("MemoRepositoryMock.FindByOwnerFunc: method is nil but MemoRepository.FindByOwner was just called")
+	}
+	callInfo := struct {
+		Ctx     context.Context
+		OwnerID uuid.UUID
+		TreeID  uuid.UUID
+		CaseID  uuid.UUID
+	}{
+		Ctx:     ctx,
+		OwnerID: ownerID,
+		TreeID:  treeID,
+		CaseID:  caseID,
+	}
+	mock.lockFindByOwner.Lock()
+	mock.calls.FindByOwner = append(mock.calls.FindByOwner, callInfo)
+	mock.lockFindByOwner.Unlock()
+	return mock.FindByOwnerFunc(ctx, ownerID, treeID, caseID)
+}
+
+// FindByOwnerCalls gets all the calls that were made to FindByOwner.
+// Check the length with:
+//
+//	len(mockedMemoRepository.FindByOwnerCalls())
+func (mock *MemoRepositoryMock) FindByOwnerCalls() []struct {
+	Ctx     context.Context
+	OwnerID uuid.UUID
+	TreeID  uuid.UUID
+	CaseID  uuid.UUID
+} {
+	var calls []struct {
+		Ctx     context.Context
+		OwnerID uuid.UUID
+		TreeID  uuid.UUID
+		CaseID  uuid.UUID
+	}
+	mock.lockFindByOwner.RLock()
+	calls = mock.calls.FindByOwner
+	mock.lockFindByOwner.RUnlock()
+	return calls
+}
+
+// FindReminderCandidates calls FindReminderCandidatesFunc.
+func (mock *MemoRepositoryMock) FindReminderCandidates(ctx context.Context, now time.Time) ([]*memo.Memo, error) {
+	if mock.FindReminderCandidatesFunc == nil {
+		panic("MemoRepositoryMock.FindReminderCandidatesFunc: method is nil but MemoRepository.FindReminderCandidates was just called")
+	}
+	callInfo := struct {
+		Ctx context.Context
+		Now time.Time
+	}{
+		Ctx: ctx,
+		Now: now,
+	}
+	mock.lockFindReminderCandidates.Lock()
+	mock.calls.FindReminderCandidates = append(mock.calls.FindReminderCandidates, callInfo)
+	mock.lockFindReminderCandidates.Unlock()
+	return mock.FindReminderCandidatesFunc(ctx, now)
+}
+
+// FindReminderCandidatesCalls gets all the calls that were made to FindReminderCandidates.
+// Check the length with:
+//
+//	len(mockedMemoRepository.FindReminderCandidatesCalls())
+func (mock *MemoRepositoryMock) FindReminderCandidatesCalls() []struct {
+	Ctx context.Context
+	Now time.Time
+} {
+	var calls []struct {
+		Ctx context.Context
+		Now time.Time
+	}
+	mock.lockFindReminderCandidates.RLock()
+	calls = mock.calls.FindReminderCandidates
+	mock.lockFindReminderCandidates.RUnlock()
+	return calls
+}
+
+// MarkReminded calls MarkRemindedFunc.
+func (mock *MemoRepositoryMock) MarkReminded(ctx context.Context, id uuid.UUID, at time.Time) error {
+	if mock.MarkRemindedFunc == nil {
+		panic("MemoRepositoryMock.MarkRemindedFunc: method is nil but MemoRepository.MarkReminded was just called")
+	}
+	callInfo := struct {
+		Ctx context.Context
+		ID  uuid.UUID
+		At  time.Time
+	}{
+		Ctx: ctx,
+		ID:  id,
+		At:  at,
+	}
+	mock.lockMarkReminded.Lock()
+	mock.calls.MarkReminded = append(mock.calls.MarkReminded, callInfo)
+	mock.lockMarkReminded.Unlock()
+	return mock.MarkRemindedFunc(ctx, id, at)
+}
+
+// MarkRemindedCalls gets all the calls that were made to MarkReminded.
+// Check the length with:
+//
+//	len(mockedMemoRepository.MarkRemindedCalls())
+func (mock *MemoRepositoryMock) MarkRemindedCalls() []struct {
+	Ctx context.Context
+	ID  uuid.UUID
+	At  time.Time
+} {
+	var calls []struct {
+		Ctx context.Context
+		ID  uuid.UUID
+		At  time.Time
+	}
+	mock.lockMarkReminded.RLock()
+	calls = mock.calls.MarkReminded
+	mock.lockMarkReminded.RUnlock()
+	return calls
+}
+
+// Update calls UpdateFunc.
+func (mock *MemoRepositoryMock) Update(ctx context.Context, m *memo.Memo) error {
+	if mock.UpdateFunc == nil {
+		panic("MemoRepositoryMock.UpdateFunc: method is nil but MemoRepository.Update was just called")
+	}
+	callInfo := struct {
+		Ctx context.Context
+		M   *memo.Memo
+	}{
+		Ctx: ctx,
+		M:   m,
+	}
+	mock.lockUpdate.Lock()
+	mock.calls.Update = append(mock.calls.Update, callInfo)
+	mock.lockUpdate.Unlock()
+	return mock.UpdateFunc(ctx, m)
+}
+
+// UpdateCalls gets all the calls that were made to Update.
+// Check the length with:
+//
+//	len(mockedMemoRepository.UpdateCalls())
+func (mock *MemoRepositoryMock) UpdateCalls() []struct {
+	Ctx context.Context
+	M   *memo.Memo
+} {
+	var calls []struct {
+		Ctx context.Context
+		M   *memo.Memo
+	}
+	mock.lockUpdate.RLock()
+	calls = mock.calls.Update
+	mock.lockUpdate.RUnlock()
+	return calls
+}
+
+// Ensure, that DoneMemoRepositoryMock does implement app.DoneMemoRepository.
+// If this is not the case, regenerate this file with moq.
+var _ app.DoneMemoRepository = &DoneMemoRepositoryMock{}
+
+// DoneMemoRepositoryMock is a mock implementation of app.DoneMemoRepository.
+//
+//	func TestSomethingThatUsesDoneMemoRepository(t *testing.T) {
+//
+//		// make and configure a mocked app.DoneMemoRepository
+//		mockedDoneMemoRepository := &DoneMemoRepositoryMock{
+//			DeleteFunc: func(ctx context.Context, id uuid.UUID) error {
+//				panic("mock out the Delete method")
+//			},
+//			FindByIDFunc: func(ctx context.Context, id uuid.UUID) (*memo.Done, error) {
+//				panic("mock out the FindByID method")
+//			},
+//			FindByOwnerFunc: func(ctx context.Context, ownerID uuid.UUID, caseID uuid.UUID, limit int) ([]*memo.Done, error) {
+//				panic("mock out the FindByOwner method")
+//			},
+//		}
+//
+//		// use mockedDoneMemoRepository in code that requires app.DoneMemoRepository
+//		// and then make assertions.
+//
+//	}
+type DoneMemoRepositoryMock struct {
+	// DeleteFunc mocks the Delete method.
+	DeleteFunc func(ctx context.Context, id uuid.UUID) error
+
+	// FindByIDFunc mocks the FindByID method.
+	FindByIDFunc func(ctx context.Context, id uuid.UUID) (*memo.Done, error)
+
+	// FindByOwnerFunc mocks the FindByOwner method.
+	FindByOwnerFunc func(ctx context.Context, ownerID uuid.UUID, caseID uuid.UUID, limit int) ([]*memo.Done, error)
+
+	// calls tracks calls to the methods.
+	calls struct {
+		// Delete holds details about calls to the Delete method.
+		Delete []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// ID is the id argument value.
+			ID uuid.UUID
+		}
+		// FindByID holds details about calls to the FindByID method.
+		FindByID []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// ID is the id argument value.
+			ID uuid.UUID
+		}
+		// FindByOwner holds details about calls to the FindByOwner method.
+		FindByOwner []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// OwnerID is the ownerID argument value.
+			OwnerID uuid.UUID
+			// CaseID is the caseID argument value.
+			CaseID uuid.UUID
+			// Limit is the limit argument value.
+			Limit int
+		}
+	}
+	lockDelete      sync.RWMutex
+	lockFindByID    sync.RWMutex
+	lockFindByOwner sync.RWMutex
+}
+
+// Delete calls DeleteFunc.
+func (mock *DoneMemoRepositoryMock) Delete(ctx context.Context, id uuid.UUID) error {
+	if mock.DeleteFunc == nil {
+		panic("DoneMemoRepositoryMock.DeleteFunc: method is nil but DoneMemoRepository.Delete was just called")
+	}
+	callInfo := struct {
+		Ctx context.Context
+		ID  uuid.UUID
+	}{
+		Ctx: ctx,
+		ID:  id,
+	}
+	mock.lockDelete.Lock()
+	mock.calls.Delete = append(mock.calls.Delete, callInfo)
+	mock.lockDelete.Unlock()
+	return mock.DeleteFunc(ctx, id)
+}
+
+// DeleteCalls gets all the calls that were made to Delete.
+// Check the length with:
+//
+//	len(mockedDoneMemoRepository.DeleteCalls())
+func (mock *DoneMemoRepositoryMock) DeleteCalls() []struct {
+	Ctx context.Context
+	ID  uuid.UUID
+} {
+	var calls []struct {
+		Ctx context.Context
+		ID  uuid.UUID
+	}
+	mock.lockDelete.RLock()
+	calls = mock.calls.Delete
+	mock.lockDelete.RUnlock()
+	return calls
+}
+
+// FindByID calls FindByIDFunc.
+func (mock *DoneMemoRepositoryMock) FindByID(ctx context.Context, id uuid.UUID) (*memo.Done, error) {
+	if mock.FindByIDFunc == nil {
+		panic("DoneMemoRepositoryMock.FindByIDFunc: method is nil but DoneMemoRepository.FindByID was just called")
+	}
+	callInfo := struct {
+		Ctx context.Context
+		ID  uuid.UUID
+	}{
+		Ctx: ctx,
+		ID:  id,
+	}
+	mock.lockFindByID.Lock()
+	mock.calls.FindByID = append(mock.calls.FindByID, callInfo)
+	mock.lockFindByID.Unlock()
+	return mock.FindByIDFunc(ctx, id)
+}
+
+// FindByIDCalls gets all the calls that were made to FindByID.
+// Check the length with:
+//
+//	len(mockedDoneMemoRepository.FindByIDCalls())
+func (mock *DoneMemoRepositoryMock) FindByIDCalls() []struct {
+	Ctx context.Context
+	ID  uuid.UUID
+} {
+	var calls []struct {
+		Ctx context.Context
+		ID  uuid.UUID
+	}
+	mock.lockFindByID.RLock()
+	calls = mock.calls.FindByID
+	mock.lockFindByID.RUnlock()
+	return calls
+}
+
+// FindByOwner calls FindByOwnerFunc.
+func (mock *DoneMemoRepositoryMock) FindByOwner(ctx context.Context, ownerID uuid.UUID, caseID uuid.UUID, limit int) ([]*memo.Done, error) {
+	if mock.FindByOwnerFunc == nil {
+		panic("DoneMemoRepositoryMock.FindByOwnerFunc: method is nil but DoneMemoRepository.FindByOwner was just called")
+	}
+	callInfo := struct {
+		Ctx     context.Context
+		OwnerID uuid.UUID
+		CaseID  uuid.UUID
+		Limit   int
+	}{
+		Ctx:     ctx,
+		OwnerID: ownerID,
+		CaseID:  caseID,
+		Limit:   limit,
+	}
+	mock.lockFindByOwner.Lock()
+	mock.calls.FindByOwner = append(mock.calls.FindByOwner, callInfo)
+	mock.lockFindByOwner.Unlock()
+	return mock.FindByOwnerFunc(ctx, ownerID, caseID, limit)
+}
+
+// FindByOwnerCalls gets all the calls that were made to FindByOwner.
+// Check the length with:
+//
+//	len(mockedDoneMemoRepository.FindByOwnerCalls())
+func (mock *DoneMemoRepositoryMock) FindByOwnerCalls() []struct {
+	Ctx     context.Context
+	OwnerID uuid.UUID
+	CaseID  uuid.UUID
+	Limit   int
+} {
+	var calls []struct {
+		Ctx     context.Context
+		OwnerID uuid.UUID
+		CaseID  uuid.UUID
+		Limit   int
+	}
+	mock.lockFindByOwner.RLock()
+	calls = mock.calls.FindByOwner
+	mock.lockFindByOwner.RUnlock()
 	return calls
 }

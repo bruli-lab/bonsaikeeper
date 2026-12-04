@@ -40,6 +40,7 @@ type calendarEntry struct {
 	Overdue   bool
 	Treatment bool
 	Work      bool
+	Memo      bool
 }
 
 type calendarDay struct {
@@ -152,6 +153,16 @@ func (a *server) calendarEntries(r *http.Request, from, to time.Time, productID 
 }
 
 func calendarEntryOf(localize func(key string, args ...any) string, e *app.CalendarEntry, today string) calendarEntry {
+	if e.MemoID != uuid.Nil {
+		entry := calendarEntry{
+			Label: e.MemoTitle, Species: e.Tree.Name, Planned: e.Planned, Overdue: e.Planned && e.On < today, Memo: true,
+			Href: agendaMemosPath + "#done-reminders",
+		}
+		if e.Planned {
+			entry.Href = memosPath + "/" + e.MemoID.String()
+		}
+		return entry
+	}
 	if e.WorkKind != "" {
 		entry := calendarEntry{
 			Label: localize("works.kind." + e.WorkKind), Species: e.Tree.Name, Planned: e.Planned, Overdue: e.Planned && e.On < today, Work: true,

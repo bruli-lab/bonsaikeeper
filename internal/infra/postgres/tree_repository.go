@@ -118,6 +118,9 @@ func (r *TreeRepository) Update(ctx context.Context, t *tree.Tree) error {
 		if _, err := tx.Exec(ctx, "DELETE FROM planned_work_trees WHERE tree_id = $1", t.ID()); err != nil {
 			return fmt.Errorf("failed to remove the tree from its planned works: %w", err)
 		}
+		if err := removeTreeFromMemos(ctx, tx, t.ID()); err != nil {
+			return err
+		}
 		return deleteEmptyPlans(ctx, tx, t.OwnerID())
 	})
 	if err != nil {
@@ -141,6 +144,9 @@ func (r *TreeRepository) MarkDeleted(ctx context.Context, t *tree.Tree) error {
 		if _, err := tx.Exec(ctx, "DELETE FROM planned_work_trees WHERE tree_id = $1", t.ID()); err != nil {
 			return fmt.Errorf("failed to remove the tree from its planned works: %w", err)
 		}
+		if err := removeTreeFromMemos(ctx, tx, t.ID()); err != nil {
+			return err
+		}
 		return deleteEmptyPlans(ctx, tx, t.OwnerID())
 	})
 	if err != nil {
@@ -154,6 +160,9 @@ func (r *TreeRepository) Delete(ctx context.Context, id uuid.UUID) error {
 	ctx, span := r.tracer.Start(ctx, "TreeRepository.Delete", trace.WithAttributes(attribute.String("tree.id", id.String())))
 	defer span.End()
 	err := pgx.BeginFunc(ctx, r.pool, func(tx pgx.Tx) error {
+		if err := removeTreeFromMemos(ctx, tx, id); err != nil {
+			return err
+		}
 		var ownerID uuid.UUID
 		err := tx.QueryRow(ctx, "DELETE FROM trees WHERE id = $1 RETURNING owner_id", id).Scan(&ownerID)
 		if errors.Is(err, pgx.ErrNoRows) {

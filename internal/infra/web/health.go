@@ -40,6 +40,12 @@ var caseSavedMessages = map[string]string{
 	"postponed":           "schedules.saved.postponed",
 	"paused":              "schedules.saved.paused",
 	"resumed":             "schedules.saved.resumed",
+	savedMemoCreated:      "memos.saved.created",
+	savedMemoUpdated:      "memos.saved.updated",
+	savedMemoDeleted:      "memos.saved.deleted",
+	savedMemoDone:         "memos.saved.done",
+	savedMemoPostponed:    "memos.saved.postponed",
+	savedDoneMemoDelete:   "memos.saved.done_deleted",
 }
 
 var problemSavedMessages = map[string]string{
@@ -351,6 +357,8 @@ type caseDetailData struct {
 	Treatments  []applicationCard
 	Planned     []workCard
 	Works       []workCard
+	Memos       []memoCard
+	DoneMemos   []doneMemoCard
 	Reuse       []app.TreatmentView
 }
 
@@ -732,6 +740,22 @@ func (a *server) caseWorks(r *http.Request, v *app.CaseView, data *caseDetailDat
 	return nil
 }
 
+func (a *server) caseMemos(r *http.Request, v *app.CaseView, data *caseDetailData) error {
+	if v.Open {
+		memos, err := a.listMemos(r, uuid.Nil, v.ID)
+		if err != nil {
+			return err
+		}
+		data.Memos = a.memoCards(r, memos, backCase)
+	}
+	done, err := a.listDoneMemos(r, v.ID, 0)
+	if err != nil {
+		return err
+	}
+	data.DoneMemos = a.doneMemoCards(r, done.Items, backCase)
+	return nil
+}
+
 func (a *server) caseTreatment(r *http.Request, v *app.CaseView, data *caseDetailData) error {
 	if v.Open {
 		steps, err := a.listSchedules(r, &app.ListSchedulesQuery{CaseID: v.ID})
@@ -744,6 +768,9 @@ func (a *server) caseTreatment(r *http.Request, v *app.CaseView, data *caseDetai
 		}
 	}
 	if err := a.caseWorks(r, v, data); err != nil {
+		return err
+	}
+	if err := a.caseMemos(r, v, data); err != nil {
 		return err
 	}
 	applied, err := a.listApplications(r, &app.ListApplicationsQuery{CaseID: v.ID})

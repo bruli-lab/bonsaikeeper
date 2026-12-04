@@ -89,7 +89,7 @@ linters:
       - path: tests/harness/
         linters:
           - gosec
-      - path: internal/infra/web/(web|auth|products|trees|photos|health|schedules|works)\.go
+      - path: internal/infra/web/(web|auth|products|trees|photos|health|schedules|works|memos)\.go
         text: "G124|G710"
         linters:
           - gosec

@@ -13,15 +13,16 @@
         <h2 id="week-title">{{.T "home.week"}} <span class="bk-count">{{$d.WeekCount}}</span></h2>
         <a class="btn btn-sm btn-outline-secondary" href="/schedules"><i class="bi bi-calendar2-check" aria-hidden="true"></i> {{.T "home.agenda"}}</a>
     </div>
-    {{if not (or $d.Week $d.Works)}}<p class="bk-empty">{{.T "home.week_empty"}}</p>{{end}}
+    {{if not $d.Upcoming}}<p class="bk-empty">{{.T "home.week_empty"}}</p>{{end}}
     <ul class="bk-applications">
-        {{range $d.Upcoming}}<li>{{with .Schedule}}{{template "schedule_card" (list $ .)}}{{else}}{{template "work_card" (list $ .Work)}}{{end}}</li>{{end}}
+        {{range $d.Upcoming}}<li>{{with .Schedule}}{{template "schedule_card" (list $ .)}}{{else with .Work}}{{template "work_card" (list $ .)}}{{else}}{{template "memo_card" (list $ .Memo)}}{{end}}</li>{{end}}
     </ul>
 </section>
 <section class="bk-tree-applications bk-home-section" id="calendar" aria-labelledby="calendar-title">
     <div class="bk-section-header">
         <h2 id="calendar-title">{{.T "home.calendar"}}</h2>
         <div class="bk-header-actions">
+            <a class="btn btn-sm btn-outline-secondary" href="/reminders/new?back=home"><i class="bi bi-bell" aria-hidden="true"></i> {{.T "memos.new"}}</a>
             <a class="btn btn-sm btn-outline-secondary" href="/planned-works/new?back=home"><i class="bi bi-scissors" aria-hidden="true"></i> {{.T "works.plan"}}</a>
             <a class="btn btn-sm btn-outline-secondary" href="/schedules/new"><i class="bi bi-plus-lg" aria-hidden="true"></i> {{.T "schedules.new"}}</a>
         </div>

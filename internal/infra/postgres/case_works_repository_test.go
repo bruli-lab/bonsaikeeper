@@ -15,7 +15,7 @@ import (
 
 func TestCaseWorks(t *testing.T) {
 	t.Parallel()
-	t.Run(`Given an open case of a juniper and an olive with planned inspections,
+	t.Run(`Given an open case of a juniper and an olive with planned transplants,
 	when one is done, a tree leaves the case, the case is closed and then deleted,
 	then the done work keeps the case until it is deleted and the plans follow the trees of the open case`, func(t *testing.T) {
 		t.Parallel()
@@ -31,7 +31,7 @@ func TestCaseWorks(t *testing.T) {
 		require.NoError(t, cases.Add(t.Context(), c))
 		inspection := func(treeID, caseID uuid.UUID) *work.Planned {
 			return fixtures.PlannedWorkBuilder{
-				ID: new(uuid.New()), OwnerID: &w.owner, TreeID: &treeID, CaseID: &caseID, Kind: new(work.Inspection), DueOn: new("2027-03-01"),
+				ID: new(uuid.New()), OwnerID: &w.owner, TreeID: &treeID, CaseID: &caseID, Kind: new(work.Transplant), DueOn: new("2027-03-01"),
 			}.Build()
 		}
 		juniper, olive, spare := inspection(w.bigJuniper.ID(), c.ID()), inspection(w.olive1.ID(), c.ID()), inspection(w.bigJuniper.ID(), c.ID())
@@ -46,7 +46,7 @@ func TestCaseWorks(t *testing.T) {
 		found, err := planned.FindByID(t.Context(), juniper.ID())
 		require.NoError(t, err)
 		require.Equal(t, c.ID(), found.CaseID())
-		require.Equal(t, work.Inspection, found.Details().Kind)
+		require.Equal(t, work.Transplant, found.Details().Kind)
 		doneOn := fixtures.WorkDetailsBuilder{On: new("2026-12-01")}.Build().On
 		done, err := found.Do(nil, uuid.New, doneOn, doneOn, fixtures.CreatedAt)
 		require.NoError(t, err)

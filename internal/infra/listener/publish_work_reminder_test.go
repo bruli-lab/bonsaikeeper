@@ -61,11 +61,11 @@ func TestPublishWorkReminder_Listen(t *testing.T) {
 		{
 			name: "a work of a health case without notes",
 			ev: dueWork("ca", func(w *app.WorkView) {
-				w.CaseID, w.Notes, w.Kind = uuid.New(), "", "inspection"
+				w.CaseID, w.Notes, w.Kind = uuid.New(), "", "transplant"
 				w.Trees = w.Trees[:1]
 			}),
 			expected: &listener.Reminder{
-				Topic: "bonsai-pau", Title: "🌱 Inspecció", Body: "**Treball · Cas**  \nArbres: Magraner del balcó\n\n_Planificat per al 05/12/2026_",
+				Topic: "bonsai-pau", Title: "🌱 Trasplantament", Body: "**Treball · Cas**  \nArbres: Magraner del balcó\n\n_Planificat per al 05/12/2026_",
 				PlannedWorkID: dueWorkID,
 			},
 		},

@@ -45,11 +45,17 @@ func TestHandler_AlertBell(t *testing.T) {
 			expected: []string{
 				`class="btn btn-sm btn-outline-secondary bk-bell bk-bell-on" href="/alerts" aria-label="Avisos: 4"`,
 				`<span class="bk-bell-count" aria-hidden="true">4</span>`,
+				`class="bk-nav-item bk-nav-alerts bk-nav-alerts-on" href="/alerts" aria-label="Avisos: 4"`,
+				`<span>Avisos</span><span class="bk-nav-count" aria-hidden="true">4</span>`,
 			},
 		},
 		{
 			name: "no alerts", change: func(*envOptions) {},
-			expected: []string{`class="btn btn-sm btn-outline-secondary bk-bell" href="/alerts" aria-label="Avisos"`}, notExpected: []string{"bk-bell-count"},
+			expected: []string{
+				`class="btn btn-sm btn-outline-secondary bk-bell" href="/alerts" aria-label="Avisos"`,
+				`class="bk-nav-item bk-nav-alerts" href="/alerts" aria-label="Avisos"`,
+			},
+			notExpected: []string{"bk-bell-count", "bk-nav-count"},
 		},
 	}
 	for _, tt := range tests {
@@ -79,6 +85,7 @@ func TestHandler_AlertBell(t *testing.T) {
 		resp := e.get(t, "/login", false)
 
 		require.NotContains(t, resp.Body, "bk-bell")
+		require.NotContains(t, resp.Body, "bk-nav-alerts")
 		require.Empty(t, e.queriesOf(app.CountAlertsQueryName))
 	})
 }

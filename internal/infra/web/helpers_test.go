@@ -15,6 +15,7 @@ import (
 	"github.com/bruli-lab/bonsaiKeeper/internal/app"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/care"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/health"
+	"github.com/bruli-lab/bonsaiKeeper/internal/domain/memo"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/photo"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/product"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/session"
@@ -55,6 +56,8 @@ type envOptions struct {
 	alerts        app.AlertsView
 	alertCount    int
 	templates     []app.WorkTemplateView
+	memos         []app.MemoView
+	doneMemos     []app.DoneMemoView
 }
 
 type env struct {
@@ -334,8 +337,33 @@ func (o *envOptions) answer(query cqs.Query) (any, error) {
 		return o.answerWorks(query)
 	case app.ListAlertsQuery, app.CountAlertsQuery, app.ReadPhotoQuery, app.ListWorkTemplatesQuery, app.FindWorkTemplateQuery:
 		return o.answerOther(query)
+	case app.ListMemosQuery, app.FindMemoQuery, app.ListDoneMemosQuery:
+		return o.answerMemos(query)
 	}
 	return nil, cqs.NewInvalidQueryError("known", query.Name())
+}
+
+func (o *envOptions) answerMemos(query cqs.Query) (any, error) {
+	switch q := query.(type) {
+	case app.FindMemoQuery:
+		return findView(o.memos, q.ID, func(v app.MemoView) uuid.UUID { return v.ID }, memo.ErrNotFound)
+	case app.ListDoneMemosQuery:
+		done := byCase(o.doneMemos, q.CaseID, func(v app.DoneMemoView) uuid.UUID { return v.CaseID })
+		view := app.DoneMemosView{Items: done}
+		if q.Limit > 0 && len(done) > q.Limit {
+			view.Items, view.More = done[:q.Limit], true
+		}
+		return view, nil
+	}
+	q, _ := query.(app.ListMemosQuery)
+	out := []app.MemoView{}
+	found := byCase(o.memos, q.CaseID, func(v app.MemoView) uuid.UUID { return v.CaseID })
+	for i := range found {
+		if q.TreeID == uuid.Nil || slices.ContainsFunc(found[i].Trees, func(t app.NamedRef) bool { return t.ID == q.TreeID }) {
+			out = append(out, found[i])
+		}
+	}
+	return out, nil
 }
 
 func (o *envOptions) answerOther(query cqs.Query) (any, error) {

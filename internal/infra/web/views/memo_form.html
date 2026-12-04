@@ -1,0 +1,80 @@
+{{define "content"}}{{$f := .Data}}{{$in := $f.Input}}
+<div class="bk-care-page bk-care-agenda">
+{{if and $f.Case (eq $f.Back "case")}}<a class="bk-back" href="/health/{{$f.Case.ID}}#reminders"><i class="bi bi-arrow-left" aria-hidden="true"></i> {{.T "works.back_case"}}</a>
+{{else}}<a class="bk-back" href="/schedules?show=reminders"><i class="bi bi-arrow-left" aria-hidden="true"></i> {{.T "works.back_agenda"}}</a>{{end}}
+<section class="bk-page-header">
+    <h1>{{.Title}}</h1>
+    {{with $f.Case}}<p class="bk-product-brand"><i class="bi bi-bandaid" aria-hidden="true"></i> {{$.T "works.for_case"}} <a href="/health/{{.ID}}">{{template "case_problem" (list $ .Diagnosis)}}</a></p>{{end}}
+</section>
+<p class="bk-page-intro">{{.T "memos.form_hint"}}</p>
+{{with $f.Card}}<section class="bk-memo-current" aria-label="{{$.T "memos.current"}}">{{template "memo_card" (list $ .)}}</section>{{end}}
+<section class="bk-panel bk-form-panel">
+    {{template "alert" $f.Error}}
+    <form method="post" action="/reminders/{{with $f.ID}}{{.}}{{else}}new{{end}}" class="bk-form" novalidate>
+        <input type="hidden" name="back" value="{{$f.Back}}">
+        {{if and $f.CaseID (not $f.ID)}}<input type="hidden" name="case" value="{{$f.CaseID}}">{{end}}
+        <div>
+            <label class="form-label" for="title">{{.T "memos.field.title"}}</label>
+            <input type="text" class="form-control" id="title" name="title" value="{{$in.Title}}" maxlength="120" required aria-describedby="title-hint">
+            <div class="form-text" id="title-hint">{{.T "memos.title_hint"}}</div>
+        </div>
+        {{template "repeat_fields" (list . $f.Repeat)}}
+        <fieldset>
+            <legend class="form-label">{{.T "field.trees"}}</legend>
+            {{if $f.Groups}}<div class="bk-tree-groups" data-tree-picker>
+                {{range $f.Groups}}<fieldset class="bk-tree-group">
+                    <legend class="form-check">
+                        <input class="form-check-input" type="checkbox" id="memo-species-{{.SpeciesID}}" data-check-group>
+                        <label class="form-check-label" for="memo-species-{{.SpeciesID}}">{{.Species}}</label>
+                    </legend>
+                    {{range .Trees}}<div class="form-check">
+                        <input class="form-check-input" type="checkbox" name="trees" id="memo-tree-{{.ID}}" value="{{.ID}}"{{if .Checked}} checked{{end}}>
+                        <label class="form-check-label" for="memo-tree-{{.ID}}">{{.Name}}</label>
+                    </div>{{end}}
+                </fieldset>{{end}}
+            </div>{{end}}
+            <p class="form-text">{{if $f.Case}}{{.T "memos.case_trees_hint"}}{{else}}{{.T "memos.trees_hint"}}{{end}}</p>
+        </fieldset>
+        <div>
+            <label class="form-label" for="notes">{{.T "field.notes"}}</label>
+            <textarea class="form-control" id="notes" name="notes" rows="3" maxlength="1000">{{$in.Notes}}</textarea>
+        </div>
+        <button type="submit" class="btn btn-success"><i class="bi bi-check2" aria-hidden="true"></i> {{if $f.ID}}{{.T "works.save"}}{{else}}{{.T "memos.create"}}{{end}}</button>
+    </form>
+</section>
+{{if $f.ID}}
+<section class="bk-panel bk-form-panel bk-work-actions" aria-labelledby="memo-actions-title">
+    <h2 id="memo-actions-title">{{.T "memos.done_title_one"}}</h2>
+    <form method="post" action="/reminders/{{$f.ID}}/done" class="bk-form">
+        <input type="hidden" name="back" value="{{$f.Back}}">
+        <div class="bk-form-row bk-work-done">
+            <div>
+                <label class="form-label" for="done_on">{{.T "works.field.done_on"}}</label>
+                <input type="date" class="form-control" id="done_on" name="done_on" value="{{$f.Today}}" max="{{$f.Today}}" required>
+            </div>
+            <div class="bk-work-done-button">
+                <button type="submit" class="btn btn-success"><i class="bi bi-check2" aria-hidden="true"></i> {{.T "memos.done"}}</button>
+            </div>
+        </div>
+    </form>
+    <p class="form-text">{{.T "memos.done_hint"}}</p>
+    <form method="post" action="/reminders/{{$f.ID}}/postpone" class="bk-form">
+        <input type="hidden" name="back" value="{{$f.Back}}">
+        <div class="bk-form-row bk-work-done">
+            <div>
+                <label class="form-label" for="to">{{.T "memos.field.postpone_to"}}</label>
+                <input type="date" class="form-control" id="to" name="to" value="{{$f.Card.Tomorrow}}" min="{{$f.Today}}" required>
+            </div>
+            <div class="bk-work-done-button">
+                <button type="submit" class="btn btn-outline-secondary"><i class="bi bi-calendar-plus" aria-hidden="true"></i> {{.T "memos.postpone"}}</button>
+            </div>
+        </div>
+    </form>
+</section>
+<form method="post" action="/reminders/{{$f.ID}}/delete" class="bk-danger-zone" data-confirm="{{.T "memos.delete_confirm"}}">
+    <input type="hidden" name="back" value="{{$f.Back}}">
+    <button type="submit" class="btn btn-outline-danger"><i class="bi bi-trash" aria-hidden="true"></i> {{.T "memos.delete"}}</button>
+</form>
+{{end}}
+</div>
+{{end}}

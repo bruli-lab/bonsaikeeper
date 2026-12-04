@@ -107,8 +107,8 @@ func TestTreeWork(t *testing.T) {
 func TestCaseWork(t *testing.T) {
 	t.Parallel()
 	t.Run(`Given a pine with yellow tips in an open case,
-	when the owner plans an inspection from the case, does a second one and closes the case with a third one pending,
-	then the inspections show on the case, the agenda and the tree, the done one stays and closing drops the pending one`, func(t *testing.T) {
+	when the owner plans a transplant from the case, does a second one and closes the case with the first one pending,
+	then the transplants show on the case, the agenda and the tree, the done one stays and closing drops the pending one`, func(t *testing.T) {
 		t.Parallel()
 		app := harness.Start(t, &harness.Options{DatabaseURL: harness.NewDatabase(t, adminURL)})
 		owner := setUpOwner(t, app)
@@ -126,24 +126,24 @@ func TestCaseWork(t *testing.T) {
 		caseURL := app.BaseURL + "/health/" + caseID
 
 		form := owner.Get(t, app.BaseURL+"/planned-works/new?case="+caseID).Body
-		require.Contains(t, form, `<option value="inspection" selected>Inspecció</option>`)
+		require.NotContains(t, form, `value="inspection"`)
 		require.NotContains(t, form, `<option value="`+other+`"`)
 		page = owner.Post(t, app.BaseURL+"/planned-works/new", url.Values{
-			"case": {caseID}, "back": {"case"}, "trees": {other}, "kind": {"inspection"}, "on": {date(90)},
+			"case": {caseID}, "back": {"case"}, "trees": {other}, "kind": {"transplant"}, "on": {date(90)},
 		})
 		require.Equal(t, http.StatusUnprocessableEntity, page.Status)
 		page = owner.Post(t, app.BaseURL+"/planned-works/new", url.Values{
-			"case": {caseID}, "back": {"case"}, "trees": {pine}, "kind": {"inspection"}, "on": {date(90)}, "notes": {"Before the transplant: better or not?"},
+			"case": {caseID}, "back": {"case"}, "trees": {pine}, "kind": {"transplant"}, "on": {date(90)}, "notes": {"Before the transplant: better or not?"},
 		})
 		require.Equal(t, "/health/"+caseID+"?saved=planned", page.Path)
 		require.Contains(t, page.Body, "Before the transplant: better or not?")
 		require.Contains(t, page.Body, "També s&#39;esborraran els treballs planificats del cas (1).")
 		require.Contains(t, owner.Get(t, app.BaseURL+"/trees/"+pine).Body, `<a class="bk-treatment-chip" href="/health/`+caseID+`">`)
 
-		page = owner.Post(t, app.BaseURL+"/planned-works/new", url.Values{"case": {caseID}, "back": {"case"}, "trees": {pine}, "kind": {"inspection"}, "on": {date(0)}})
+		page = owner.Post(t, app.BaseURL+"/planned-works/new", url.Values{"case": {caseID}, "back": {"case"}, "trees": {pine}, "kind": {"transplant"}, "on": {date(0)}})
 		require.Equal(t, "/health/"+caseID+"?saved=planned", page.Path)
 		agenda := owner.Get(t, app.BaseURL+"/schedules").Body
-		require.Contains(t, agenda, "Inspecció")
+		require.Contains(t, agenda, "Trasplantament")
 		today := plannedWorkLink.FindStringSubmatch(page.Body)
 		require.NotNil(t, today)
 		page = owner.Post(t, app.BaseURL+"/planned-works/"+today[1]+"/done", url.Values{"back": {"case"}})
@@ -153,8 +153,8 @@ func TestCaseWork(t *testing.T) {
 
 		page = owner.Post(t, caseURL+"/close", url.Values{"closed_on": {date(0)}, "result-" + pine: {"improved"}})
 		require.Equal(t, "/health/"+caseID+"?saved=closed", page.Path)
-		require.NotContains(t, owner.Get(t, app.BaseURL+"/schedules").Body, "Inspecció")
-		require.Contains(t, owner.Get(t, app.BaseURL+"/applications?what=inspection").Body, "1 registres")
+		require.Nil(t, plannedWorkLink.FindStringSubmatch(owner.Get(t, app.BaseURL+"/schedules").Body))
+		require.Contains(t, owner.Get(t, app.BaseURL+"/applications?what=transplant").Body, "1 registres")
 		require.Contains(t, owner.Get(t, caseURL).Body, `href="/works/`)
 		require.Equal(t, "/health/"+caseID, owner.Get(t, app.BaseURL+"/planned-works/new?case="+caseID).Path)
 	})

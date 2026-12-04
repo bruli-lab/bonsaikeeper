@@ -87,6 +87,9 @@ func alertCardOf(localizer i18n.Localizer, v *app.AlertView, today string) alert
 			name = localizer.T("works.kind." + v.Name)
 			card.Href, card.Action = "/planned-works/"+v.SubjectID.String(), "/planned-works/"+v.SubjectID.String()
 		}
+		if v.Memo {
+			card.Href, card.Action = memosPath+"/"+v.SubjectID.String(), memosPath+"/"+v.SubjectID.String()
+		}
 		card.Text = localizer.T("alerts.task_late", since, name)
 		if v.Since == today {
 			card.Text = localizer.T("alerts.task_today", name)

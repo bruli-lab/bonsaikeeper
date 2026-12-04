@@ -45,12 +45,26 @@ type CalendarEntry struct {
 	WorkID        uuid.UUID
 	WorkKind      string
 	Tree          NamedRef
+	MemoID        uuid.UUID
+	MemoTitle     string
+}
+
+func (e *CalendarEntry) rank() int {
+	switch {
+	case e.MemoID != uuid.Nil:
+		return 2
+	case e.WorkKind != "":
+		return 1
+	}
+	return 0
 }
 
 type AgendaCalendar struct {
 	reader  scheduleReader
 	works   WorkRepository
 	planned PlannedWorkRepository
+	memos   MemoRepository
+	done    DoneMemoRepository
 	tracer  trace.Tracer
 }
 
@@ -94,6 +108,11 @@ func (c *AgendaCalendar) Handle(ctx context.Context, query cqs.Query) (any, erro
 			return nil, recordError(span, err)
 		}
 		entries = append(entries, workEntries...)
+		memoEntries, err := c.memoEntries(ctx, q.OwnerID, from, to)
+		if err != nil {
+			return nil, recordError(span, err)
+		}
+		entries = append(entries, memoEntries...)
 	}
 	names.sortEntries(entries)
 	span.SetAttributes(attribute.Int("entries.count", len(entries)))
@@ -127,13 +146,49 @@ func (c *AgendaCalendar) workEntries(ctx context.Context, ownerID uuid.UUID, fro
 		if v.On < from.String() || v.On > to.String() {
 			continue
 		}
-		ref := NamedRef{Name: v.TreeNames()}
-		if len(v.Trees) == 1 {
-			ref.ID = v.Trees[0].ID
-		}
-		entries = append(entries, CalendarEntry{On: v.On, Planned: v.Planned, WorkID: v.ID, WorkKind: v.Kind, Tree: ref})
+		entries = append(entries, CalendarEntry{On: v.On, Planned: v.Planned, WorkID: v.ID, WorkKind: v.Kind, Tree: treesRef(v.Trees)})
 	}
 	return entries, nil
+}
+
+func (c *AgendaCalendar) memoEntries(ctx context.Context, ownerID uuid.UUID, from, to care.Date) ([]CalendarEntry, error) {
+	memos, err := c.memos.FindByOwner(ctx, ownerID, uuid.Nil, uuid.Nil)
+	if err != nil {
+		return nil, err
+	}
+	done, err := c.done.FindByOwner(ctx, ownerID, uuid.Nil, 0)
+	if err != nil {
+		return nil, err
+	}
+	names, err := treeNames(ctx, c.reader.names.trees, ownerID)
+	if err != nil {
+		return nil, err
+	}
+	var entries []CalendarEntry
+	for _, m := range memos {
+		v := memoViewOf(m, names)
+		for _, on := range m.Occurrences(to, maxCalendarOccurrences) {
+			if !on.Before(from) {
+				entries = append(entries, CalendarEntry{On: on.String(), Planned: true, MemoID: m.ID(), MemoTitle: v.Title, CaseID: v.CaseID, Tree: treesRef(v.Trees)})
+			}
+		}
+	}
+	for _, d := range done {
+		if d.DoneOn().Before(from) || d.DoneOn().After(to) {
+			continue
+		}
+		v := doneMemoViewOf(d, names)
+		entries = append(entries, CalendarEntry{On: v.DoneOn, MemoID: d.ID(), MemoTitle: v.Title, CaseID: v.CaseID, Tree: treesRef(v.Trees)})
+	}
+	return entries, nil
+}
+
+func treesRef(trees []NamedRef) NamedRef {
+	ref := NamedRef{Name: joinNames(trees)}
+	if len(trees) == 1 {
+		ref.ID = trees[0].ID
+	}
+	return ref
 }
 
 func calendarRange(fromValue, toValue string) (from, to care.Date, err error) {
@@ -181,11 +236,10 @@ func (n *applicationNames) sortEntries(entries []CalendarEntry) {
 				return 1
 			}
 			return -1
-		case (a.WorkKind == "") != (b.WorkKind == ""):
-			if a.WorkKind == "" {
-				return -1
-			}
-			return 1
+		case a.rank() != b.rank():
+			return a.rank() - b.rank()
+		case a.MemoID != uuid.Nil:
+			return n.collator.CompareString(a.MemoTitle, b.MemoTitle)
 		case a.WorkKind != "":
 			return n.collator.CompareString(a.Tree.Name, b.Tree.Name)
 		}
@@ -195,12 +249,12 @@ func (n *applicationNames) sortEntries(entries []CalendarEntry) {
 
 func NewAgendaCalendar(
 	speciesRepo SpeciesRepository, products ProductRepository, trees TreeRepository, applications ApplicationRepository, schedules ScheduleRepository,
-	works WorkRepository, planned PlannedWorkRepository, tracer trace.Tracer,
+	works WorkRepository, planned PlannedWorkRepository, memos MemoRepository, done DoneMemoRepository, tracer trace.Tracer,
 ) *AgendaCalendar {
 	return &AgendaCalendar{
 		reader: scheduleReader{
 			names: applicationReader{species: speciesRepo, products: products, trees: trees, applications: applications}, schedules: schedules,
 		},
-		works: works, planned: planned, tracer: tracer,
+		works: works, planned: planned, memos: memos, done: done, tracer: tracer,
 	}
 }

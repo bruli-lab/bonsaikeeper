@@ -25,6 +25,7 @@ type Kind string
 type Task struct {
 	ID    uuid.UUID
 	Work  bool
+	Memo  bool
 	Label string
 	Trees string
 	DueOn care.Date
@@ -83,6 +84,7 @@ type Alert struct {
 	Kind      Kind
 	SubjectID uuid.UUID
 	Work      bool
+	Memo      bool
 	Name      string
 	Detail    string
 	Count     int
@@ -97,7 +99,7 @@ func Find(f *Facts, today care.Date, th Thresholds) []Alert {
 	var out []Alert
 	for _, t := range f.Tasks {
 		if !t.DueOn.After(today) {
-			out = append(out, Alert{Kind: TaskDue, SubjectID: t.ID, Work: t.Work, Name: t.Label, Detail: t.Trees, Since: t.DueOn})
+			out = append(out, Alert{Kind: TaskDue, SubjectID: t.ID, Work: t.Work, Memo: t.Memo, Name: t.Label, Detail: t.Trees, Since: t.DueOn})
 		}
 	}
 	for _, c := range f.Cases {

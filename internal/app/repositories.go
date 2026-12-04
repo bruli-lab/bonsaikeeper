@@ -8,6 +8,7 @@ import (
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/alert"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/care"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/health"
+	"github.com/bruli-lab/bonsaiKeeper/internal/domain/memo"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/photo"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/product"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/session"
@@ -18,7 +19,7 @@ import (
 	"github.com/google/uuid"
 )
 
-//go:generate go tool moq -out repositories_mock_test.go -pkg app_test . UserRepository SessionRepository PasswordHasher SpeciesRepository ProductRepository TreeRepository PhotoRepository PhotoStorage ImageProcessor ApplicationRepository ScheduleRepository ProblemRepository CaseRepository WorkRepository PlannedWorkRepository AlertFactsReader DismissedAlertRepository WorkTemplateRepository
+//go:generate go tool moq -out repositories_mock_test.go -pkg app_test . UserRepository SessionRepository PasswordHasher SpeciesRepository ProductRepository TreeRepository PhotoRepository PhotoStorage ImageProcessor ApplicationRepository ScheduleRepository ProblemRepository CaseRepository WorkRepository PlannedWorkRepository AlertFactsReader DismissedAlertRepository WorkTemplateRepository MemoRepository DoneMemoRepository
 
 type UserRepository interface {
 	Count(ctx context.Context) (int, error)
@@ -181,4 +182,21 @@ type WorkTemplateRepository interface {
 	FindAll(ctx context.Context) ([]*work.Template, error)
 	FindDeclined(ctx context.Context, ownerID, treeID uuid.UUID) ([]uuid.UUID, error)
 	Decline(ctx context.Context, ownerID, treeID uuid.UUID, templateIDs []uuid.UUID, at time.Time) error
+}
+
+type MemoRepository interface {
+	FindByID(ctx context.Context, id uuid.UUID) (*memo.Memo, error)
+	FindByOwner(ctx context.Context, ownerID, treeID, caseID uuid.UUID) ([]*memo.Memo, error)
+	Add(ctx context.Context, m *memo.Memo) error
+	Update(ctx context.Context, m *memo.Memo) error
+	Delete(ctx context.Context, id uuid.UUID) error
+	Complete(ctx context.Context, m *memo.Memo, done *memo.Done, finished bool) error
+	FindReminderCandidates(ctx context.Context, now time.Time) ([]*memo.Memo, error)
+	MarkReminded(ctx context.Context, id uuid.UUID, at time.Time) error
+}
+
+type DoneMemoRepository interface {
+	FindByID(ctx context.Context, id uuid.UUID) (*memo.Done, error)
+	FindByOwner(ctx context.Context, ownerID, caseID uuid.UUID, limit int) ([]*memo.Done, error)
+	Delete(ctx context.Context, id uuid.UUID) error
 }

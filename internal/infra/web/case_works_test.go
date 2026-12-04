@@ -12,29 +12,29 @@ import (
 )
 
 var (
-	plannedInspection = app.WorkView{
-		ID: uuid.MustParse("5c5c5c5c-0000-4000-8000-000000000010"), Trees: []app.NamedRef{pomegranateRef}, CaseID: openCase.ID, Kind: "inspection", On: "2027-03-01",
+	plannedCaseWork = app.WorkView{
+		ID: uuid.MustParse("5c5c5c5c-0000-4000-8000-000000000010"), Trees: []app.NamedRef{pomegranateRef}, CaseID: openCase.ID, Kind: "maintenance_pruning", On: "2027-03-01",
 		Notes: "Are the tips still yellow?", Planned: true,
 	}
-	doneInspection = app.WorkView{
-		ID: uuid.MustParse("5c5c5c5c-0000-4000-8000-000000000011"), Trees: []app.NamedRef{pomegranateRef}, CaseID: openCase.ID, Kind: "inspection", On: "2026-11-20",
+	doneCaseWork = app.WorkView{
+		ID: uuid.MustParse("5c5c5c5c-0000-4000-8000-000000000011"), Trees: []app.NamedRef{pomegranateRef}, CaseID: openCase.ID, Kind: "maintenance_pruning", On: "2026-11-20",
 	}
 )
 
 func withCaseWorks(o *envOptions) {
 	withWorks(o)
 	withHealth(o)
-	o.works = append(o.works, doneInspection)
-	o.planned = append(o.planned, plannedInspection)
+	o.works = append(o.works, doneCaseWork)
+	o.planned = append(o.planned, plannedCaseWork)
 }
 
-func inspectionForm(caseID string) url.Values {
-	return url.Values{"case": {caseID}, "back": {"case"}, "trees": {balconyPomegranate.ID.String()}, "kind": {"inspection"}, "on": {"2027-03-01"}}
+func caseWorkForm(caseID string) url.Values {
+	return url.Values{"case": {caseID}, "back": {"case"}, "trees": {balconyPomegranate.ID.String()}, "kind": {"maintenance_pruning"}, "on": {"2027-03-01"}}
 }
 
 func TestHandler_CaseWorks(t *testing.T) {
 	t.Parallel()
-	t.Run(`Given an open case with a planned inspection and one done,
+	t.Run(`Given an open case with a planned work and one done,
 	when its page is requested,
 	then it lists only the works of the case and offers to plan and log one`, func(t *testing.T) {
 		t.Parallel()
@@ -45,15 +45,15 @@ func TestHandler_CaseWorks(t *testing.T) {
 		require.Contains(t, resp.Body, `id="works"`)
 		require.Contains(t, resp.Body, `href="/planned-works/new?case=`+openCase.ID.String()+`"`)
 		require.Contains(t, resp.Body, `href="/works/new?case=`+openCase.ID.String()+`"`)
-		require.Contains(t, resp.Body, `href="/planned-works/`+plannedInspection.ID.String()+`?back=case">Inspecció</a>`)
-		require.Contains(t, resp.Body, `href="/works/`+doneInspection.ID.String()+`?back=case">Inspecció</a>`)
+		require.Contains(t, resp.Body, `href="/planned-works/`+plannedCaseWork.ID.String()+`?back=case">Poda de manteniment</a>`)
+		require.Contains(t, resp.Body, `href="/works/`+doneCaseWork.ID.String()+`?back=case">Poda de manteniment</a>`)
 		require.NotContains(t, resp.Body, plannedPruning.ID.String())
 		require.NotContains(t, resp.Body, doneTransplant.ID.String())
 		require.Contains(t, resp.Body, "També s&#39;esborraran els treballs planificats del cas (1).")
 		require.NotContains(t, resp.Body, `<a class="bk-treatment-chip" href="/health/`+openCase.ID.String()+`">`)
 	})
 
-	t.Run(`Given a planned inspection of a case,
+	t.Run(`Given a planned work of a case,
 	when the agenda is requested,
 	then its card carries the chip to the case`, func(t *testing.T) {
 		t.Parallel()
@@ -97,7 +97,7 @@ func TestHandler_NewCaseWorkForm(t *testing.T) {
 			}
 			require.Contains(t, resp.Body, `<input type="hidden" name="case" value="`+openCase.ID.String()+`">`)
 			require.Contains(t, resp.Body, `<input type="hidden" name="back" value="case">`)
-			require.Contains(t, resp.Body, `<option value="inspection" selected>Inspecció</option>`)
+			require.Contains(t, resp.Body, `<option value="" selected disabled>`)
 			require.Contains(t, resp.Body, `value="`+balconyPomegranate.ID.String()+`" checked>`)
 			require.NotContains(t, resp.Body, `value="`+deadPine.ID.String()+`"`)
 			require.Contains(t, resp.Body, `href="/health/`+openCase.ID.String()+`#works"`)
@@ -113,8 +113,8 @@ func TestHandler_CreateCaseWork(t *testing.T) {
 		cmdName          string
 		expectedLocation string
 	}{
-		{name: "a planned inspection", path: "/planned-works/new", cmdName: app.PlanWorkCmdName, expectedLocation: "?saved=planned#works"},
-		{name: "an inspection done", path: "/works/new", cmdName: app.LogWorkCmdName, expectedLocation: "?saved=work_logged#works"},
+		{name: "a planned work", path: "/planned-works/new", cmdName: app.PlanWorkCmdName, expectedLocation: "?saved=planned#works"},
+		{name: "a work done", path: "/works/new", cmdName: app.LogWorkCmdName, expectedLocation: "?saved=work_logged#works"},
 	}
 	for _, tt := range tests {
 		t.Run(`Given `+tt.name+` for a case,
@@ -123,14 +123,14 @@ func TestHandler_CreateCaseWork(t *testing.T) {
 			t.Parallel()
 			e := newEnv(t, withCaseWorks)
 
-			resp := e.post(t, tt.path, inspectionForm(openCase.ID.String()), true)
+			resp := e.post(t, tt.path, caseWorkForm(openCase.ID.String()), true)
 
 			require.Equal(t, http.StatusSeeOther, resp.StatusCode)
 			require.Equal(t, "/health/"+openCase.ID.String()+tt.expectedLocation, resp.Header.Get("Location"))
 			switch cmd := e.commandsOf(tt.cmdName)[0].(type) {
 			case app.PlanWorkCmd:
 				require.Equal(t, openCase.ID, cmd.CaseID)
-				require.Equal(t, "inspection", cmd.Input.Kind)
+				require.Equal(t, "maintenance_pruning", cmd.Input.Kind)
 			case app.LogWorkCmd:
 				require.Equal(t, openCase.ID, cmd.CaseID)
 			default:
@@ -152,7 +152,7 @@ func TestHandler_CreateCaseWork(t *testing.T) {
 	}
 	for _, tt := range errTests {
 		t.Run(`Given `+tt.name+`,
-		when a planned inspection is submitted,
+		when a planned work is submitted,
 		then it answers as expected`, func(t *testing.T) {
 			t.Parallel()
 			e := newEnv(t, func(o *envOptions) {
@@ -160,7 +160,7 @@ func TestHandler_CreateCaseWork(t *testing.T) {
 				o.commandErrs[app.PlanWorkCmdName] = tt.err
 			})
 
-			resp := e.post(t, "/planned-works/new", inspectionForm(openCase.ID.String()), true)
+			resp := e.post(t, "/planned-works/new", caseWorkForm(openCase.ID.String()), true)
 
 			require.Equal(t, tt.expectedStatus, resp.StatusCode)
 			require.Equal(t, tt.expectedLocation, resp.Header.Get("Location"))
@@ -168,13 +168,13 @@ func TestHandler_CreateCaseWork(t *testing.T) {
 		})
 	}
 
-	t.Run(`Given a planned inspection of a case,
+	t.Run(`Given a planned work of a case,
 	when it is done from the case page,
 	then it goes back to the works of the case`, func(t *testing.T) {
 		t.Parallel()
 		e := newEnv(t, withCaseWorks)
 
-		resp := e.post(t, "/planned-works/"+plannedInspection.ID.String()+"/done", url.Values{"back": {"case"}}, true)
+		resp := e.post(t, "/planned-works/"+plannedCaseWork.ID.String()+"/done", url.Values{"back": {"case"}}, true)
 
 		require.Equal(t, http.StatusSeeOther, resp.StatusCode)
 		require.Equal(t, "/health/"+openCase.ID.String()+"?saved=work_done#works", resp.Header.Get("Location"))

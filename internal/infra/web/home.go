@@ -17,6 +17,7 @@ type homeData struct {
 	Saved     string
 	Week      []scheduleCard
 	Works     []workCard
+	Memos     []memoCard
 	WeekCount int
 	Upcoming  []upcomingEntry
 	Calendar  *calendarMonthData
@@ -59,7 +60,12 @@ func (a *server) home(w http.ResponseWriter, r *http.Request) {
 		a.fail(w, r, "Error listing planned works", err)
 		return
 	}
-	a.homeWorks(r, data, planned)
+	memos, err := a.listMemos(r, uuid.Nil, uuid.Nil)
+	if err != nil {
+		a.fail(w, r, "Error listing reminders", err)
+		return
+	}
+	a.homeWorks(r, data, planned, memos)
 	month := calendarMonth(r.URL.Query().Get("month"), userToday(r))
 	if data.Calendar, err = a.calendarMonth(r, month, uuid.Nil, homeCalendarHref); err != nil {
 		a.fail(w, r, "Error building the calendar", err)
@@ -115,7 +121,7 @@ func weekLimit(today string) string {
 	return today
 }
 
-func (a *server) homeWorks(r *http.Request, data *homeData, planned []app.WorkView) {
+func (a *server) homeWorks(r *http.Request, data *homeData, planned []app.WorkView, memos []app.MemoView) {
 	today := userToday(r)
 	limit := weekLimit(today)
 	week := make([]app.WorkView, 0, len(planned))
@@ -129,6 +135,17 @@ func (a *server) homeWorks(r *http.Request, data *homeData, planned []app.WorkVi
 		}
 	}
 	data.Works = a.workCards(r, week, backHome)
-	data.WeekCount = len(data.Week) + len(data.Works)
-	data.Upcoming = mergeUpcoming(data.Week, data.Works)
+	memoWeek := make([]app.MemoView, 0, len(memos))
+	for i := range memos {
+		if memos[i].DueOn > limit {
+			continue
+		}
+		memoWeek = append(memoWeek, memos[i])
+		if memos[i].DueOn <= today {
+			data.Due++
+		}
+	}
+	data.Memos = a.memoCards(r, memoWeek, backHome)
+	data.WeekCount = len(data.Week) + len(data.Works) + len(data.Memos)
+	data.Upcoming = mergeUpcoming(data.Week, data.Works, data.Memos)
 }

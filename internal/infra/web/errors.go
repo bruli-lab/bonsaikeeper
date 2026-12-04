@@ -6,6 +6,7 @@ import (
 
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/care"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/health"
+	"github.com/bruli-lab/bonsaiKeeper/internal/domain/memo"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/photo"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/product"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/species"
@@ -107,6 +108,14 @@ var formErrors = []struct {
 	{err: work.ErrInvalidNotes, key: "error.work.notes"},
 	{err: work.ErrMissingNotes, key: "error.work.missing_notes"},
 	{err: work.ErrTemplateNotForTree, key: "error.work.template_species"},
+	{err: memo.ErrInvalidTitle, key: "error.memo.title"},
+	{err: memo.ErrInvalidNotes, key: "error.memo.notes"},
+	{err: memo.ErrInvalidTree, key: "error.work.tree"},
+	{err: memo.ErrInactiveTree, key: "error.work.inactive_tree"},
+	{err: memo.ErrInvalidDueOn, key: "error.memo.due_on"},
+	{err: memo.ErrInvalidDoneOn, key: "error.work.done_on"},
+	{err: memo.ErrNoCaseTrees, key: "error.memo.case_trees"},
+	{err: care.ErrReminderOutdated, key: "error.memo.outdated"},
 	{err: photo.ErrInvalidImage, key: "error.photo.invalid"},
 	{err: photo.ErrUnsupportedFormat, key: "error.photo.format"},
 	{err: photo.ErrInvalidCaption, key: "error.photo.caption"},

@@ -37,8 +37,9 @@ func TestAgendaCalendar_Handle(t *testing.T) {
 		{
 			name: "applications and schedules in the range", query: month,
 			expectedEntries: []string{
-				"2026-11-20 done Calci", "2026-11-28 planned Calci", "2026-11-28 planned transplant Ullastre del balcó",
-				"2026-11-30 done Sabó potàssic + Calci", "2026-11-30 done maintenance_pruning Savina gran", "2026-12-02 planned Sabó potàssic",
+				"2026-11-20 done Calci", "2026-11-25 done memo Look at the roots Ullastre del balcó", "2026-11-28 planned Calci",
+				"2026-11-28 planned transplant Ullastre del balcó", "2026-11-30 done Sabó potàssic + Calci", "2026-11-30 done maintenance_pruning Savina gran",
+				"2026-12-01 planned memo Look at the roots Ullastre del balcó", "2026-12-02 planned Sabó potàssic",
 				"2026-12-04 planned Sabó potàssic", "2026-12-12 planned Calci", "2026-12-18 planned Sabó potàssic",
 			},
 		},
@@ -49,8 +50,9 @@ func TestAgendaCalendar_Handle(t *testing.T) {
 		{
 			name: "a range that starts after the first application", query: lateStart,
 			expectedEntries: []string{
-				"2026-11-28 planned Calci", "2026-11-28 planned transplant Ullastre del balcó", "2026-11-30 done Sabó potàssic + Calci",
-				"2026-11-30 done maintenance_pruning Savina gran", "2026-12-02 planned Sabó potàssic", "2026-12-04 planned Sabó potàssic",
+				"2026-11-25 done memo Look at the roots Ullastre del balcó", "2026-11-28 planned Calci", "2026-11-28 planned transplant Ullastre del balcó",
+				"2026-11-30 done Sabó potàssic + Calci", "2026-11-30 done maintenance_pruning Savina gran",
+				"2026-12-01 planned memo Look at the roots Ullastre del balcó", "2026-12-02 planned Sabó potàssic", "2026-12-04 planned Sabó potàssic",
 				"2026-12-12 planned Calci", "2026-12-18 planned Sabó potàssic",
 			},
 		},
@@ -67,9 +69,10 @@ func TestAgendaCalendar_Handle(t *testing.T) {
 			}
 			deps := newCareDeps(&tt.errs.careErrs)
 			works := newWorkDeps(&tt.workErrs)
+			memos := newMemoDeps(&memoErrs{list: tt.workErrs.list})
 
 			result, err := app.NewAgendaCalendar(
-				deps.species, deps.products, works.trees, deps.applications, newScheduleRepo(&tt.errs), works.works, works.planned, tracer(),
+				deps.species, deps.products, works.trees, deps.applications, newScheduleRepo(&tt.errs), works.works, works.planned, memos.memos, memos.done, tracer(),
 			).Handle(t.Context(), query)
 
 			if tt.expectedErr != nil {
@@ -84,6 +87,10 @@ func TestAgendaCalendar_Handle(t *testing.T) {
 				kind := "done"
 				if e.Planned {
 					kind = "planned"
+				}
+				if e.MemoID != uuid.Nil {
+					got = append(got, e.On+" "+kind+" memo "+e.MemoTitle+" "+e.Tree.Name)
+					continue
 				}
 				if e.WorkKind != "" {
 					require.NotEqual(t, uuid.Nil, e.WorkID)
