@@ -73,3 +73,42 @@ func TestUsualWorks(t *testing.T) {
 		require.Contains(t, owner.Get(t, app.BaseURL+"/applications?what=maintenance_pruning").Body, "2 registres")
 	})
 }
+
+func TestUsualWorksAlert(t *testing.T) {
+	t.Parallel()
+	t.Run(`Given a Japanese black pine and a juniper,
+	when the owner follows the usual works alerts, plans the Mekiri for the pine and says no to the rest and to the juniper,
+	then the usual works alerts go away, the Mekiri is due today and the tree page still lets plan the works said no to`, func(t *testing.T) {
+		t.Parallel()
+		app := harness.Start(t, &harness.Options{DatabaseURL: harness.NewDatabase(t, adminURL)})
+		owner := setUpOwner(t, app)
+		form := owner.Get(t, app.BaseURL+"/trees/new").Body
+		pine := addTree(t, owner, app, "Pi gran", speciesOption(t, form, "Pi negre japonès"), "active")
+		juniper := addTree(t, owner, app, "Savina", speciesOption(t, form, "Savina pudenta"), "active")
+		on := today(t).Format(time.DateOnly)
+
+		alerts := owner.Get(t, app.BaseURL+"/alerts").Body
+		require.Contains(t, alerts, `href="/trees/`+pine+`/usual-works">Pi gran té feines habituals per planificar (3)</a>`)
+		require.Contains(t, alerts, `href="/trees/`+juniper+`/usual-works">Savina té feines habituals per planificar (1)</a>`)
+
+		page := owner.Get(t, app.BaseURL+"/trees/"+pine+"/usual-works").Body
+		require.Contains(t, page, "Planifica les marcades")
+		mekiri := "14000000-0000-4000-8000-000000000001"
+		answer := url.Values{
+			"offered": {mekiri, "14000000-0000-4000-8000-000000000002", hanukiTemplate}, "plan": {mekiri}, "on-" + mekiri: {on}, "answer": {"plan"},
+		}
+		done := owner.Post(t, app.BaseURL+"/trees/"+pine+"/usual-works/answer", answer)
+		require.Equal(t, "/trees/"+pine+"?saved=usual_answered", done.Path)
+		require.Contains(t, done.Body, "Planificada per al ")
+		require.Contains(t, done.Body, "Vas dir que no a aquesta feina.")
+		require.Contains(t, owner.Get(t, app.BaseURL+"/trees/"+pine+"/usual-works").Body, "No queda cap feina habitual per planificar")
+
+		done = owner.Post(t, app.BaseURL+"/trees/"+juniper+"/usual-works/answer", url.Values{
+			"offered": {"14000000-0000-4000-8000-000000000008"}, "plan": {"14000000-0000-4000-8000-000000000008"}, "answer": {"decline"},
+		})
+		require.Equal(t, "/trees/"+juniper+"?saved=usual_declined", done.Path)
+		alerts = owner.Get(t, app.BaseURL+"/alerts").Body
+		require.NotContains(t, alerts, "feines habituals per planificar")
+		require.Contains(t, alerts, "Avui toca: Descandelat")
+	})
+}

@@ -93,6 +93,52 @@ func TestWorkTemplateRepository(t *testing.T) {
 	})
 }
 
+func TestWorkTemplateRepository_Declines(t *testing.T) {
+	t.Parallel()
+	t.Run(`Given a Kotobuki pine and a juniper of an owner,
+	when the pine gets a plan from a template and says no to another,
+	then the usual works alert counts only the templates neither planned nor declined for each tree`, func(t *testing.T) {
+		t.Parallel()
+		w := newCareWorld(t)
+		templates := postgres.NewWorkTemplateRepository(w.pool, tracer())
+		planned := postgres.NewPlannedWorkRepository(w.pool, tracer())
+		allSpecies, err := postgres.NewSpeciesRepository(w.pool, tracer()).FindAll(t.Context())
+		require.NoError(t, err)
+		kotobuki := findByScientificName(t, allSpecies, "Pinus thunbergii 'Kotobuki'").ID()
+		pine := fixtures.TreeBuilder{ID: new(uuid.New()), OwnerID: &w.owner, SpeciesID: &kotobuki, Name: new("Pi")}.Build()
+		require.NoError(t, postgres.NewTreeRepository(w.pool, tracer()).Add(t.Context(), pine))
+		all, err := templates.FindAll(t.Context())
+		require.NoError(t, err)
+		mekiri, mekaki := all[slicesIndex(all, "Mekiri")].ID(), all[slicesIndex(all, "Mekaki")].ID()
+		facts := postgres.NewAlertRepository(w.pool, tracer())
+		count := func() map[string]int {
+			f, err := facts.Facts(t.Context(), w.owner, fixtures.WorkDetailsBuilder{On: new("2026-12-04")}.Build().On, "ca")
+			require.NoError(t, err)
+			out := map[string]int{}
+			for _, u := range f.UsualWorks {
+				out[u.Tree] = u.Count
+			}
+			return out
+		}
+		require.Equal(t, map[string]int{"Pi": 3, "Savina gran": 1}, count())
+
+		plan := fixtures.PlannedWorkBuilder{
+			ID: new(uuid.New()), OwnerID: &w.owner, TreeID: new(pine.ID()), DueOn: new("2027-06-30"), Yearly: new("2027-06-30"), TemplateID: &mekiri,
+		}.Build()
+		require.NoError(t, planned.Add(t.Context(), plan))
+		require.NoError(t, templates.Decline(t.Context(), w.owner, pine.ID(), []uuid.UUID{mekaki}, fixtures.CreatedAt))
+		require.NoError(t, templates.Decline(t.Context(), w.owner, pine.ID(), []uuid.UUID{mekaki}, fixtures.CreatedAt))
+
+		require.Equal(t, map[string]int{"Pi": 1, "Savina gran": 1}, count())
+		declined, err := templates.FindDeclined(t.Context(), w.owner, pine.ID())
+		require.NoError(t, err)
+		require.Equal(t, []uuid.UUID{mekaki}, declined)
+		none, err := templates.FindDeclined(t.Context(), w.owner, w.bigJuniper.ID())
+		require.NoError(t, err)
+		require.Empty(t, none)
+	})
+}
+
 func slicesIndex(all []*work.Template, name string) int {
 	for i, tmpl := range all {
 		if tmpl.Data().NameCa == name {

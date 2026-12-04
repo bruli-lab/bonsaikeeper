@@ -825,7 +825,7 @@
   "schedules.empty_works": "No tens cap treball planificat. Planifica'n un, per exemple el proper trasplantament.",
   "works.kind.layering": "Acodo",
   "alerts.title": "Avisos",
-  "alerts.intro": "El que demana la teva atenció: les feines del dia i les que tens pendents, el filferro que fa temps que hi és, els casos sense seguiment i els arbres que fa temps que no toques. Cada avís surt una sola vegada: si l'amagues, no torna fins que la situació canviï. Amagar-lo no toca la tasca.",
+  "alerts.intro": "El que demana la teva atenció: les feines del dia i les que tens pendents, el filferro que fa temps que hi és, els casos sense seguiment, els arbres que fa temps que no toques i les feines habituals que encara no has planificat. Cada avís surt una sola vegada: si l'amagues, no torna fins que la situació canviï. Amagar-lo no toca la tasca.",
   "alerts.empty": "No tens cap avís. Tot al dia!",
   "alerts.bell_count": "Avisos: %d",
   "alerts.dismiss": "Amaga-ho",
@@ -857,5 +857,16 @@
   "works.yearly": "Cada any",
   "works.yearly_hint": "Quan tots els arbres l'hagin fet, es tornarà a planificar el mateix dia de l'any que ve.",
   "works.done_this_year": "Ja fet aquest any:",
-  "error.work.template_species": "Aquesta feina habitual no és per a l'espècie de l'arbre."
+  "error.work.template_species": "Aquesta feina habitual no és per a l'espècie de l'arbre.",
+  "trees.saved.usual_answered": "Fet: les feines marcades s'han planificat i les altres no et tornaran a sortir.",
+  "trees.saved.usual_declined": "D'acord: aquestes feines habituals no et tornaran a sortir. Les pots planificar igualment des d'aquí.",
+  "usual.page_title": "Feines habituals",
+  "usual.back": "Torna a %s",
+  "usual.page_intro": "Aquest arbre té feines habituals que encara no has planificat. Marca les que vulguis fer, tria'n el dia i es repetiran cada any.",
+  "usual.unticked_hint": "Les que no marquis no et tornaran a sortir com a avís. Sempre les podràs planificar des de la fitxa de l'arbre.",
+  "usual.plan_ticked": "Planifica les marcades",
+  "usual.decline": "No, gràcies",
+  "usual.none_left": "No queda cap feina habitual per planificar: ja les tens totes planificades o les has descartades.",
+  "usual.declined": "Vas dir que no a aquesta feina. La pots planificar igualment.",
+  "alerts.usual_works": "%s té feines habituals per planificar (%d)"
 }

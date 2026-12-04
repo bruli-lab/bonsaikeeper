@@ -47,7 +47,11 @@ func newTemplateDeps(errs *workErrs, plans ...*work.Planned) templateDeps {
 		}
 		return fixtures.SpeciesBuilder{ID: &id, ScientificName: &name}.Build(), nil
 	}}
-	deps.templates = &WorkTemplateRepositoryMock{FindAllFunc: func(context.Context) ([]*work.Template, error) { return templates, nil }}
+	deps.templates = &WorkTemplateRepositoryMock{
+		FindAllFunc:      func(context.Context) ([]*work.Template, error) { return templates, nil },
+		FindDeclinedFunc: func(context.Context, uuid.UUID, uuid.UUID) ([]uuid.UUID, error) { return errs.declined, nil },
+		DeclineFunc:      func(context.Context, uuid.UUID, uuid.UUID, []uuid.UUID, time.Time) error { return errs.write },
+	}
 	return deps
 }
 
@@ -109,6 +113,14 @@ func TestListWorkTemplates_Handle(t *testing.T) {
 			expected: []app.WorkTemplateView{func() app.WorkTemplateView {
 				v := base
 				v.PlanID, v.PlannedOn, v.Done = plannedID, "2028-06-15", true
+				return v
+			}()},
+		},
+		{
+			name: "a juniper that said no", query: app.ListWorkTemplatesQuery{TreeID: bigJuniper}, errs: workErrs{declined: []uuid.UUID{thinningID}},
+			expected: []app.WorkTemplateView{func() app.WorkTemplateView {
+				v := base
+				v.Declined = true
 				return v
 			}()},
 		},
@@ -268,6 +280,82 @@ func TestFindWorkTemplate_Handle(t *testing.T) {
 			require.True(t, ok)
 			require.Equal(t, tt.expected, v.Name)
 			require.Empty(t, v.Suggested)
+		})
+	}
+}
+
+func TestAnswerUsualWorks_Handle(t *testing.T) {
+	t.Parallel()
+	plan := []app.UsualWorkChoice{{TemplateID: thinningID, On: "2027-06-01"}}
+	tests := []struct {
+		name            string
+		cmd             cqs.Command
+		plans           []*work.Planned
+		errs            workErrs
+		expectedErr     error
+		expectedAdded   int
+		expectedUpdated int
+		expectedDecline []uuid.UUID
+	}{
+		{name: "an invalid command", cmd: otherCmd{}, expectedErr: cqs.InvalidCommandError{}},
+		{name: "an unknown template", cmd: app.AnswerUsualWorksCmd{TreeID: bigJuniper, Decline: []uuid.UUID{uuid.New()}}, expectedErr: work.ErrTemplateNotFound},
+		{
+			name: "a template of another species", cmd: app.AnswerUsualWorksCmd{TreeID: bigJuniper, Decline: []uuid.UUID{mekiriID}},
+			expectedErr: work.ErrTemplateNotForTree,
+		},
+		{name: "a sold tree", cmd: app.AnswerUsualWorksCmd{TreeID: soldJuniper, Plan: plan}, expectedErr: work.ErrInactiveTree},
+		{
+			name: "a past date", cmd: app.AnswerUsualWorksCmd{TreeID: bigJuniper, Plan: []app.UsualWorkChoice{{TemplateID: thinningID, On: "2026-01-01"}}},
+			expectedErr: work.ErrInvalidDueOn,
+		},
+		{name: "a failing write", cmd: app.AnswerUsualWorksCmd{TreeID: bigJuniper, Plan: plan}, errs: workErrs{write: errTest}, expectedErr: errTest},
+		{name: "the thinning planned", cmd: app.AnswerUsualWorksCmd{TreeID: bigJuniper, Plan: plan}, expectedAdded: 1},
+		{
+			name: "the thinning joining the plan of another juniper", cmd: app.AnswerUsualWorksCmd{TreeID: bigJuniper, Plan: plan},
+			plans: []*work.Planned{thinningPlan([]uuid.UUID{smallJuniper}, nil)}, expectedUpdated: 1,
+		},
+		{
+			name: "no, thanks", cmd: app.AnswerUsualWorksCmd{TreeID: bigJuniper, Decline: []uuid.UUID{thinningID}},
+			expectedDecline: []uuid.UUID{thinningID},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(`Given `+tt.name+`,
+		when Handle method is called,
+		then it returns the expected result`, func(t *testing.T) {
+			t.Parallel()
+			deps := newTemplateDeps(&tt.errs, tt.plans...)
+			cmd := tt.cmd
+			if c, ok := cmd.(app.AnswerUsualWorksCmd); ok {
+				c.OwnerID, c.At = careOwnerID, now
+				cmd = c
+			}
+
+			_, err := app.NewAnswerUsualWorks(deps.users, deps.trees, deps.species, deps.planned, deps.templates, tracer()).Handle(t.Context(), cmd)
+
+			if tt.expectedErr != nil {
+				requireError(t, tt.expectedErr, err)
+				return
+			}
+			require.NoError(t, err)
+			require.Len(t, deps.planned.AddCalls(), tt.expectedAdded)
+			require.Len(t, deps.planned.UpdateCalls(), tt.expectedUpdated)
+			for _, c := range deps.planned.AddCalls() {
+				require.True(t, c.P.IsYearly())
+				require.Equal(t, thinningID, c.P.TemplateID())
+				require.Equal(t, []uuid.UUID{bigJuniper}, c.P.TreeIDs())
+			}
+			for _, c := range deps.planned.UpdateCalls() {
+				require.ElementsMatch(t, []uuid.UUID{bigJuniper, smallJuniper}, c.P.TreeIDs())
+			}
+			if tt.expectedDecline == nil {
+				require.Empty(t, deps.templates.DeclineCalls())
+				return
+			}
+			call := deps.templates.DeclineCalls()[0]
+			require.Equal(t, careOwnerID, call.OwnerID)
+			require.Equal(t, bigJuniper, call.TreeID)
+			require.Equal(t, tt.expectedDecline, call.TemplateIDs)
 		})
 	}
 }

@@ -113,7 +113,8 @@
                 <p class="bk-usual-head"><strong>{{.Name}}</strong> <span class="bk-product-meta">{{.Range}} · {{$.T (print "works.kind." .Kind)}}</span></p>
                 <details class="bk-usual-how"><summary>{{$.T "usual.how"}}</summary><p class="bk-multiline">{{.Description}}</p></details>
                 {{if .PlannedOn}}<p class="bk-usual-status"><i class="bi bi-arrow-repeat" aria-hidden="true"></i> {{if .Done}}{{$.T "usual.done" .PlannedOn}}{{else}}{{$.T "usual.planned" .PlannedOn}}{{end}} <a href="/planned-works/{{.PlanID}}?back=tree:{{$t.ID}}">{{$.T "usual.open"}}</a></p>
-                {{else}}<form method="post" action="/trees/{{$t.ID}}/usual-works" class="bk-usual-form">
+                {{else}}{{if .Declined}}<p class="form-text bk-usual-status">{{$.T "usual.declined"}}</p>{{end}}
+                <form method="post" action="/trees/{{$t.ID}}/usual-works" class="bk-usual-form">
                     <input type="hidden" name="template" value="{{.ID}}">
                     {{if .JoinOn}}<input type="hidden" name="on" value="{{.Suggested}}">
                     <p class="form-text">{{$.T "usual.join" .JoinOn}}</p>

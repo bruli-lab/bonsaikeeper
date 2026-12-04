@@ -5144,8 +5144,14 @@ var _ app.WorkTemplateRepository = &WorkTemplateRepositoryMock{}
 //
 //		// make and configure a mocked app.WorkTemplateRepository
 //		mockedWorkTemplateRepository := &WorkTemplateRepositoryMock{
+//			DeclineFunc: func(ctx context.Context, ownerID uuid.UUID, treeID uuid.UUID, templateIDs []uuid.UUID, at time.Time) error {
+//				panic("mock out the Decline method")
+//			},
 //			FindAllFunc: func(ctx context.Context) ([]*work.Template, error) {
 //				panic("mock out the FindAll method")
+//			},
+//			FindDeclinedFunc: func(ctx context.Context, ownerID uuid.UUID, treeID uuid.UUID) ([]uuid.UUID, error) {
+//				panic("mock out the FindDeclined method")
 //			},
 //		}
 //
@@ -5154,18 +5160,96 @@ var _ app.WorkTemplateRepository = &WorkTemplateRepositoryMock{}
 //
 //	}
 type WorkTemplateRepositoryMock struct {
+	// DeclineFunc mocks the Decline method.
+	DeclineFunc func(ctx context.Context, ownerID uuid.UUID, treeID uuid.UUID, templateIDs []uuid.UUID, at time.Time) error
+
 	// FindAllFunc mocks the FindAll method.
 	FindAllFunc func(ctx context.Context) ([]*work.Template, error)
 
+	// FindDeclinedFunc mocks the FindDeclined method.
+	FindDeclinedFunc func(ctx context.Context, ownerID uuid.UUID, treeID uuid.UUID) ([]uuid.UUID, error)
+
 	// calls tracks calls to the methods.
 	calls struct {
+		// Decline holds details about calls to the Decline method.
+		Decline []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// OwnerID is the ownerID argument value.
+			OwnerID uuid.UUID
+			// TreeID is the treeID argument value.
+			TreeID uuid.UUID
+			// TemplateIDs is the templateIDs argument value.
+			TemplateIDs []uuid.UUID
+			// At is the at argument value.
+			At time.Time
+		}
 		// FindAll holds details about calls to the FindAll method.
 		FindAll []struct {
 			// Ctx is the ctx argument value.
 			Ctx context.Context
 		}
+		// FindDeclined holds details about calls to the FindDeclined method.
+		FindDeclined []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// OwnerID is the ownerID argument value.
+			OwnerID uuid.UUID
+			// TreeID is the treeID argument value.
+			TreeID uuid.UUID
+		}
 	}
-	lockFindAll sync.RWMutex
+	lockDecline      sync.RWMutex
+	lockFindAll      sync.RWMutex
+	lockFindDeclined sync.RWMutex
+}
+
+// Decline calls DeclineFunc.
+func (mock *WorkTemplateRepositoryMock) Decline(ctx context.Context, ownerID uuid.UUID, treeID uuid.UUID, templateIDs []uuid.UUID, at time.Time) error {
+	if mock.DeclineFunc == nil {
+		panic("WorkTemplateRepositoryMock.DeclineFunc: method is nil but WorkTemplateRepository.Decline was just called")
+	}
+	callInfo := struct {
+		Ctx         context.Context
+		OwnerID     uuid.UUID
+		TreeID      uuid.UUID
+		TemplateIDs []uuid.UUID
+		At          time.Time
+	}{
+		Ctx:         ctx,
+		OwnerID:     ownerID,
+		TreeID:      treeID,
+		TemplateIDs: templateIDs,
+		At:          at,
+	}
+	mock.lockDecline.Lock()
+	mock.calls.Decline = append(mock.calls.Decline, callInfo)
+	mock.lockDecline.Unlock()
+	return mock.DeclineFunc(ctx, ownerID, treeID, templateIDs, at)
+}
+
+// DeclineCalls gets all the calls that were made to Decline.
+// Check the length with:
+//
+//	len(mockedWorkTemplateRepository.DeclineCalls())
+func (mock *WorkTemplateRepositoryMock) DeclineCalls() []struct {
+	Ctx         context.Context
+	OwnerID     uuid.UUID
+	TreeID      uuid.UUID
+	TemplateIDs []uuid.UUID
+	At          time.Time
+} {
+	var calls []struct {
+		Ctx         context.Context
+		OwnerID     uuid.UUID
+		TreeID      uuid.UUID
+		TemplateIDs []uuid.UUID
+		At          time.Time
+	}
+	mock.lockDecline.RLock()
+	calls = mock.calls.Decline
+	mock.lockDecline.RUnlock()
+	return calls
 }
 
 // FindAll calls FindAllFunc.
@@ -5197,5 +5281,45 @@ func (mock *WorkTemplateRepositoryMock) FindAllCalls() []struct {
 	mock.lockFindAll.RLock()
 	calls = mock.calls.FindAll
 	mock.lockFindAll.RUnlock()
+	return calls
+}
+
+// FindDeclined calls FindDeclinedFunc.
+func (mock *WorkTemplateRepositoryMock) FindDeclined(ctx context.Context, ownerID uuid.UUID, treeID uuid.UUID) ([]uuid.UUID, error) {
+	if mock.FindDeclinedFunc == nil {
+		panic("WorkTemplateRepositoryMock.FindDeclinedFunc: method is nil but WorkTemplateRepository.FindDeclined was just called")
+	}
+	callInfo := struct {
+		Ctx     context.Context
+		OwnerID uuid.UUID
+		TreeID  uuid.UUID
+	}{
+		Ctx:     ctx,
+		OwnerID: ownerID,
+		TreeID:  treeID,
+	}
+	mock.lockFindDeclined.Lock()
+	mock.calls.FindDeclined = append(mock.calls.FindDeclined, callInfo)
+	mock.lockFindDeclined.Unlock()
+	return mock.FindDeclinedFunc(ctx, ownerID, treeID)
+}
+
+// FindDeclinedCalls gets all the calls that were made to FindDeclined.
+// Check the length with:
+//
+//	len(mockedWorkTemplateRepository.FindDeclinedCalls())
+func (mock *WorkTemplateRepositoryMock) FindDeclinedCalls() []struct {
+	Ctx     context.Context
+	OwnerID uuid.UUID
+	TreeID  uuid.UUID
+} {
+	var calls []struct {
+		Ctx     context.Context
+		OwnerID uuid.UUID
+		TreeID  uuid.UUID
+	}
+	mock.lockFindDeclined.RLock()
+	calls = mock.calls.FindDeclined
+	mock.lockFindDeclined.RUnlock()
 	return calls
 }

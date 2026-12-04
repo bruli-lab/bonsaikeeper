@@ -15,9 +15,10 @@ const (
 	WireOn        Kind = "wire_on"
 	TreeForgotten Kind = "tree_forgotten"
 	TreeNoPhoto   Kind = "tree_no_photo"
+	UsualWorks    Kind = "usual_works"
 )
 
-var order = []Kind{TaskDue, CaseQuiet, CaseIdle, WireOn, TreeForgotten, TreeNoPhoto}
+var order = []Kind{TaskDue, CaseQuiet, CaseIdle, WireOn, TreeForgotten, TreeNoPhoto, UsualWorks}
 
 type Kind string
 
@@ -52,11 +53,19 @@ type TreeActivity struct {
 	LastPhoto care.Date
 }
 
+type UsualWorksToPlan struct {
+	TreeID uuid.UUID
+	Tree   string
+	Since  care.Date
+	Count  int
+}
+
 type Facts struct {
-	Tasks   []Task
-	Wirings []Wiring
-	Cases   []OpenCase
-	Trees   []TreeActivity
+	Tasks      []Task
+	Wirings    []Wiring
+	Cases      []OpenCase
+	Trees      []TreeActivity
+	UsualWorks []UsualWorksToPlan
 }
 
 type Thresholds struct {
@@ -76,6 +85,7 @@ type Alert struct {
 	Work      bool
 	Name      string
 	Detail    string
+	Count     int
 	Since     care.Date
 }
 
@@ -109,6 +119,11 @@ func Find(f *Facts, today care.Date, th Thresholds) []Alert {
 		}
 		if since := latest(t.Since, t.LastPhoto); reached(addMonths(since, th.TreeNoPhotoMonths), today) {
 			out = append(out, Alert{Kind: TreeNoPhoto, SubjectID: t.ID, Name: t.Name, Since: since})
+		}
+	}
+	for _, u := range f.UsualWorks {
+		if u.Count > 0 {
+			out = append(out, Alert{Kind: UsualWorks, SubjectID: u.TreeID, Name: u.Tree, Count: u.Count, Since: u.Since})
 		}
 	}
 	slices.SortStableFunc(out, func(a, b Alert) int {

@@ -22,6 +22,7 @@ type WorkTemplateView struct {
 	PlannedOn   string
 	Done        bool
 	JoinOn      string
+	Declined    bool
 }
 
 func workTemplateViewOf(t *work.Template, locale string, today care.Date) WorkTemplateView {

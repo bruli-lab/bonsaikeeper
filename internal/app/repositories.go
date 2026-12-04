@@ -179,4 +179,6 @@ type DismissedAlertRepository interface {
 
 type WorkTemplateRepository interface {
 	FindAll(ctx context.Context) ([]*work.Template, error)
+	FindDeclined(ctx context.Context, ownerID, treeID uuid.UUID) ([]uuid.UUID, error)
+	Decline(ctx context.Context, ownerID, treeID uuid.UUID, templateIDs []uuid.UUID, at time.Time) error
 }

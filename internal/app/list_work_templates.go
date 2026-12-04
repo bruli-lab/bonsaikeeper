@@ -2,9 +2,11 @@ package app
 
 import (
 	"context"
+	"slices"
 	"time"
 
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/care"
+	"github.com/bruli-lab/bonsaiKeeper/internal/domain/work"
 	"github.com/bruli-lab/go-core/cqs"
 	"github.com/google/uuid"
 	"go.opentelemetry.io/otel/attribute"
@@ -66,23 +68,18 @@ func (l *ListWorkTemplates) Handle(ctx context.Context, query cqs.Query) (any, e
 	if err != nil {
 		return nil, recordError(span, err)
 	}
+	declined, err := l.templates.FindDeclined(ctx, q.OwnerID, t.ID())
+	if err != nil {
+		return nil, recordError(span, err)
+	}
 	views := make([]WorkTemplateView, 0, len(all))
 	for _, tmpl := range all {
 		if !tmpl.Matches(s.Details().ScientificName.String()) {
 			continue
 		}
 		v := workTemplateViewOf(tmpl, q.Locale, care.DateOf(now))
-		p := templatePlan(planned, tmpl.ID())
-		if p != nil && !p.Includes(t.ID()) {
-			v.JoinOn = p.DueOn().String()
-		}
-		if p != nil && p.Includes(t.ID()) {
-			v.PlanID, v.PlannedOn = p.ID(), p.DueOn().String()
-			if !p.IsPending(t.ID()) {
-				v.Done = true
-				v.PlannedOn = p.Yearly().AddYears(1).String()
-			}
-		}
+		v.Declined = slices.Contains(declined, tmpl.ID())
+		v.withPlan(templatePlan(planned, tmpl.ID()), t.ID())
 		views = append(views, v)
 	}
 	span.SetAttributes(attribute.Int("work_templates.count", len(views)))
@@ -95,4 +92,16 @@ func NewListWorkTemplates(
 	tracer trace.Tracer,
 ) *ListWorkTemplates {
 	return &ListWorkTemplates{users: users, trees: trees, species: species, planned: planned, templates: templates, tracer: tracer}
+}
+
+func (v *WorkTemplateView) withPlan(p *work.Planned, treeID uuid.UUID) {
+	switch {
+	case p == nil:
+	case !p.Includes(treeID):
+		v.JoinOn = p.DueOn().String()
+	case p.IsPending(treeID):
+		v.PlanID, v.PlannedOn = p.ID(), p.DueOn().String()
+	default:
+		v.PlanID, v.PlannedOn, v.Done = p.ID(), p.Yearly().AddYears(1).String(), true
+	}
 }

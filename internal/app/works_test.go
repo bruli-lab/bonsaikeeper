@@ -39,6 +39,7 @@ type workErrs struct {
 	user, trees, find, write, list error
 	owner                          uuid.UUID
 	dueOn                          string
+	declined                       []uuid.UUID
 }
 
 type workDeps struct {

@@ -2400,3 +2400,13 @@ div.bk-species {
 .bk-yearly-chip {
     margin-left: .25rem;
 }
+
+.bk-usual-answer .bk-usual-list {
+    margin-top: 0;
+}
+
+.bk-usual-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem;
+}

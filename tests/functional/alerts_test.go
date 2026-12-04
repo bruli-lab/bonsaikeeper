@@ -25,6 +25,10 @@ func TestAlerts(t *testing.T) {
 		day := today(t)
 		date := func(days int) string { return day.AddDate(0, 0, days).Format(time.DateOnly) }
 		wiredOn := day.AddDate(0, -4, 0)
+		require.Contains(t, owner.Get(t, app.BaseURL+"/trees").Body, `<span class="bk-bell-count" aria-hidden="true">1</span>`)
+		owner.Post(t, app.BaseURL+"/trees/"+bigJuniper+"/usual-works/answer", url.Values{
+			"offered": {"14000000-0000-4000-8000-000000000008"}, "answer": {"decline"},
+		})
 
 		require.NotContains(t, owner.Get(t, app.BaseURL+"/trees").Body, "bk-bell-count")
 		owner.Post(t, app.BaseURL+"/planned-works/new", url.Values{"trees": {bigJuniper}, "kind": {"pinching"}, "on": {date(0)}})

@@ -32,6 +32,7 @@ var alertIcons = map[string]string{
 	"wire_on":        "bi-bezier2",
 	"tree_forgotten": "bi-hourglass-split",
 	"tree_no_photo":  "bi-camera",
+	"usual_works":    "bi-arrow-repeat",
 }
 
 type alertCard struct {
@@ -99,6 +100,9 @@ func alertCardOf(localizer i18n.Localizer, v *app.AlertView, today string) alert
 		if v.Kind == "case_quiet" {
 			card.Href += "#observations"
 		}
+	case "usual_works":
+		card.Text = localizer.T("alerts.usual_works", name, v.Count)
+		card.Href = treesPath + "/" + v.SubjectID.String() + "/usual-works"
 	case "wire_on":
 		card.Text = localizer.T("alerts.wire_on", name, since)
 		card.Href = "/works/new?tree=" + v.SubjectID.String() + "&kind=wiring_off"

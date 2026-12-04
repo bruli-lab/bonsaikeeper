@@ -20,6 +20,7 @@ type AlertView struct {
 	Work        bool
 	Name        string
 	Detail      string
+	Count       int
 	Since       string
 	Days        int
 }
@@ -79,7 +80,7 @@ func (f *foundAlerts) view() AlertsView {
 	for i := range f.all {
 		a := &f.all[i]
 		v := AlertView{
-			Kind: string(a.Kind), Fingerprint: a.Fingerprint(), SubjectID: a.SubjectID, Work: a.Work, Name: a.Name, Detail: a.Detail,
+			Kind: string(a.Kind), Fingerprint: a.Fingerprint(), SubjectID: a.SubjectID, Work: a.Work, Name: a.Name, Detail: a.Detail, Count: a.Count,
 			Since: a.Since.String(), Days: int(f.today.Time().Sub(a.Since.Time()).Hours() / 24),
 		}
 		if f.hidden[v.Fingerprint] {

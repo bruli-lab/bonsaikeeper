@@ -825,7 +825,7 @@
   "schedules.empty_works": "You have no planned works. Plan one, such as the next transplant.",
   "works.kind.layering": "Layering",
   "alerts.title": "Alerts",
-  "alerts.intro": "What needs your attention: today's tasks and the ones still pending, wire left on for a long time, cases without follow-up and trees you have not touched for a while. Each alert shows only once: if you hide it, it does not come back until the situation changes. Hiding it does not touch the task.",
+  "alerts.intro": "What needs your attention: today's tasks and the ones still pending, wire left on for a long time, cases without follow-up, trees you have not touched for a while and the usual works you have not planned yet. Each alert shows only once: if you hide it, it does not come back until the situation changes. Hiding it does not touch the task.",
   "alerts.empty": "You have no alerts. All up to date!",
   "alerts.bell_count": "Alerts: %d",
   "alerts.dismiss": "Hide",
@@ -857,5 +857,16 @@
   "works.yearly": "Every year",
   "works.yearly_hint": "When every tree has done it, it is planned again on the same day next year.",
   "works.done_this_year": "Already done this year:",
-  "error.work.template_species": "This usual work is not for the species of the tree."
+  "error.work.template_species": "This usual work is not for the species of the tree.",
+  "trees.saved.usual_answered": "Done: the ticked works are planned and the others will not be offered again.",
+  "trees.saved.usual_declined": "OK: these usual works will not be offered again. You can still plan them from here.",
+  "usual.page_title": "Usual works",
+  "usual.back": "Back to %s",
+  "usual.page_intro": "This tree has usual works you have not planned yet. Tick the ones you want to do, pick the day and they will repeat every year.",
+  "usual.unticked_hint": "The ones you leave unticked will not be offered again as an alert. You can always plan them from the tree page.",
+  "usual.plan_ticked": "Plan the ticked ones",
+  "usual.decline": "No, thanks",
+  "usual.none_left": "There are no usual works left to plan: they are all planned or you said no to them.",
+  "usual.declined": "You said no to this work. You can still plan it.",
+  "alerts.usual_works": "%s has usual works to plan (%d)"
 }

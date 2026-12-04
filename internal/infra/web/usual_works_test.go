@@ -186,3 +186,148 @@ func TestHandler_YearlyPlannedWork(t *testing.T) {
 		})
 	}
 }
+
+func TestHandler_UsualWorksAlert(t *testing.T) {
+	t.Parallel()
+	t.Run(`Given an alert of usual works to plan,
+	when the alerts page is requested,
+	then it links to the usual works page of the tree`, func(t *testing.T) {
+		t.Parallel()
+		e := newEnv(t, func(o *envOptions) {
+			o.alerts = app.AlertsView{Today: "2026-12-04", Active: []app.AlertView{{
+				Kind: "usual_works", Fingerprint: "usual_works:t", SubjectID: balconyPomegranate.ID, Name: "Magraner del balcó", Count: 2, Since: "2026-12-01",
+			}}}
+		})
+
+		resp := e.get(t, "/alerts", true)
+
+		require.Equal(t, http.StatusOK, resp.StatusCode)
+		require.Contains(t, resp.Body, `href="/trees/`+balconyPomegranate.ID.String()+`/usual-works">Magraner del balcó té feines habituals per planificar (2)</a>`)
+		require.Contains(t, resp.Body, "bi-arrow-repeat")
+	})
+}
+
+func TestHandler_UsualWorksPage(t *testing.T) {
+	t.Parallel()
+	declined := app.WorkTemplateView{ID: uuid.New(), Name: "Mekiri", Kind: "candle_removal", FromMonth: 6, FromDay: 15, ToMonth: 7, ToDay: 15, Declined: true}
+	joining := app.WorkTemplateView{
+		ID: uuid.New(), Name: "Mekaki", Kind: "pinching", FromMonth: 9, FromDay: 1, ToMonth: 10, ToDay: 31, Suggested: "2027-09-30", JoinOn: "2027-09-15",
+	}
+	tests := []struct {
+		name        string
+		templates   []app.WorkTemplateView
+		path        string
+		status      int
+		expected    []string
+		notExpected []string
+	}{
+		{
+			name: "templates to plan, planned and declined", templates: []app.WorkTemplateView{defoliation, shoots, declined, joining},
+			path: "/trees/" + balconyPomegranate.ID.String() + "/usual-works", status: http.StatusOK,
+			expected: []string{
+				"Feines habituals de Magraner del balcó", `<form method="post" action="/trees/` + balconyPomegranate.ID.String() + `/usual-works/answer"`,
+				`name="plan" value="` + defoliation.ID.String() + `" id="plan-` + defoliation.ID.String() + `" checked>`,
+				`name="on-` + defoliation.ID.String() + `" value="2027-06-25">`, `<input type="hidden" name="on-` + joining.ID.String() + `" value="2027-09-30">`,
+				"Ja la tens planificada per a altres arbres el 15/09/2027", "Planifica les marcades", "No, gràcies",
+			},
+			notExpected: []string{"Retall de brots", "Mekiri"},
+		},
+		{
+			name: "nothing left to plan", templates: []app.WorkTemplateView{shoots, declined},
+			path: "/trees/" + balconyPomegranate.ID.String() + "/usual-works", status: http.StatusOK,
+			expected: []string{"No queda cap feina habitual per planificar"}, notExpected: []string{"usual-works/answer"},
+		},
+		{name: "a dead tree", path: "/trees/" + deadPine.ID.String() + "/usual-works", status: http.StatusSeeOther},
+		{name: "an unknown tree", path: "/trees/" + uuid.NewString() + "/usual-works", status: http.StatusNotFound},
+	}
+	for _, tt := range tests {
+		t.Run(`Given `+tt.name+`,
+		when the usual works page is requested,
+		then it shows the expected content`, func(t *testing.T) {
+			t.Parallel()
+			e := newEnv(t, func(o *envOptions) {
+				withTrees(o)
+				o.templates = tt.templates
+			})
+
+			resp := e.get(t, tt.path, true)
+
+			require.Equal(t, tt.status, resp.StatusCode)
+			for _, want := range tt.expected {
+				require.Contains(t, resp.Body, want)
+			}
+			for _, unwanted := range tt.notExpected {
+				require.NotContains(t, resp.Body, unwanted)
+			}
+		})
+	}
+}
+
+func TestHandler_AnswerUsualWorks(t *testing.T) {
+	t.Parallel()
+	tree := "/trees/" + balconyPomegranate.ID.String()
+	other := uuid.New()
+	offered := url.Values{"offered": {defoliation.ID.String(), other.String()}, "on-" + defoliation.ID.String(): {"2027-06-25"}}
+	with := func(extra url.Values) url.Values {
+		form := url.Values{}
+		for k, v := range offered {
+			form[k] = v
+		}
+		for k, v := range extra {
+			form[k] = v
+		}
+		return form
+	}
+	tests := []struct {
+		name             string
+		form             url.Values
+		err              error
+		expectedStatus   int
+		expectedLocation string
+		expectedCmd      *app.AnswerUsualWorksCmd
+	}{
+		{
+			name: "one ticked and one not", form: with(url.Values{"plan": {defoliation.ID.String()}, "answer": {"plan"}}),
+			expectedStatus: http.StatusSeeOther, expectedLocation: tree + "?saved=usual_answered#usual-works",
+			expectedCmd: &app.AnswerUsualWorksCmd{
+				TreeID: balconyPomegranate.ID, Plan: []app.UsualWorkChoice{{TemplateID: defoliation.ID, On: "2027-06-25"}}, Decline: []uuid.UUID{other},
+			},
+		},
+		{
+			name: "no, thanks with a ticked one", form: with(url.Values{"plan": {defoliation.ID.String()}, "answer": {"decline"}}),
+			expectedStatus: http.StatusSeeOther, expectedLocation: tree + "?saved=usual_declined#usual-works",
+			expectedCmd: &app.AnswerUsualWorksCmd{TreeID: balconyPomegranate.ID, Decline: []uuid.UUID{defoliation.ID, other}},
+		},
+		{
+			name: "a past date", form: with(url.Values{"plan": {defoliation.ID.String()}, "answer": {"plan"}}), err: work.ErrInvalidDueOn,
+			expectedStatus: http.StatusUnprocessableEntity,
+		},
+		{name: "an unknown template", form: with(url.Values{"answer": {"plan"}}), err: work.ErrTemplateNotFound, expectedStatus: http.StatusNotFound},
+		{name: "an invalid template", form: url.Values{"offered": {"nope"}}, expectedStatus: http.StatusNotFound},
+		{name: "a failing command", form: with(url.Values{"answer": {"decline"}}), err: errTest, expectedStatus: http.StatusInternalServerError},
+	}
+	for _, tt := range tests {
+		t.Run(`Given `+tt.name+`,
+		when the answer is posted,
+		then it answers the expected status`, func(t *testing.T) {
+			t.Parallel()
+			e := newEnv(t, func(o *envOptions) {
+				withUsualWorks(o)
+				o.commandErrs[app.AnswerUsualWorksCmdName] = tt.err
+			})
+
+			resp := e.post(t, tree+"/usual-works/answer", tt.form, true)
+
+			require.Equal(t, tt.expectedStatus, resp.StatusCode)
+			require.Equal(t, tt.expectedLocation, resp.Header.Get("Location"))
+			if tt.expectedCmd == nil {
+				return
+			}
+			cmd, ok := e.commandsOf(app.AnswerUsualWorksCmdName)[0].(app.AnswerUsualWorksCmd)
+			require.True(t, ok)
+			require.False(t, cmd.At.IsZero())
+			tt.expectedCmd.OwnerID, tt.expectedCmd.At = e.user.ID, cmd.At
+			require.Equal(t, *tt.expectedCmd, cmd)
+		})
+	}
+}

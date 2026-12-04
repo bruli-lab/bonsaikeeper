@@ -52,6 +52,15 @@ const (
 		(SELECT max(taken_on) FROM photos WHERE tree_id = t.id)
 		FROM trees t JOIN users u ON u.id = t.owner_id
 		WHERE t.owner_id = $1 AND t.status = 'active' AND t.deleted_at IS NULL`
+	alertUsualWorks = `SELECT t.id, t.name, (t.created_at AT TIME ZONE u.timezone)::date, count(*)
+		FROM trees t JOIN users u ON u.id = t.owner_id JOIN species sp ON sp.id = t.species_id
+		JOIN work_templates wt ON lower(sp.scientific_name) = lower(wt.scope) OR lower(sp.scientific_name) LIKE lower(wt.scope) || ' %'
+		WHERE t.owner_id = $1 AND t.status = 'active' AND t.deleted_at IS NULL
+			AND NOT EXISTS (SELECT 1 FROM planned_works p JOIN planned_work_trees pt ON pt.planned_work_id = p.id
+				WHERE p.template_id = wt.id AND pt.tree_id = t.id)
+			AND NOT EXISTS (SELECT 1 FROM work_template_declines d WHERE d.owner_id = t.owner_id AND d.tree_id = t.id AND d.template_id = wt.id)
+		GROUP BY t.id, t.name, t.created_at, u.timezone
+		ORDER BY t.name, t.id`
 )
 
 type AlertRepository struct {
@@ -84,6 +93,9 @@ func (r *AlertRepository) Facts(ctx context.Context, ownerID uuid.UUID, today ca
 		return nil, recordError(span, err)
 	}
 	if facts.Trees, err = collect(ctx, r.pool, alertTrees, scanTreeActivity, ownerID, day); err != nil {
+		return nil, recordError(span, err)
+	}
+	if facts.UsualWorks, err = collect(ctx, r.pool, alertUsualWorks, scanUsualWorks, ownerID); err != nil {
 		return nil, recordError(span, err)
 	}
 	span.SetStatus(codes.Ok, "alert facts read")
@@ -154,6 +166,16 @@ func scanTreeActivity(row pgx.CollectableRow) (alert.TreeActivity, error) {
 	a.Since = care.DateOf(since)
 	a.LastCare, a.LastPhoto = optionalDate(lastCare), optionalDate(photo)
 	return a, err
+}
+
+func scanUsualWorks(row pgx.CollectableRow) (alert.UsualWorksToPlan, error) {
+	var (
+		u     alert.UsualWorksToPlan
+		since time.Time
+	)
+	err := row.Scan(&u.TreeID, &u.Tree, &since, &u.Count)
+	u.Since = care.DateOf(since)
+	return u, err
 }
 
 func optionalDate(t *time.Time) care.Date {

@@ -1,0 +1,38 @@
+{{define "content"}}{{$d := .Data}}{{$t := $d.Tree}}
+<a class="bk-back" href="/trees/{{$t.ID}}"><i class="bi bi-arrow-left" aria-hidden="true"></i> {{.T "usual.back" $t.Name}}</a>
+<section class="bk-page-header">
+    <h1>{{.T "usual.title" $t.Name}}</h1>
+    <p class="bk-product-brand">{{$t.Species}}{{with $t.ScientificName}} · <em>{{.}}</em>{{end}}</p>
+</section>
+{{template "alert" $d.Error}}
+{{if not $d.Offered}}
+<p class="bk-empty">{{.T "usual.none_left"}}</p>
+<a class="btn btn-outline-secondary" href="/trees/{{$t.ID}}#usual-works">{{.T "usual.back" $t.Name}}</a>
+{{else}}
+<p class="bk-page-intro">{{.T "usual.page_intro"}}</p>
+<form method="post" action="/trees/{{$t.ID}}/usual-works/answer" class="bk-form bk-usual-answer">
+    <ul class="bk-usual-list">
+        {{range $d.Offered}}{{$id := .ID.String}}<li class="bk-panel bk-usual-work">
+            <input type="hidden" name="offered" value="{{$id}}">
+            <div class="form-check bk-usual-head">
+                <input class="form-check-input" type="checkbox" name="plan" value="{{$id}}" id="plan-{{$id}}"{{if index $d.Checked $id}} checked{{end}}>
+                <label class="form-check-label" for="plan-{{$id}}"><strong>{{.Name}}</strong>
+                    <span class="bk-product-meta">{{.Range}} · {{$.T (print "works.kind." .Kind)}}</span></label>
+            </div>
+            <details class="bk-usual-how"><summary>{{$.T "usual.how"}}</summary><p class="bk-multiline">{{.Description}}</p></details>
+            {{if .JoinOn}}<input type="hidden" name="on-{{$id}}" value="{{index $d.Dates $id}}">
+            <p class="form-text">{{$.T "usual.join" .JoinOn}}</p>
+            {{else}}<div>
+                <label class="form-label" for="on-{{$id}}">{{$.T "usual.date"}}</label>
+                <input type="date" class="form-control" id="on-{{$id}}" name="on-{{$id}}" value="{{index $d.Dates $id}}">
+            </div>{{end}}
+        </li>{{end}}
+    </ul>
+    <p class="form-text">{{.T "usual.unticked_hint"}}</p>
+    <div class="bk-usual-buttons">
+        <button type="submit" name="answer" value="plan" class="btn btn-success"><i class="bi bi-calendar-plus" aria-hidden="true"></i> {{.T "usual.plan_ticked"}}</button>
+        <button type="submit" name="answer" value="decline" class="btn btn-outline-secondary"><i class="bi bi-x-lg" aria-hidden="true"></i> {{.T "usual.decline"}}</button>
+    </div>
+</form>
+{{end}}
+{{end}}

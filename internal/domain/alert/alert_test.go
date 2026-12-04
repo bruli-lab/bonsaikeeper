@@ -89,6 +89,11 @@ func TestFind(t *testing.T) {
 			name: "a tree without photos for 6 months", facts: alert.Facts{Trees: []alert.TreeActivity{tree("2025-01-01", "2026-11-01", "2026-06-04")}},
 			expected: []alert.Kind{alert.TreeNoPhoto}, expectedSince: "2026-06-04",
 		},
+		{name: "a pine with every usual work planned or declined", facts: alert.Facts{UsualWorks: []alert.UsualWorksToPlan{{TreeID: subject, Since: today}}}},
+		{
+			name: "a pine with two usual works to plan", facts: alert.Facts{UsualWorks: []alert.UsualWorksToPlan{{TreeID: subject, Since: date("2026-12-01"), Count: 2}}},
+			expected: []alert.Kind{alert.UsualWorks}, expectedSince: "2026-12-01",
+		},
 		{name: "a tree added last week without care nor photos", facts: alert.Facts{Trees: []alert.TreeActivity{tree("2026-11-27", "", "")}}},
 		{
 			name: "a tree added long ago without care nor photos", facts: alert.Facts{Trees: []alert.TreeActivity{tree("2026-01-10", "", "")}},

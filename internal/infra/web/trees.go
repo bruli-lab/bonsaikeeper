@@ -20,13 +20,15 @@ const (
 )
 
 var treeSavedMessages = map[string]string{
-	"created":       "trees.saved.created",
-	"updated":       "trees.saved.updated",
-	"deleted":       "trees.saved.deleted",
-	"recovered":     "trees.saved.recovered",
-	"usual_planned": "trees.saved.usual_planned",
-	"photos":        "photos.saved.uploaded",
-	"photo_deleted": "photos.saved.deleted",
+	"created":        "trees.saved.created",
+	"updated":        "trees.saved.updated",
+	"deleted":        "trees.saved.deleted",
+	"recovered":      "trees.saved.recovered",
+	"usual_planned":  "trees.saved.usual_planned",
+	"usual_answered": "trees.saved.usual_answered",
+	"usual_declined": "trees.saved.usual_declined",
+	"photos":         "photos.saved.uploaded",
+	"photo_deleted":  "photos.saved.deleted",
 }
 
 type treeCard struct {
