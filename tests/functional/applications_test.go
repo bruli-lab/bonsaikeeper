@@ -163,8 +163,9 @@ func TestApplications(t *testing.T) {
 		require.Contains(t, page.Body, "s&#39;ha fet servir en alguna aplicació")
 
 		owner.Post(t, app.BaseURL+"/trees/"+bigJuniper+"/delete", url.Values{})
+		require.NotContains(t, owner.Get(t, app.BaseURL+"/trees").Body, "Savina gran")
 		page = owner.Get(t, app.BaseURL+"/applications/"+calciumApplication)
-		require.NotContains(t, page.Body, "Savina gran")
+		require.Contains(t, page.Body, "Savina gran")
 		require.Contains(t, page.Body, ">Ullastre del balcó</label>")
 
 		page = owner.Post(t, app.BaseURL+"/applications/"+calciumApplication+"/delete", url.Values{})

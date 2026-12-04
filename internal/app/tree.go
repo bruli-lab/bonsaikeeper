@@ -108,7 +108,7 @@ func findOwnTree(ctx context.Context, trees TreeRepository, id, ownerID uuid.UUI
 	if err != nil {
 		return nil, err
 	}
-	if !t.OwnedBy(ownerID) {
+	if !t.OwnedBy(ownerID) || t.Deleted() {
 		return nil, tree.ErrNotFound
 	}
 	return t, nil

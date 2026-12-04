@@ -1,6 +1,8 @@
 package fixtures
 
 import (
+	"time"
+
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/tree"
 	"github.com/google/uuid"
 )
@@ -15,6 +17,7 @@ type TreeBuilder struct {
 	Status     *tree.Status
 	Notes      *string
 	Cover      *uuid.UUID
+	DeletedAt  *time.Time
 }
 
 func (b TreeBuilder) Details() tree.Details {
@@ -37,5 +40,6 @@ func (b TreeBuilder) Build() *tree.Tree {
 		setData(uuid.Nil, b.Cover),
 		CreatedAt,
 		CreatedAt,
+		setData(time.Time{}, b.DeletedAt),
 	)
 }

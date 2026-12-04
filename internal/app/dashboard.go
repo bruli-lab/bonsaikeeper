@@ -6,7 +6,6 @@ import (
 	"strings"
 
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/care"
-	"github.com/bruli-lab/bonsaiKeeper/internal/domain/tree"
 	"github.com/bruli-lab/go-core/cqs"
 	"github.com/google/uuid"
 	"go.opentelemetry.io/otel/attribute"
@@ -101,10 +100,10 @@ func (n *applicationNames) lastCare(applications []*care.Application, covers map
 	}
 	views := make([]TreeCareView, 0, len(n.all))
 	for _, t := range n.all {
-		d := t.Details()
-		if d.Status != tree.Active {
+		if !t.IsActive() {
 			continue
 		}
+		d := t.Details()
 		v := TreeCareView{Tree: newTreeView(t, n.byID[d.SpeciesID], covers[t.ID()], locale)}
 		if a, ok := last[t.ID()]; ok {
 			lastView := n.view(a)

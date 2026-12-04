@@ -333,7 +333,7 @@ func (a *server) deleteTree(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	u, _ := currentUser(r.Context())
-	_, err = a.opts.Commands.Handle(r.Context(), app.DeleteTreeCmd{ID: id, OwnerID: u.ID})
+	_, err = a.opts.Commands.Handle(r.Context(), app.DeleteTreeCmd{ID: id, OwnerID: u.ID, At: time.Now()})
 	switch {
 	case errors.Is(err, tree.ErrNotFound):
 		a.notFound(w, r)

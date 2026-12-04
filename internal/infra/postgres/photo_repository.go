@@ -106,7 +106,7 @@ func (r *PhotoRepository) Covers(ctx context.Context, ownerID uuid.UUID) (map[uu
 	rows, err := r.pool.Query(ctx, `SELECT t.id, COALESCE(t.cover_photo_id, latest.id)
 		FROM trees t
 		LEFT JOIN LATERAL (SELECT id FROM photos p WHERE p.tree_id = t.id`+photoOrder+` LIMIT 1) latest ON true
-		WHERE t.owner_id = $1 AND COALESCE(t.cover_photo_id, latest.id) IS NOT NULL`, ownerID)
+		WHERE t.owner_id = $1 AND t.deleted_at IS NULL AND COALESCE(t.cover_photo_id, latest.id) IS NOT NULL`, ownerID)
 	if err != nil {
 		return nil, recordError(span, fmt.Errorf("failed to list covers: %w", err))
 	}

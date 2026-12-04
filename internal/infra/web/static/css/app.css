@@ -645,6 +645,21 @@ body {
     margin-top: 1.5rem;
 }
 
+.bk-delete-tree .modal-title i {
+    color: var(--bs-danger);
+}
+
+.bk-delete-tree-status {
+    padding: 0.75rem;
+    border-left: 4px solid var(--bk-today);
+    background: var(--bk-today-soft);
+    border-radius: 0.375rem;
+}
+
+.bk-delete-tree ul {
+    margin-bottom: 0;
+}
+
 @media (min-width: 768px) {
     .bk-savebar {
         bottom: 1rem;

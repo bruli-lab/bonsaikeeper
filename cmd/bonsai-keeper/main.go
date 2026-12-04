@@ -112,7 +112,7 @@ func run() error {
 	commandBus.Subscribe(app.SelectProductsCmdName, app.NewSelectProducts(productRepo, tracer))
 	commandBus.Subscribe(app.CreateTreeCmdName, app.NewCreateTree(users, speciesRepo, treeRepo, tracer))
 	commandBus.Subscribe(app.UpdateTreeCmdName, app.NewUpdateTree(users, speciesRepo, treeRepo, tracer))
-	commandBus.Subscribe(app.DeleteTreeCmdName, app.NewDeleteTree(treeRepo, photoRepo, storage, tracer))
+	commandBus.Subscribe(app.DeleteTreeCmdName, app.NewDeleteTree(treeRepo, tracer))
 	commandBus.Subscribe(app.UploadTreePhotoCmdName, app.NewUploadTreePhoto(users, treeRepo, caseRepo, photoRepo, storage, images, tracer))
 	commandBus.Subscribe(app.DescribePhotoCmdName, app.NewDescribePhoto(users, photoRepo, tracer))
 	commandBus.Subscribe(app.DeletePhotoCmdName, app.NewDeletePhoto(photoRepo, storage, tracer))

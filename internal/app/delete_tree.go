@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"time"
 
 	"github.com/bruli-lab/go-core/cqs"
 	"github.com/bruli-lab/go-core/event"
@@ -16,6 +17,7 @@ const DeleteTreeCmdName = "delete_tree"
 type DeleteTreeCmd struct {
 	ID      uuid.UUID
 	OwnerID uuid.UUID
+	At      time.Time
 }
 
 func (DeleteTreeCmd) Name() string {
@@ -24,7 +26,6 @@ func (DeleteTreeCmd) Name() string {
 
 type DeleteTree struct {
 	trees  TreeRepository
-	store  photoStore
 	tracer trace.Tracer
 }
 
@@ -36,23 +37,18 @@ func (d *DeleteTree) Handle(ctx context.Context, cmd cqs.Command) ([]event.Event
 		return nil, recordError(span, cqs.NewInvalidCommandError(DeleteTreeCmdName, cmd.Name()))
 	}
 	span.SetAttributes(attribute.String("tree.id", co.ID.String()), attribute.String("user.id", co.OwnerID.String()))
-	if _, err := findOwnTree(ctx, d.trees, co.ID, co.OwnerID); err != nil {
-		return nil, recordError(span, err)
-	}
-	photos, err := d.store.photos.FindByTree(ctx, co.ID)
+	t, err := findOwnTree(ctx, d.trees, co.ID, co.OwnerID)
 	if err != nil {
 		return nil, recordError(span, err)
 	}
-	if err = d.trees.Delete(ctx, co.ID); err != nil {
+	t.Delete(co.At)
+	if err = d.trees.MarkDeleted(ctx, t); err != nil {
 		return nil, recordError(span, err)
 	}
-	for _, p := range photos {
-		d.store.discard(ctx, p.ID())
-	}
-	span.SetStatus(codes.Ok, "tree deleted")
+	span.SetStatus(codes.Ok, "tree marked as deleted")
 	return nil, nil
 }
 
-func NewDeleteTree(trees TreeRepository, photos PhotoRepository, storage PhotoStorage, tracer trace.Tracer) *DeleteTree {
-	return &DeleteTree{trees: trees, store: photoStore{photos: photos, storage: storage}, tracer: tracer}
+func NewDeleteTree(trees TreeRepository, tracer trace.Tracer) *DeleteTree {
+	return &DeleteTree{trees: trees, tracer: tracer}
 }

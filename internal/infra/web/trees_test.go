@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/url"
 	"testing"
+	"time"
 
 	"github.com/bruli-lab/bonsaiKeeper/internal/app"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/tree"
@@ -102,6 +103,11 @@ func TestHandler_TreePage(t *testing.T) {
 		require.Contains(t, resp.Body, "Wired in 2025.")
 		require.Contains(t, resp.Body, "S&#39;ha afegit l&#39;arbre.")
 		require.Contains(t, resp.Body, `href="/trees/`+balconyPomegranate.ID.String()+`/edit"`)
+		require.Contains(t, resp.Body, `data-bs-toggle="modal" data-bs-target="#delete-tree"`)
+		require.Contains(t, resp.Body, `<form method="post" action="/trees/`+balconyPomegranate.ID.String()+`/delete" class="modal-content bk-delete-tree">`)
+		require.Contains(t, resp.Body, "Vols esborrar «Magraner del balcó»?")
+		require.Contains(t, resp.Body, "no s&#39;esborren: queden guardats per si el vols recuperar.")
+		require.NotContains(t, resp.Body, "data-confirm")
 		query, ok := e.queriesOf(app.FindTreeQueryName)[0].(app.FindTreeQuery)
 		require.True(t, ok)
 		require.Equal(t, e.user.ID, query.OwnerID)
@@ -294,6 +300,8 @@ func TestHandler_DeleteTree(t *testing.T) {
 			require.Equal(t, tt.expectedLocation, resp.Header.Get("Location"))
 			cmd, ok := e.commandsOf(app.DeleteTreeCmdName)[0].(app.DeleteTreeCmd)
 			require.True(t, ok)
+			require.False(t, cmd.At.IsZero())
+			cmd.At = time.Time{}
 			require.Equal(t, app.DeleteTreeCmd{ID: balconyPomegranate.ID, OwnerID: e.user.ID}, cmd)
 		})
 	}

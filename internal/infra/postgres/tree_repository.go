@@ -17,7 +17,7 @@ import (
 	"go.opentelemetry.io/otel/trace"
 )
 
-const treeColumns = "id, owner_id, species_id, name, acquired_on, source, status, notes, cover_photo_id, created_at, updated_at"
+const treeColumns = "id, owner_id, species_id, name, acquired_on, source, status, notes, cover_photo_id, created_at, updated_at, deleted_at"
 
 type TreeRepository struct {
 	pool   *pgxpool.Pool
@@ -47,7 +47,8 @@ func (r *TreeRepository) FindByOwner(ctx context.Context, ownerID uuid.UUID) ([]
 func (r *TreeRepository) CountActiveBySpecies(ctx context.Context, ownerID uuid.UUID) (map[uuid.UUID]int, error) {
 	ctx, span := r.tracer.Start(ctx, "TreeRepository.CountActiveBySpecies", trace.WithAttributes(attribute.String("user.id", ownerID.String())))
 	defer span.End()
-	rows, err := r.pool.Query(ctx, "SELECT species_id, count(*) FROM trees WHERE owner_id = $1 AND status = $2 GROUP BY species_id", ownerID, tree.Active.String())
+	rows, err := r.pool.Query(ctx,
+		"SELECT species_id, count(*) FROM trees WHERE owner_id = $1 AND status = $2 AND deleted_at IS NULL GROUP BY species_id", ownerID, tree.Active.String())
 	if err != nil {
 		return nil, recordError(span, fmt.Errorf("failed to count active trees: %w", err))
 	}
@@ -83,9 +84,9 @@ func (r *TreeRepository) Add(ctx context.Context, t *tree.Tree) error {
 	defer span.End()
 	d := t.Details()
 	_, err := r.pool.Exec(ctx,
-		"INSERT INTO trees ("+treeColumns+") VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)",
+		"INSERT INTO trees ("+treeColumns+") VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)",
 		t.ID(), t.OwnerID(), d.SpeciesID, d.Name.String(), dateArg(d.AcquiredOn), d.Source.String(), d.Status.String(), d.Notes.String(),
-		nullableID(t.Cover()), t.CreatedAt(), t.UpdatedAt(),
+		nullableID(t.Cover()), t.CreatedAt(), t.UpdatedAt(), nullableTime(t.DeletedAt()),
 	)
 	if err != nil {
 		return recordError(span, treeWriteError(err))
@@ -126,6 +127,29 @@ func (r *TreeRepository) Update(ctx context.Context, t *tree.Tree) error {
 	return nil
 }
 
+func (r *TreeRepository) MarkDeleted(ctx context.Context, t *tree.Tree) error {
+	ctx, span := r.tracer.Start(ctx, "TreeRepository.MarkDeleted", trace.WithAttributes(attribute.String("tree.id", t.ID().String())))
+	defer span.End()
+	err := pgx.BeginFunc(ctx, r.pool, func(tx pgx.Tx) error {
+		tag, err := tx.Exec(ctx, "UPDATE trees SET deleted_at = $2, updated_at = $3 WHERE id = $1 AND deleted_at IS NULL", t.ID(), t.DeletedAt(), t.UpdatedAt())
+		if err != nil {
+			return fmt.Errorf("failed to mark tree as deleted: %w", err)
+		}
+		if tag.RowsAffected() == 0 {
+			return tree.ErrNotFound
+		}
+		if _, err := tx.Exec(ctx, "DELETE FROM planned_work_trees WHERE tree_id = $1", t.ID()); err != nil {
+			return fmt.Errorf("failed to remove the tree from its planned works: %w", err)
+		}
+		return deleteEmptyPlans(ctx, tx, t.OwnerID())
+	})
+	if err != nil {
+		return recordError(span, err)
+	}
+	span.SetStatus(codes.Ok, "tree marked as deleted")
+	return nil
+}
+
 func (r *TreeRepository) Delete(ctx context.Context, id uuid.UUID) error {
 	ctx, span := r.tracer.Start(ctx, "TreeRepository.Delete", trace.WithAttributes(attribute.String("tree.id", id.String())))
 	defer span.End()
@@ -145,6 +169,13 @@ func (r *TreeRepository) Delete(ctx context.Context, id uuid.UUID) error {
 	}
 	span.SetStatus(codes.Ok, "tree deleted")
 	return nil
+}
+
+func nullableTime(at time.Time) any {
+	if at.IsZero() {
+		return nil
+	}
+	return at
 }
 
 func dateArg(d tree.Date) any {
@@ -172,8 +203,9 @@ func scanTree(row pgx.Row) (*tree.Tree, error) {
 		acquiredOn                 *time.Time
 		cover                      *uuid.UUID
 		createdAt, updatedAt       time.Time
+		deletedAt                  *time.Time
 	)
-	err := row.Scan(&id, &ownerID, &speciesID, &name, &acquiredOn, &source, &status, &note, &cover, &createdAt, &updatedAt)
+	err := row.Scan(&id, &ownerID, &speciesID, &name, &acquiredOn, &source, &status, &note, &cover, &createdAt, &updatedAt, &deletedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, tree.ErrNotFound
 	}
@@ -188,7 +220,11 @@ func scanTree(row pgx.Row) (*tree.Tree, error) {
 	if cover != nil {
 		coverID = *cover
 	}
-	return tree.Restore(id, ownerID, &details, coverID, createdAt, updatedAt), nil
+	var deleted time.Time
+	if deletedAt != nil {
+		deleted = *deletedAt
+	}
+	return tree.Restore(id, ownerID, &details, coverID, createdAt, updatedAt, deleted), nil
 }
 
 func treeDetails(name string, speciesID uuid.UUID, acquiredOn *time.Time, source, status, notes string) (tree.Details, error) {

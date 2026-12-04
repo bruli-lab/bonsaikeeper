@@ -66,7 +66,7 @@ type TreeRepository interface {
 	FindByID(ctx context.Context, id uuid.UUID) (*tree.Tree, error)
 	Add(ctx context.Context, t *tree.Tree) error
 	Update(ctx context.Context, t *tree.Tree) error
-	Delete(ctx context.Context, id uuid.UUID) error
+	MarkDeleted(ctx context.Context, t *tree.Tree) error
 }
 
 type PhotoRepository interface {

@@ -151,9 +151,8 @@ func TestSpeciesCatalog(t *testing.T) {
 		require.Contains(t, page.Body, "algun usuari la té a la col·lecció")
 
 		anna.Post(t, app.BaseURL+"/trees/"+annaTree+"/delete", url.Values{})
+		require.NotContains(t, anna.Get(t, app.BaseURL+"/trees").Body, "Kokonoe")
 		page = owner.Post(t, app.BaseURL+"/admin/species/"+kokonoe+"/delete", url.Values{})
-		require.Equal(t, "/admin/species?saved=deleted", page.Path)
-		require.Contains(t, page.Body, "125 espècies")
-		require.NotContains(t, page.Body, "Kokonoe")
+		require.Equal(t, http.StatusConflict, page.Status)
 	})
 }

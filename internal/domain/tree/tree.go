@@ -22,6 +22,7 @@ type Tree struct {
 	cover     uuid.UUID
 	createdAt time.Time
 	updatedAt time.Time
+	deletedAt time.Time
 }
 
 func New(id, ownerID uuid.UUID, details *Details, now time.Time) (*Tree, error) {
@@ -34,8 +35,25 @@ func New(id, ownerID uuid.UUID, details *Details, now time.Time) (*Tree, error) 
 	return &Tree{id: id, ownerID: ownerID, details: *details, createdAt: now, updatedAt: now}, nil
 }
 
-func Restore(id, ownerID uuid.UUID, details *Details, cover uuid.UUID, createdAt, updatedAt time.Time) *Tree {
-	return &Tree{id: id, ownerID: ownerID, details: *details, cover: cover, createdAt: createdAt, updatedAt: updatedAt}
+func Restore(id, ownerID uuid.UUID, details *Details, cover uuid.UUID, createdAt, updatedAt, deletedAt time.Time) *Tree {
+	return &Tree{id: id, ownerID: ownerID, details: *details, cover: cover, createdAt: createdAt, updatedAt: updatedAt, deletedAt: deletedAt}
+}
+
+func (t *Tree) Delete(now time.Time) {
+	t.deletedAt = now
+	t.updatedAt = now
+}
+
+func (t *Tree) Deleted() bool {
+	return !t.deletedAt.IsZero()
+}
+
+func (t *Tree) DeletedAt() time.Time {
+	return t.deletedAt
+}
+
+func (t *Tree) IsActive() bool {
+	return t.details.Status == Active && !t.Deleted()
 }
 
 func (t *Tree) Cover() uuid.UUID {

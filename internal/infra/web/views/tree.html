@@ -122,7 +122,30 @@
     {{if gt $d.HistoryTotal (len $d.History)}}<a class="bk-more" href="/applications?tree={{$t.ID}}">{{.T "trees.history_all" $d.HistoryTotal}} <i class="bi bi-arrow-right" aria-hidden="true"></i></a>{{end}}
 </section>
 </div>
-<form method="post" action="/trees/{{$t.ID}}/delete" class="bk-danger-zone" data-confirm="{{.T "trees.delete_confirm"}}">
-    <button type="submit" class="btn btn-outline-danger"><i class="bi bi-trash" aria-hidden="true"></i> {{.T "trees.delete"}}</button>
-</form>
+<div class="bk-danger-zone">
+    <button type="button" class="btn btn-outline-danger" data-bs-toggle="modal" data-bs-target="#delete-tree"><i class="bi bi-trash" aria-hidden="true"></i> {{.T "trees.delete"}}</button>
+</div>
+<div class="modal fade" id="delete-tree" tabindex="-1" aria-labelledby="delete-tree-title" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <form method="post" action="/trees/{{$t.ID}}/delete" class="modal-content bk-delete-tree">
+            <div class="modal-header">
+                <h2 class="modal-title fs-5" id="delete-tree-title"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i> {{.T "trees.delete_title" $t.Name}}</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{{.T "trees.delete_cancel"}}"></button>
+            </div>
+            <div class="modal-body">
+                <p class="bk-delete-tree-status">{{.T "trees.delete_status"}}</p>
+                <p>{{.T "trees.delete_intro"}}</p>
+                <ul>
+                    <li>{{.T "trees.delete_hidden"}}</li>
+                    <li>{{.T "trees.delete_plans"}}</li>
+                    <li>{{.T "trees.delete_kept"}}</li>
+                </ul>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">{{.T "trees.delete_cancel"}}</button>
+                <button type="submit" class="btn btn-danger"><i class="bi bi-trash" aria-hidden="true"></i> {{.T "trees.delete_submit"}}</button>
+            </div>
+        </form>
+    </div>
+</div>
 {{end}}

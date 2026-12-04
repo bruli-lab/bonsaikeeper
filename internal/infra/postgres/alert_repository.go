@@ -27,13 +27,13 @@ const (
 		FROM care_schedules s
 		WHERE s.owner_id = $1 AND NOT s.paused AND COALESCE(s.postponed_to, s.next_on) <= $2`
 	alertWorkTasks = `SELECT p.id, p.due_on, p.kind,
-		COALESCE((SELECT string_agg(t.name, ', ' ORDER BY t.name) FROM planned_work_trees pt JOIN trees t ON t.id = pt.tree_id
+		COALESCE((SELECT string_agg(t.name, ', ' ORDER BY t.name) FROM planned_work_trees pt JOIN trees t ON t.id = pt.tree_id AND t.deleted_at IS NULL
 			WHERE pt.planned_work_id = p.id), '')
 		FROM planned_works p WHERE p.owner_id = $1 AND p.due_on <= $2`
 	alertWirings = `SELECT t.id, t.name, w.on
 		FROM trees t
 		JOIN LATERAL (SELECT max(done_on) AS on FROM tree_works WHERE tree_id = t.id AND kind = 'wiring_on') w ON w.on IS NOT NULL
-		WHERE t.owner_id = $1 AND t.status = 'active'
+		WHERE t.owner_id = $1 AND t.status = 'active' AND t.deleted_at IS NULL
 			AND NOT EXISTS (SELECT 1 FROM tree_works o WHERE o.tree_id = t.id AND o.kind = 'wiring_off' AND o.done_on >= w.on)`
 	alertCases = `SELECT c.id,
 		COALESCE(CASE WHEN $2 = 'en' THEN hp.name_en ELSE hp.name_ca END, c.problem_name),
@@ -51,7 +51,7 @@ const (
 			(SELECT max(done_on) FROM tree_works WHERE tree_id = t.id)),
 		(SELECT max(taken_on) FROM photos WHERE tree_id = t.id)
 		FROM trees t JOIN users u ON u.id = t.owner_id
-		WHERE t.owner_id = $1 AND t.status = 'active'`
+		WHERE t.owner_id = $1 AND t.status = 'active' AND t.deleted_at IS NULL`
 )
 
 type AlertRepository struct {

@@ -145,7 +145,8 @@ func TestTreePhotos(t *testing.T) {
 		require.Contains(t, page.Body, `src="/photos/`+jpegID+`/thumb"`)
 
 		owner.Post(t, treeURL+"/delete", url.Values{})
-		require.Equal(t, http.StatusNotFound, owner.Get(t, app.BaseURL+"/photos/"+jpegID+"/thumb").Status)
+		require.Equal(t, http.StatusNotFound, owner.Get(t, treeURL).Status)
+		require.Equal(t, http.StatusOK, owner.Get(t, app.BaseURL+"/photos/"+jpegID+"/thumb").Status)
 	})
 }
 

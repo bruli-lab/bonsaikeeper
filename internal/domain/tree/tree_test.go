@@ -140,3 +140,37 @@ func TestTree_SetCover(t *testing.T) {
 		require.Equal(t, fixtures.TreeBuilder{}.Details(), tr.Details())
 	})
 }
+
+func TestTree_Delete(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name           string
+		status         tree.Status
+		delete         bool
+		expectedActive bool
+	}{
+		{name: "an active tree", status: tree.Active, expectedActive: true},
+		{name: "a sold tree", status: tree.Sold},
+		{name: "a deleted active tree", status: tree.Active, delete: true},
+	}
+	for _, tt := range tests {
+		t.Run(`Given `+tt.name+`,
+		when it is checked,
+		then it is active only when its status is active and it is not deleted`, func(t *testing.T) {
+			t.Parallel()
+			tr := fixtures.TreeBuilder{Status: &tt.status}.Build()
+
+			if tt.delete {
+				tr.Delete(now)
+			}
+
+			require.Equal(t, tt.expectedActive, tr.IsActive())
+			require.Equal(t, tt.delete, tr.Deleted())
+			if tt.delete {
+				require.Equal(t, now, tr.DeletedAt())
+				require.Equal(t, now, tr.UpdatedAt())
+				require.Equal(t, fixtures.TreeBuilder{Status: &tt.status}.Details(), tr.Details())
+			}
+		})
+	}
+}

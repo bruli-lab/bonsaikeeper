@@ -236,7 +236,7 @@ func (r applicationReader) names(ctx context.Context, ownerID uuid.UUID, locale 
 	for _, t := range trees {
 		d := t.Details()
 		names.trees[t.ID()] = d.Name.String()
-		if d.Status == tree.Active {
+		if t.IsActive() {
 			names.active[d.SpeciesID] = append(names.active[d.SpeciesID], t.ID())
 		}
 	}
@@ -289,7 +289,7 @@ func targetTrees(trees []*tree.Tree, s *care.Schedule) (treeIDs, withTrees []uui
 	chosen := s.TreeIDs()
 	for _, t := range trees {
 		d := t.Details()
-		if d.Status != tree.Active || !slices.Contains(chosen, t.ID()) {
+		if !t.IsActive() || !slices.Contains(chosen, t.ID()) {
 			continue
 		}
 		treeIDs = append(treeIDs, t.ID())
@@ -303,7 +303,7 @@ func targetTrees(trees []*tree.Tree, s *care.Schedule) (treeIDs, withTrees []uui
 func activeTreesOf(trees []*tree.Tree, speciesIDs []uuid.UUID) (treeIDs, withTrees []uuid.UUID) {
 	for _, t := range trees {
 		d := t.Details()
-		if d.Status != tree.Active || !slices.Contains(speciesIDs, d.SpeciesID) {
+		if !t.IsActive() || !slices.Contains(speciesIDs, d.SpeciesID) {
 			continue
 		}
 		treeIDs = append(treeIDs, t.ID())

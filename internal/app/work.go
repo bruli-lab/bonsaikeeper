@@ -83,7 +83,7 @@ func (w *workWriter) ownTrees(ctx context.Context, treeIDs []uuid.UUID, ownerID 
 		if err != nil {
 			return err
 		}
-		if active && t.Details().Status != tree.Active {
+		if active && !t.IsActive() {
 			return work.ErrInactiveTree
 		}
 	}

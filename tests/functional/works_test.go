@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"strings"
 	"testing"
 	"time"
 
@@ -94,8 +95,12 @@ func TestTreeWork(t *testing.T) {
 		require.Equal(t, http.StatusUnprocessableEntity, page.Status)
 		require.Contains(t, page.Body, "arbres actius")
 
+		history := owner.Get(t, app.BaseURL+"/applications").Body
 		owner.Post(t, treeURL+"/delete", url.Values{})
-		require.Contains(t, owner.Get(t, app.BaseURL+"/applications").Body, "Encara no has apuntat cap aplicació ni cap treball.")
+		require.Equal(t, http.StatusNotFound, owner.Get(t, treeURL).Status)
+		require.NotContains(t, owner.Get(t, app.BaseURL+"/trees").Body, treeURL[len(app.BaseURL):])
+		require.NotZero(t, strings.Count(history, "bk-work-chip"))
+		require.Equal(t, strings.Count(history, "bk-work-chip"), strings.Count(owner.Get(t, app.BaseURL+"/applications").Body, "bk-work-chip"))
 	})
 }
 

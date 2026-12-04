@@ -3,6 +3,7 @@
 package postgres_test
 
 import (
+	"slices"
 	"testing"
 	"time"
 
@@ -73,6 +74,26 @@ func TestTreeRepository(t *testing.T) {
 		require.NoError(t, repo.Delete(t.Context(), pine.ID()))
 		_, err = repo.FindByID(t.Context(), pine.ID())
 		require.ErrorIs(t, err, tree.ErrNotFound)
+
+		deletedAt := later.Add(time.Hour)
+		pomegranate.Delete(deletedAt)
+		require.NoError(t, repo.MarkDeleted(t.Context(), pomegranate))
+		require.ErrorIs(t, repo.MarkDeleted(t.Context(), pomegranate), tree.ErrNotFound)
+		found, err = repo.FindByID(t.Context(), pomegranate.ID())
+		require.NoError(t, err)
+		require.True(t, found.Deleted())
+		require.True(t, deletedAt.Equal(found.DeletedAt()))
+		require.Equal(t, details, found.Details())
+		owned, err := repo.FindByOwner(t.Context(), owner)
+		require.NoError(t, err)
+		require.True(t, slices.ContainsFunc(owned, func(t *tree.Tree) bool { return t.ID() == pomegranate.ID() }))
+		before, err := repo.CountActiveBySpecies(t.Context(), owner)
+		require.NoError(t, err)
+		bought.Delete(deletedAt)
+		require.NoError(t, repo.MarkDeleted(t.Context(), bought))
+		after, err := repo.CountActiveBySpecies(t.Context(), owner)
+		require.NoError(t, err)
+		require.Equal(t, before[kotobuki]-1, after[kotobuki])
 	})
 
 	t.Run(`Given a tree of a species,

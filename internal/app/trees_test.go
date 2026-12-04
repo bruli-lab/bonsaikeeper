@@ -57,9 +57,9 @@ func newTreeDeps(errs *treeErrs) treeDeps {
 				}
 				return errs.tree(), nil
 			},
-			AddFunc:    func(context.Context, *tree.Tree) error { return errs.write },
-			UpdateFunc: func(context.Context, *tree.Tree) error { return errs.write },
-			DeleteFunc: func(context.Context, uuid.UUID) error { return errs.write },
+			AddFunc:         func(context.Context, *tree.Tree) error { return errs.write },
+			UpdateFunc:      func(context.Context, *tree.Tree) error { return errs.write },
+			MarkDeletedFunc: func(context.Context, *tree.Tree) error { return errs.write },
 		},
 	}
 }
@@ -158,6 +158,7 @@ func treeEditCases(ownerID uuid.UUID) []struct {
 	other := uuid.New()
 	own := func() *tree.Tree { return fixtures.TreeBuilder{OwnerID: &ownerID}.Build() }
 	foreign := func() *tree.Tree { return fixtures.TreeBuilder{OwnerID: &other}.Build() }
+	deleted := func() *tree.Tree { return fixtures.TreeBuilder{OwnerID: &ownerID, DeletedAt: new(now)}.Build() }
 	return []struct {
 		name        string
 		errs        treeErrs
@@ -165,6 +166,7 @@ func treeEditCases(ownerID uuid.UUID) []struct {
 	}{
 		{name: "an unknown tree", errs: treeErrs{find: tree.ErrNotFound, tree: own}, expectedErr: tree.ErrNotFound},
 		{name: "a tree of another user", errs: treeErrs{tree: foreign}, expectedErr: tree.ErrNotFound},
+		{name: "a deleted tree", errs: treeErrs{tree: deleted}, expectedErr: tree.ErrNotFound},
 		{name: "a failing write", errs: treeErrs{tree: own, write: errTest}, expectedErr: errTest},
 		{name: "an own tree", errs: treeErrs{tree: own}},
 	}
@@ -229,19 +231,19 @@ func TestDeleteTree_Handle(t *testing.T) {
 		then it returns the expected result`, func(t *testing.T) {
 			t.Parallel()
 			deps := newTreeDeps(&tt.errs)
-			id, photoID := uuid.New(), uuid.New()
-			photos := photosWith(fixtures.PhotoBuilder{ID: &photoID, TreeID: &id}.Build())
-			storage := storageWith(errTest)
+			later := now.Add(time.Hour)
 
-			_, err := app.NewDeleteTree(deps.trees, photos, storage, tracer()).Handle(t.Context(), app.DeleteTreeCmd{ID: id, OwnerID: ownerID})
+			_, err := app.NewDeleteTree(deps.trees, tracer()).Handle(t.Context(), app.DeleteTreeCmd{ID: uuid.New(), OwnerID: ownerID, At: later})
 
 			if tt.expectedErr != nil {
 				require.ErrorIs(t, err, tt.expectedErr)
 				return
 			}
 			require.NoError(t, err)
-			require.Equal(t, id, deps.trees.DeleteCalls()[0].ID)
-			require.Equal(t, photoID, storage.DeleteCalls()[0].ID)
+			deleted := deps.trees.MarkDeletedCalls()[0].T
+			require.True(t, deleted.Deleted())
+			require.Equal(t, later, deleted.DeletedAt())
+			require.False(t, deleted.IsActive())
 		})
 	}
 
@@ -250,7 +252,7 @@ func TestDeleteTree_Handle(t *testing.T) {
 	then it returns an invalid command error`, func(t *testing.T) {
 		t.Parallel()
 
-		_, err := app.NewDeleteTree(&TreeRepositoryMock{}, photosWith(), storageWith(nil), tracer()).Handle(t.Context(), otherCmd{})
+		_, err := app.NewDeleteTree(&TreeRepositoryMock{}, tracer()).Handle(t.Context(), otherCmd{})
 
 		require.IsType(t, cqs.InvalidCommandError{}, err)
 	})
@@ -266,6 +268,7 @@ func TestListTrees_Handle(t *testing.T) {
 		fixtures.TreeBuilder{ID: new(uuid.New()), OwnerID: &ownerID, Name: new("Om"), SpeciesID: new(uuid.New())}.Build(),
 		fixtures.TreeBuilder{ID: new(uuid.New()), OwnerID: &ownerID, Name: new("Àlber"), SpeciesID: &pineID, Status: new(tree.Dead)}.Build(),
 		fixtures.TreeBuilder{ID: new(uuid.New()), OwnerID: &ownerID, Name: new("Bosc"), AcquiredOn: new("")}.Build(),
+		fixtures.TreeBuilder{ID: new(uuid.New()), OwnerID: &ownerID, Name: new("Esborrat"), DeletedAt: new(now)}.Build(),
 	}
 	tests := []struct {
 		name          string

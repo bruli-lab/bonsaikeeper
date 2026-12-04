@@ -282,7 +282,7 @@ func (n *caseNames) view(c *health.Case) CaseView {
 		td := t.Details()
 		v.Trees = append(v.Trees, CaseTreeView{
 			ID: ct.TreeID, Name: td.Name.String(), SpeciesID: td.SpeciesID, Species: n.species[td.SpeciesID],
-			Active: td.Status == tree.Active, Result: ct.Result.String(),
+			Active: t.IsActive(), Result: ct.Result.String(),
 		})
 	}
 	return v
