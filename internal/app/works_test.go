@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/bruli-lab/bonsaiKeeper/internal/app"
+	"github.com/bruli-lab/bonsaiKeeper/internal/domain/care"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/tree"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/user"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/work"
@@ -383,7 +384,9 @@ func TestPostponePlannedWork_Handle(t *testing.T) {
 		{name: "an invalid date", cmd: app.PostponePlannedWorkCmd{To: "soon"}, expectedErr: work.ErrInvalidDueOn},
 		{name: "a past date", cmd: app.PostponePlannedWorkCmd{To: "2026-11-30"}, expectedErr: work.ErrInvalidDueOn},
 		{name: "a failing write", cmd: app.PostponePlannedWorkCmd{}, errs: workErrs{write: errTest}, expectedErr: errTest},
+		{name: "a reminder of an older date", cmd: app.PostponePlannedWorkCmd{ExpectedDueOn: "2026-11-27"}, expectedErr: care.ErrReminderOutdated},
 		{name: "no date", cmd: app.PostponePlannedWorkCmd{}, expectedOn: "2026-12-02"},
+		{name: "the reminder of the plan", cmd: app.PostponePlannedWorkCmd{ExpectedDueOn: "2026-11-28"}, expectedOn: "2026-12-02"},
 		{name: "a date in January", cmd: app.PostponePlannedWorkCmd{To: "2027-01-15"}, expectedOn: "2027-01-15"},
 	}
 	for _, tt := range tests {
@@ -425,7 +428,9 @@ func TestDoPlannedWork_Handle(t *testing.T) {
 		{name: "a date in the future", cmd: app.DoPlannedWorkCmd{DoneOn: "2026-12-04"}, expectedErr: work.ErrInvalidDoneOn},
 		{name: "a failing write", cmd: app.DoPlannedWorkCmd{}, errs: workErrs{write: errTest}, expectedErr: errTest},
 		{name: "a tree outside the plan", cmd: app.DoPlannedWorkCmd{TreeIDs: []uuid.UUID{balconyOlive}}, expectedErr: work.ErrTreeNotPlanned},
+		{name: "a reminder of an older date", cmd: app.DoPlannedWorkCmd{ExpectedDueOn: "2026-11-27"}, expectedErr: care.ErrReminderOutdated},
 		{name: "no date", cmd: app.DoPlannedWorkCmd{}, expectedOn: "2026-12-01"},
+		{name: "the reminder of the plan", cmd: app.DoPlannedWorkCmd{ExpectedDueOn: "2026-11-28"}, expectedOn: "2026-12-01"},
 		{name: "a date before the plan", cmd: app.DoPlannedWorkCmd{DoneOn: "2026-11-25"}, expectedOn: "2026-11-25"},
 	}
 	for _, tt := range tests {

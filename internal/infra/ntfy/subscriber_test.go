@@ -20,11 +20,16 @@ import (
 
 func TestSubscriber_Run(t *testing.T) {
 	serverURL := startNtfy(t)
-	first, missing, last := uuid.New(), uuid.New(), uuid.New()
+	first, missing, last, plan := uuid.New(), uuid.New(), uuid.New(), uuid.New()
 	owner := uuid.New()
 	action := func(id uuid.UUID, kind string) string {
 		return `{"schedule_id":"` + id.String() + `","owner_id":"` + owner.String() + `","due_on":"2026-12-05","action":"` + kind + `"}`
 	}
+	workAction := func(id uuid.UUID, kind string) string {
+		return `{"planned_work_id":"` + id.String() + `","owner_id":"` + owner.String() + `","due_on":"2026-12-05","action":"` + kind + `"}`
+	}
+	both := `{"schedule_id":"` + first.String() + `","planned_work_id":"` + plan.String() + `","owner_id":"` + owner.String() +
+		`","due_on":"2026-12-05","action":"done"}`
 
 	t.Run(`Given a ntfy Subscriber and actions published before and after it starts, including invalid ones and an outdated one,
 	when Run method is called,
@@ -54,7 +59,10 @@ func TestSubscriber_Run(t *testing.T) {
 		require.Eventually(t, func() bool { return len(bus.HandleCalls()) == 1 }, 10*time.Second, 50*time.Millisecond)
 		publishAction(t.Context(), t, serverURL, action(missing, "done"))
 		publishAction(t.Context(), t, serverURL, action(last, "postpone"))
-		require.Eventually(t, func() bool { return len(bus.HandleCalls()) == 3 }, 10*time.Second, 50*time.Millisecond)
+		publishAction(t.Context(), t, serverURL, both)
+		publishAction(t.Context(), t, serverURL, workAction(plan, "done"))
+		publishAction(t.Context(), t, serverURL, workAction(plan, "postpone"))
+		require.Eventually(t, func() bool { return len(bus.HandleCalls()) == 5 }, 10*time.Second, 50*time.Millisecond)
 		cancel()
 		<-done
 
@@ -73,6 +81,12 @@ func TestSubscriber_Run(t *testing.T) {
 		postponed, ok := calls[2].Cmd.(app.PostponeScheduleCmd)
 		require.True(t, ok)
 		require.Equal(t, app.PostponeScheduleCmd{ID: last, OwnerID: owner, ExpectedDueOn: "2026-12-05", At: postponed.At}, postponed)
+		workDone, ok := calls[3].Cmd.(app.DoPlannedWorkCmd)
+		require.True(t, ok)
+		require.Equal(t, app.DoPlannedWorkCmd{ID: plan, OwnerID: owner, ExpectedDueOn: "2026-12-05", At: workDone.At}, workDone)
+		workPostponed, ok := calls[4].Cmd.(app.PostponePlannedWorkCmd)
+		require.True(t, ok)
+		require.Equal(t, app.PostponePlannedWorkCmd{ID: plan, OwnerID: owner, ExpectedDueOn: "2026-12-05", At: workPostponed.At}, workPostponed)
 	})
 
 	t.Run(`Given a ntfy Subscriber pointing to an unreachable server,

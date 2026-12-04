@@ -11,10 +11,9 @@ import (
 	"net/url"
 	"time"
 
-	"github.com/bruli-lab/bonsaiKeeper/internal/app"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/care"
+	"github.com/bruli-lab/bonsaiKeeper/internal/domain/work"
 	"github.com/bruli-lab/go-core/cqs"
-	"github.com/google/uuid"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
 	"go.opentelemetry.io/otel/trace"
@@ -121,13 +120,12 @@ func (s *Subscriber) handle(ctx context.Context, msg streamMessage) {
 		s.log.WarnContext(ctx, "Ignoring invalid action", "message_id", msg.ID, "err", err)
 		return
 	}
-	span.SetAttributes(attribute.String("schedule.id", action.ScheduleID.String()), attribute.String("action", string(action.Kind)))
-	at := time.Unix(msg.Time, 0)
-	var cmd cqs.Command = app.DoScheduleCmd{ID: action.ScheduleID, OwnerID: action.OwnerID, ApplicationID: uuid.New(), ExpectedDueOn: action.DueOn, At: at}
-	if action.Kind == ActionPostpone {
-		cmd = app.PostponeScheduleCmd{ID: action.ScheduleID, OwnerID: action.OwnerID, ExpectedDueOn: action.DueOn, At: at}
-	}
-	logArgs := []any{"schedule_id", action.ScheduleID, "action", action.Kind, "due_on", action.DueOn}
+	span.SetAttributes(
+		attribute.String("schedule.id", action.ScheduleID.String()), attribute.String("planned_work.id", action.PlannedWorkID.String()),
+		attribute.String("action", string(action.Kind)),
+	)
+	cmd := action.command(time.Unix(msg.Time, 0))
+	logArgs := []any{"schedule_id", action.ScheduleID, "planned_work_id", action.PlannedWorkID, "action", action.Kind, "due_on", action.DueOn}
 	if _, err = s.bus.Handle(ctx, cmd); err != nil {
 		_ = recordError(span, err)
 		if skippable(err) {
@@ -142,7 +140,7 @@ func (s *Subscriber) handle(ctx context.Context, msg streamMessage) {
 }
 
 func skippable(err error) bool {
-	return errors.Is(err, care.ErrReminderOutdated) || errors.Is(err, care.ErrScheduleNotFound)
+	return errors.Is(err, care.ErrReminderOutdated) || errors.Is(err, care.ErrScheduleNotFound) || errors.Is(err, work.ErrPlannedNotFound)
 }
 
 func NewSubscriber(opts *Options, bus cqs.CommandHandler, tracer trace.Tracer, log *slog.Logger) (*Subscriber, error) {

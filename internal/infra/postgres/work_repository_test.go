@@ -4,6 +4,7 @@ package postgres_test
 
 import (
 	"testing"
+	"time"
 
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/tree"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/work"
@@ -157,5 +158,43 @@ func TestPlannedWorkRepository(t *testing.T) {
 		_, err = planned.FindByID(t.Context(), pruning.ID())
 		require.ErrorIs(t, err, work.ErrPlannedNotFound)
 		require.ErrorIs(t, trees.Delete(t.Context(), w.olive1.ID()), tree.ErrNotFound)
+	})
+	t.Run(`Given planned works of an owner with reminders and of an owner without them,
+	when the reminder candidates are listed and one is marked,
+	then only the due plans of the owner with reminders are listed and the mark survives an update`, func(t *testing.T) {
+		t.Parallel()
+		w := newCareWorld(t)
+		planned := postgres.NewPlannedWorkRepository(w.pool, tracer())
+		users := postgres.NewUserRepository(w.pool, tracer())
+		owner, err := users.FindByID(t.Context(), w.owner)
+		require.NoError(t, err)
+		owner.SetReminders(fixtures.MustReminders("bonsai-pau", "09:00", "ca"), fixtures.CreatedAt)
+		require.NoError(t, users.Update(t.Context(), owner))
+		build := func(ownerID uuid.UUID, dueOn string) *work.Planned {
+			p := fixtures.PlannedWorkBuilder{ID: new(uuid.New()), OwnerID: &ownerID, TreeID: new(w.bigJuniper.ID()), DueOn: &dueOn}.Build()
+			require.NoError(t, planned.Add(t.Context(), p))
+			return p
+		}
+		late := build(w.owner, "2026-12-01")
+		today := build(w.owner, "2026-12-05")
+		build(w.owner, "2026-12-06")
+		build(w.other, "2026-12-01")
+		now := time.Date(2026, time.December, 4, 23, 30, 0, 0, time.UTC)
+
+		found, err := planned.FindReminderCandidates(t.Context(), now)
+
+		require.NoError(t, err)
+		ids := make([]uuid.UUID, 0, len(found))
+		for _, p := range found {
+			ids = append(ids, p.ID())
+		}
+		require.Equal(t, []uuid.UUID{late.ID(), today.ID()}, ids)
+		require.True(t, found[0].RemindedAt().IsZero())
+		require.NoError(t, planned.MarkReminded(t.Context(), late.ID(), now))
+		require.NoError(t, planned.Update(t.Context(), late))
+		stored, err := planned.FindByID(t.Context(), late.ID())
+		require.NoError(t, err)
+		require.True(t, now.Equal(stored.RemindedAt()))
+		require.ErrorIs(t, planned.MarkReminded(t.Context(), uuid.New(), now), work.ErrPlannedNotFound)
 	})
 }

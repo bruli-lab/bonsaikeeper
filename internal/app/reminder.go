@@ -4,7 +4,6 @@ import (
 	"context"
 	"time"
 
-	"github.com/bruli-lab/bonsaiKeeper/internal/domain/care"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/user"
 	"github.com/bruli-lab/go-core/event"
 	"github.com/google/uuid"
@@ -20,6 +19,23 @@ type ReminderDue struct {
 	Repeated bool
 	Slot     time.Time
 	Schedule ScheduleView
+}
+
+const WorkReminderDueEventName = "work_reminder_due"
+
+type WorkReminderDue struct {
+	event.BasicEvent
+	OwnerID  uuid.UUID
+	Topic    string
+	Locale   string
+	Repeated bool
+	Slot     time.Time
+	Work     WorkView
+}
+
+type remindable interface {
+	OwnerID() uuid.UUID
+	ReminderSlot(now time.Time, at time.Duration) (slot time.Time, repeated, due bool)
 }
 
 type reminderClock struct {
@@ -46,7 +62,7 @@ type reminderSlot struct {
 	due      bool
 }
 
-func (c *reminderClock) slot(ctx context.Context, s *care.Schedule, now time.Time) (reminderSlot, error) {
+func (c *reminderClock) slot(ctx context.Context, s remindable, now time.Time) (reminderSlot, error) {
 	owner, err := c.owner(ctx, s.OwnerID())
 	if err != nil {
 		return reminderSlot{}, err

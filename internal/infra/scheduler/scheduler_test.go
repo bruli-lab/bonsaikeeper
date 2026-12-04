@@ -21,36 +21,53 @@ func TestScheduler_Tick(t *testing.T) {
 	errTest := errors.New("test error")
 	now := time.Date(2026, time.December, 5, 9, 0, 0, 0, time.UTC)
 	a, b := uuid.MustParse("a0000000-0000-4000-8000-000000000001"), uuid.MustParse("b0000000-0000-4000-8000-000000000002")
+	w := uuid.MustParse("c0000000-0000-4000-8000-000000000003")
 	reminder := []event.Event{app.ReminderDue{}}
 	tests := []struct {
-		name             string
-		result           any
-		queryErr         error
-		sendResults      map[uuid.UUID][]event.Event
-		sendErrs         map[uuid.UUID]error
-		markErr          error
-		expectedErr      bool
-		expectedTypedErr error
-		expectedSends    []uuid.UUID
-		expectedMarks    []uuid.UUID
+		name              string
+		result            any
+		workResult        any
+		queryErr          error
+		workQueryErr      error
+		sendResults       map[uuid.UUID][]event.Event
+		sendErrs          map[uuid.UUID]error
+		markErr           error
+		expectedErr       bool
+		expectedTypedErr  bool
+		expectedSends     []uuid.UUID
+		expectedMarks     []uuid.UUID
+		expectedWorkSends []uuid.UUID
+		expectedWorkMarks []uuid.UUID
 	}{
-		{name: "and the query fails, then it returns that error and sends nothing", queryErr: errTest, expectedErr: true},
-		{name: "and the query returns an unexpected result, then it returns an unexpected result error", result: 42, expectedTypedErr: scheduler.UnexpectedResultError{}},
-		{name: "with no due reminders, then it sends nothing", result: []uuid.UUID{}},
+		{
+			name:     "and the schedule query fails, then it returns that error and still reminds the planned works",
+			queryErr: errTest, workResult: []uuid.UUID{w}, sendResults: map[uuid.UUID][]event.Event{w: reminder},
+			expectedErr: true, expectedWorkSends: []uuid.UUID{w}, expectedWorkMarks: []uuid.UUID{w},
+		},
+		{
+			name:   "and the work query fails, then it returns that error and still reminds the schedules",
+			result: []uuid.UUID{a}, workQueryErr: errTest, sendResults: map[uuid.UUID][]event.Event{a: reminder},
+			expectedErr: true, expectedSends: []uuid.UUID{a}, expectedMarks: []uuid.UUID{a},
+		},
+		{
+			name:   "and a query returns an unexpected result, then it returns an unexpected result error",
+			result: 42, workResult: []uuid.UUID{}, expectedTypedErr: true,
+		},
+		{name: "with no due reminders, then it sends nothing", result: []uuid.UUID{}, workResult: []uuid.UUID{}},
 		{
 			name:   "with due reminders, then it sends every reminder and marks only the ones that produced a reminder",
-			result: []uuid.UUID{a, b}, sendResults: map[uuid.UUID][]event.Event{a: reminder},
-			expectedSends: []uuid.UUID{a, b}, expectedMarks: []uuid.UUID{a},
+			result: []uuid.UUID{a, b}, workResult: []uuid.UUID{w}, sendResults: map[uuid.UUID][]event.Event{a: reminder, w: reminder},
+			expectedSends: []uuid.UUID{a, b}, expectedMarks: []uuid.UUID{a}, expectedWorkSends: []uuid.UUID{w}, expectedWorkMarks: []uuid.UUID{w},
 		},
 		{
 			name:   "with a reminder that fails to publish, then it does not mark it but keeps sending the others",
-			result: []uuid.UUID{a, b}, sendResults: map[uuid.UUID][]event.Event{b: reminder}, sendErrs: map[uuid.UUID]error{a: errTest},
+			result: []uuid.UUID{a, b}, workResult: []uuid.UUID{}, sendResults: map[uuid.UUID][]event.Event{b: reminder}, sendErrs: map[uuid.UUID]error{a: errTest},
 			expectedErr: true, expectedSends: []uuid.UUID{a, b}, expectedMarks: []uuid.UUID{b},
 		},
 		{
 			name:   "with a reminder that fails to be marked, then it returns an error",
-			result: []uuid.UUID{a}, sendResults: map[uuid.UUID][]event.Event{a: reminder}, markErr: errTest,
-			expectedErr: true, expectedSends: []uuid.UUID{a}, expectedMarks: []uuid.UUID{a},
+			result: []uuid.UUID{a}, workResult: []uuid.UUID{w}, sendResults: map[uuid.UUID][]event.Event{a: reminder, w: reminder}, markErr: errTest,
+			expectedErr: true, expectedSends: []uuid.UUID{a}, expectedMarks: []uuid.UUID{a}, expectedWorkSends: []uuid.UUID{w}, expectedWorkMarks: []uuid.UUID{w},
 		},
 	}
 	for _, tt := range tests {
@@ -59,11 +76,17 @@ func TestScheduler_Tick(t *testing.T) {
 			t.Parallel()
 			queries := &cqs.QueryHandlerMock{
 				HandleFunc: func(_ context.Context, query cqs.Query) (any, error) {
-					require.Equal(t, app.FindDueRemindersQuery{Now: now}, query)
-					return tt.result, tt.queryErr
+					switch query {
+					case app.FindDueRemindersQuery{Now: now}:
+						return tt.result, tt.queryErr
+					case app.FindDueWorkRemindersQuery{Now: now}:
+						return tt.workResult, tt.workQueryErr
+					default:
+						return nil, errTest
+					}
 				},
 			}
-			var sends, marks []uuid.UUID
+			var sends, marks, workSends, workMarks []uuid.UUID
 			commands := &cqs.CommandHandlerMock{
 				HandleFunc: func(_ context.Context, cmd cqs.Command) ([]event.Event, error) {
 					switch co := cmd.(type) {
@@ -75,6 +98,14 @@ func TestScheduler_Tick(t *testing.T) {
 						require.Equal(t, now, co.At)
 						marks = append(marks, co.ScheduleID)
 						return nil, tt.markErr
+					case app.SendWorkReminderCmd:
+						require.Equal(t, now, co.Now)
+						workSends = append(workSends, co.PlannedWorkID)
+						return tt.sendResults[co.PlannedWorkID], tt.sendErrs[co.PlannedWorkID]
+					case app.MarkWorkReminderSentCmd:
+						require.Equal(t, now, co.At)
+						workMarks = append(workMarks, co.PlannedWorkID)
+						return nil, nil
 					default:
 						return nil, errTest
 					}
@@ -85,8 +116,9 @@ func TestScheduler_Tick(t *testing.T) {
 			err := sch.Tick(t.Context(), now)
 
 			switch {
-			case tt.expectedTypedErr != nil:
-				require.IsType(t, tt.expectedTypedErr, err)
+			case tt.expectedTypedErr:
+				var unexpected scheduler.UnexpectedResultError
+				require.ErrorAs(t, err, &unexpected)
 			case tt.expectedErr:
 				require.ErrorIs(t, err, errTest)
 			default:
@@ -94,6 +126,8 @@ func TestScheduler_Tick(t *testing.T) {
 			}
 			require.Equal(t, tt.expectedSends, sends)
 			require.Equal(t, tt.expectedMarks, marks)
+			require.Equal(t, tt.expectedWorkSends, workSends)
+			require.Equal(t, tt.expectedWorkMarks, workMarks)
 		})
 	}
 }

@@ -243,15 +243,22 @@ func (s *Schedule) set(plan *Plan, speciesIDs []uuid.UUID, repeat Repeat, nextOn
 }
 
 func (s *Schedule) ReminderSlot(now time.Time, at time.Duration) (slot time.Time, repeated, due bool) {
+	if s.data.Paused {
+		return time.Time{}, false, false
+	}
+	return ReminderSlot(s.DueOn(), s.data.RemindedAt, now, at)
+}
+
+func ReminderSlot(dueOn Date, remindedAt, now time.Time, at time.Duration) (slot time.Time, repeated, due bool) {
 	slot = atTime(DateOf(now), at, now.Location())
 	if slot.After(now) {
 		slot = atTime(DateOf(now).AddDays(-1), at, now.Location())
 	}
-	first := atTime(s.DueOn(), at, now.Location())
-	if s.data.Paused || slot.Before(first) || !s.data.RemindedAt.Before(slot) {
+	first := atTime(dueOn, at, now.Location())
+	if slot.Before(first) || !remindedAt.Before(slot) {
 		return time.Time{}, false, false
 	}
-	return slot, !s.data.RemindedAt.Before(first), true
+	return slot, !remindedAt.Before(first), true
 }
 
 func (s *Schedule) MarkReminded(at time.Time) {

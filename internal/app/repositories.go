@@ -159,4 +159,6 @@ type PlannedWorkRepository interface {
 	Update(ctx context.Context, p *work.Planned) error
 	Delete(ctx context.Context, id uuid.UUID) error
 	Complete(ctx context.Context, p *work.Planned, works []*work.Work) error
+	FindReminderCandidates(ctx context.Context, now time.Time) ([]*work.Planned, error)
+	MarkReminded(ctx context.Context, id uuid.UUID, at time.Time) error
 }

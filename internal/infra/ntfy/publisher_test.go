@@ -21,6 +21,7 @@ func TestPublisher_PublishReminder(t *testing.T) {
 	tests := []struct {
 		name, topic, token, click, publicURL, expectedAuth string
 		expectedButtons                                    int
+		work                                               bool
 	}{
 		{
 			name:  "without action token nor link, then it delivers the markdown reminder with Fet and Demà authenticated with the user",
@@ -30,6 +31,10 @@ func TestPublisher_PublishReminder(t *testing.T) {
 			name:  "with an action token, a public URL and a link, then the buttons use the token and the public URL and Obre opens the schedule",
 			topic: "reminders-token", token: "tk_actions", publicURL: "http://phone.example.com", click: "https://bonsai.example.com/schedules/" + scheduleID.String(),
 			expectedAuth: "Bearer tk_actions", expectedButtons: 3,
+		},
+		{
+			name:  "for a planned work, then the buttons carry the planned work instead of a schedule",
+			topic: "reminders-work", expectedAuth: basic, expectedButtons: 2, work: true,
 		},
 	}
 	for _, tt := range tests {
@@ -45,10 +50,17 @@ func TestPublisher_PublishReminder(t *testing.T) {
 			pub, err := ntfy.NewPublisher(opts, tracer())
 			require.NoError(t, err)
 
-			require.NoError(t, pub.PublishReminder(t.Context(), &listener.Reminder{
+			reminder := &listener.Reminder{
 				Topic: tt.topic, Title: "🌱 Calci", Body: "**Al vespre**", Click: tt.click, ScheduleID: scheduleID, OwnerID: ownerID, DueOn: "2026-12-05",
 				DoneLabel: "Fet", PostponeLabel: "Demà", OpenLabel: "Obre",
-			}))
+			}
+			payload := `{"schedule_id":"` + scheduleID.String() + `","owner_id":"` + ownerID.String() + `","due_on":"2026-12-05","action":"%s"}`
+			if tt.work {
+				reminder.ScheduleID, reminder.PlannedWorkID = uuid.Nil, scheduleID
+				payload = `{"planned_work_id":"` + scheduleID.String() + `","owner_id":"` + ownerID.String() + `","due_on":"2026-12-05","action":"%s"}`
+			}
+
+			require.NoError(t, pub.PublishReminder(t.Context(), reminder))
 
 			messages := pollMessages(t.Context(), t, serverURL, tt.topic)
 			require.Len(t, messages, 1)
@@ -58,7 +70,6 @@ func TestPublisher_PublishReminder(t *testing.T) {
 			require.Equal(t, "text/markdown", msg.ContentType)
 			require.Equal(t, tt.click, msg.Click)
 			require.Len(t, msg.Actions, tt.expectedButtons)
-			payload := `{"schedule_id":"` + scheduleID.String() + `","owner_id":"` + ownerID.String() + `","due_on":"2026-12-05","action":"%s"}`
 			expected := []struct{ label, kind string }{{label: "Fet", kind: "done"}, {label: "Demà", kind: "postpone"}}
 			for i, want := range expected {
 				action := msg.Actions[i]

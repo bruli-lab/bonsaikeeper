@@ -61,14 +61,16 @@ type Publisher struct {
 }
 
 func (p *Publisher) PublishReminder(ctx context.Context, r *listener.Reminder) error {
-	ctx, span := p.tracer.Start(ctx, "Publisher.PublishReminder", trace.WithAttributes(attribute.String("schedule.id", r.ScheduleID.String())))
+	ctx, span := p.tracer.Start(ctx, "Publisher.PublishReminder", trace.WithAttributes(
+		attribute.String("schedule.id", r.ScheduleID.String()), attribute.String("planned_work.id", r.PlannedWorkID.String()),
+	))
 	defer span.End()
-	action := Action{ScheduleID: r.ScheduleID, OwnerID: r.OwnerID, DueOn: r.DueOn}
+	action := Action{ScheduleID: r.ScheduleID, PlannedWorkID: r.PlannedWorkID, OwnerID: r.OwnerID, DueOn: r.DueOn}
 	done, postpone := action, action
 	done.Kind, postpone.Kind = ActionDone, ActionPostpone
 	msg := message{
 		Topic: r.Topic, Title: r.Title, Message: r.Body, Markdown: true, Priority: defaultPriority, Click: r.Click,
-		Actions: []button{p.button(r.DoneLabel, done), p.button(r.PostponeLabel, postpone)},
+		Actions: []button{p.button(r.DoneLabel, &done), p.button(r.PostponeLabel, &postpone)},
 	}
 	if r.Click != "" {
 		msg.Actions = append(msg.Actions, button{Action: "view", Label: r.OpenLabel, URL: r.Click})
@@ -97,7 +99,7 @@ func (p *Publisher) PublishReminder(ctx context.Context, r *listener.Reminder) e
 	return nil
 }
 
-func (p *Publisher) button(label string, action Action) button {
+func (p *Publisher) button(label string, action *Action) button {
 	return button{
 		Action:  "http",
 		Label:   label,

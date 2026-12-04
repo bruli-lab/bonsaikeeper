@@ -21,7 +21,7 @@ import (
 const (
 	workColumns    = "id, owner_id, tree_id, kind, done_on, notes, created_at, updated_at, case_id"
 	plannedColumns = `p.id, p.owner_id, ARRAY(SELECT tree_id FROM planned_work_trees WHERE planned_work_id = p.id ORDER BY tree_id),
-		p.kind, p.due_on, p.notes, p.created_at, p.updated_at, p.case_id`
+		p.kind, p.due_on, p.notes, p.created_at, p.updated_at, p.case_id, p.reminded_at`
 )
 
 type WorkRepository struct {
@@ -139,6 +139,38 @@ func (r *PlannedWorkRepository) FindByOwner(ctx context.Context, ownerID, treeID
 	span.SetAttributes(attribute.Int("planned_works.count", len(found)))
 	span.SetStatus(codes.Ok, "planned works listed")
 	return found, nil
+}
+
+func (r *PlannedWorkRepository) FindReminderCandidates(ctx context.Context, now time.Time) ([]*work.Planned, error) {
+	ctx, span := r.tracer.Start(ctx, "PlannedWorkRepository.FindReminderCandidates")
+	defer span.End()
+	rows, err := r.pool.Query(ctx, "SELECT "+plannedColumns+` FROM planned_works p JOIN users u ON u.id = p.owner_id
+		WHERE u.ntfy_topic <> '' AND p.due_on <= ($1::timestamptz AT TIME ZONE u.timezone)::date
+		ORDER BY p.due_on, p.created_at, p.id`, now)
+	if err != nil {
+		return nil, recordError(span, fmt.Errorf("failed to list work reminder candidates: %w", err))
+	}
+	found, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (*work.Planned, error) { return scanPlanned(row) })
+	if err != nil {
+		return nil, recordError(span, err)
+	}
+	span.SetAttributes(attribute.Int("planned_works.count", len(found)))
+	span.SetStatus(codes.Ok, "work reminder candidates listed")
+	return found, nil
+}
+
+func (r *PlannedWorkRepository) MarkReminded(ctx context.Context, id uuid.UUID, at time.Time) error {
+	ctx, span := r.tracer.Start(ctx, "PlannedWorkRepository.MarkReminded", trace.WithAttributes(attribute.String("planned_work.id", id.String())))
+	defer span.End()
+	tag, err := r.pool.Exec(ctx, "UPDATE planned_works SET reminded_at = $2 WHERE id = $1", id, at)
+	if err != nil {
+		return recordError(span, fmt.Errorf("failed to mark the work reminder: %w", err))
+	}
+	if tag.RowsAffected() == 0 {
+		return recordError(span, work.ErrPlannedNotFound)
+	}
+	span.SetStatus(codes.Ok, "work reminder marked")
+	return nil
 }
 
 func (r *PlannedWorkRepository) Add(ctx context.Context, p *work.Planned) error {
@@ -276,7 +308,7 @@ func workWriteError(err error) error {
 	return fmt.Errorf("failed to write work: %w", err)
 }
 
-func scanWorkData(row pgx.Row, notFound error, trees any) (*work.WorkData, error) {
+func scanWorkData(row pgx.Row, notFound error, trees any, extra ...any) (*work.WorkData, error) {
 	var (
 		d          work.WorkData
 		kind, text string
@@ -286,7 +318,7 @@ func scanWorkData(row pgx.Row, notFound error, trees any) (*work.WorkData, error
 	if trees == nil {
 		trees = &d.TreeID
 	}
-	err := row.Scan(&d.ID, &d.OwnerID, trees, &kind, &on, &text, &d.CreatedAt, &d.UpdatedAt, &caseID)
+	err := row.Scan(append([]any{&d.ID, &d.OwnerID, trees, &kind, &on, &text, &d.CreatedAt, &d.UpdatedAt, &caseID}, extra...)...)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, notFound
 	}
@@ -315,12 +347,19 @@ func scanWork(row pgx.Row) (*work.Work, error) {
 }
 
 func scanPlanned(row pgx.Row) (*work.Planned, error) {
-	var trees []uuid.UUID
-	d, err := scanWorkData(row, work.ErrPlannedNotFound, &trees)
+	var (
+		trees      []uuid.UUID
+		remindedAt *time.Time
+	)
+	d, err := scanWorkData(row, work.ErrPlannedNotFound, &trees, &remindedAt)
 	if err != nil {
 		return nil, err
 	}
-	return work.RestorePlanned(&work.PlannedData{
+	data := work.PlannedData{
 		ID: d.ID, OwnerID: d.OwnerID, TreeIDs: trees, CaseID: d.CaseID, Details: d.Details, CreatedAt: d.CreatedAt, UpdatedAt: d.UpdatedAt,
-	}), nil
+	}
+	if remindedAt != nil {
+		data.RemindedAt = *remindedAt
+	}
+	return work.RestorePlanned(&data), nil
 }

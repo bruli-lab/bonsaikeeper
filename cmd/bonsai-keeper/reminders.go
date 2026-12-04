@@ -27,6 +27,7 @@ type reminderDeps struct {
 	products  *postgres.ProductRepository
 	trees     *postgres.TreeRepository
 	schedules *postgres.ScheduleRepository
+	planned   *postgres.PlannedWorkRepository
 }
 
 type reminderWorkers struct {
@@ -47,10 +48,14 @@ func (w *reminderWorkers) build(d *reminderDeps) error {
 	}
 	eventBus := event.NewBus()
 	eventBus.Subscribe(app.ReminderDueEventName, listener.NewPublishReminder(publisher, d.bundle, d.conf.PublicURL, d.tracer))
+	eventBus.Subscribe(app.WorkReminderDueEventName, listener.NewPublishWorkReminder(publisher, d.bundle, d.conf.PublicURL, d.tracer))
 	withEvents := cqs.NewCommandHandlerEventBusMiddleware(&eventBus, d.tracer)
 	w.commands.Subscribe(app.SendReminderCmdName, withEvents(app.NewSendReminder(d.users, d.species, d.products, d.trees, d.schedules, d.tracer)))
 	w.commands.Subscribe(app.MarkReminderSentCmdName, app.NewMarkReminderSent(d.schedules, d.tracer))
+	w.commands.Subscribe(app.SendWorkReminderCmdName, withEvents(app.NewSendWorkReminder(d.users, d.trees, d.planned, d.tracer)))
+	w.commands.Subscribe(app.MarkWorkReminderSentCmdName, app.NewMarkWorkReminderSent(d.planned, d.tracer))
 	w.queries.Subscribe(app.FindDueRemindersQueryName, app.NewFindDueReminders(d.users, d.schedules, d.tracer))
+	w.queries.Subscribe(app.FindDueWorkRemindersQueryName, app.NewFindDueWorkReminders(d.users, d.planned, d.tracer))
 	if w.subscriber, err = ntfy.NewSubscriber(opts, w.commands, d.tracer, d.log); err != nil {
 		return err
 	}

@@ -2,6 +2,7 @@ package work_test
 
 import (
 	"testing"
+	"time"
 
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/work"
 	"github.com/bruli-lab/bonsaiKeeper/internal/fixtures"
@@ -196,6 +197,52 @@ func TestPlanned_Do(t *testing.T) {
 			require.Equal(t, tt.expectedDone, done)
 			require.Equal(t, tt.expectedLeft, p.TreeIDs())
 			require.Equal(t, tt.expectedEnded, p.Finished())
+		})
+	}
+}
+
+func TestPlanned_ReminderSlot(t *testing.T) {
+	t.Parallel()
+	madrid, err := time.LoadLocation("Europe/Madrid")
+	require.NoError(t, err)
+	at := 9 * time.Hour
+	day := func(d, h, m int) time.Time { return time.Date(2026, 12, d, h, m, 0, 0, madrid) }
+	tests := []struct {
+		name             string
+		dueOn            string
+		remindedAt       time.Time
+		now              time.Time
+		expectedDue      bool
+		expectedRepeated bool
+		expectedSlot     time.Time
+	}{
+		{name: "before the reminder time of the due day", dueOn: "2026-12-05", now: day(5, 8, 59)},
+		{name: "at the reminder time of the due day", dueOn: "2026-12-05", now: day(5, 9, 0), expectedDue: true, expectedSlot: day(5, 9, 0)},
+		{name: "already reminded today", dueOn: "2026-12-05", remindedAt: day(5, 9, 0), now: day(5, 20, 0)},
+		{
+			name: "reminded yesterday and still not done", dueOn: "2026-12-05", remindedAt: day(5, 9, 0), now: day(6, 9, 1),
+			expectedDue: true, expectedRepeated: true, expectedSlot: day(6, 9, 0),
+		},
+		{
+			name: "postponed after a reminder", dueOn: "2026-12-06", remindedAt: day(5, 9, 0), now: day(6, 9, 0),
+			expectedDue: true, expectedSlot: day(6, 9, 0),
+		},
+		{name: "a future date", dueOn: "2026-12-10", now: day(6, 9, 0)},
+	}
+	for _, tt := range tests {
+		t.Run(`Given a planned work and `+tt.name+`,
+		when ReminderSlot method is called,
+		then it returns the expected result`, func(t *testing.T) {
+			t.Parallel()
+			p := fixtures.PlannedWorkBuilder{DueOn: &tt.dueOn}.Build()
+			p.MarkReminded(tt.remindedAt)
+
+			slot, repeated, due := p.ReminderSlot(tt.now, at)
+
+			require.Equal(t, tt.expectedDue, due)
+			require.Equal(t, tt.expectedRepeated, repeated)
+			require.True(t, tt.expectedSlot.Equal(slot), slot)
+			require.True(t, tt.remindedAt.Equal(p.RemindedAt()))
 		})
 	}
 }

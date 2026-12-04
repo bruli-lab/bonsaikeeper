@@ -96,7 +96,11 @@ func NewDoSchedule(users UserRepository, trees TreeRepository, schedules Schedul
 	return &DoSchedule{users: users, trees: trees, schedules: schedules, tracer: tracer}
 }
 
-func checkExpectedDueOn(s *care.Schedule, expected string) error {
+type dated interface {
+	DueOn() care.Date
+}
+
+func checkExpectedDueOn(s dated, expected string) error {
 	if expected != "" && s.DueOn().String() != expected {
 		return care.ErrReminderOutdated
 	}

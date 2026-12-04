@@ -17,11 +17,12 @@ import (
 const DoPlannedWorkCmdName = "do_planned_work"
 
 type DoPlannedWorkCmd struct {
-	ID      uuid.UUID
-	OwnerID uuid.UUID
-	TreeIDs []uuid.UUID
-	DoneOn  string
-	At      time.Time
+	ID            uuid.UUID
+	OwnerID       uuid.UUID
+	ExpectedDueOn string
+	TreeIDs       []uuid.UUID
+	DoneOn        string
+	At            time.Time
 }
 
 func (DoPlannedWorkCmd) Name() string {
@@ -45,6 +46,9 @@ func (d *DoPlannedWork) Handle(ctx context.Context, cmd cqs.Command) ([]event.Ev
 	)
 	planned, err := findOwnPlanned(ctx, d.writer.planned, co.ID, co.OwnerID)
 	if err != nil {
+		return nil, recordError(span, err)
+	}
+	if err = checkExpectedDueOn(planned, co.ExpectedDueOn); err != nil {
 		return nil, recordError(span, err)
 	}
 	today, now, err := d.writer.today(ctx, co.OwnerID, co.At)

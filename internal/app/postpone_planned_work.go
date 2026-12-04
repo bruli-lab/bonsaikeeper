@@ -17,10 +17,11 @@ import (
 const PostponePlannedWorkCmdName = "postpone_planned_work"
 
 type PostponePlannedWorkCmd struct {
-	ID      uuid.UUID
-	OwnerID uuid.UUID
-	To      string
-	At      time.Time
+	ID            uuid.UUID
+	OwnerID       uuid.UUID
+	ExpectedDueOn string
+	To            string
+	At            time.Time
 }
 
 func (PostponePlannedWorkCmd) Name() string {
@@ -42,6 +43,9 @@ func (p *PostponePlannedWork) Handle(ctx context.Context, cmd cqs.Command) ([]ev
 	span.SetAttributes(attribute.String("planned_work.id", co.ID.String()), attribute.String("user.id", co.OwnerID.String()))
 	planned, err := findOwnPlanned(ctx, p.writer.planned, co.ID, co.OwnerID)
 	if err != nil {
+		return nil, recordError(span, err)
+	}
+	if err = checkExpectedDueOn(planned, co.ExpectedDueOn); err != nil {
 		return nil, recordError(span, err)
 	}
 	today, now, err := p.writer.today(ctx, co.OwnerID, co.At)

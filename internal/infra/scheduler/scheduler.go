@@ -49,8 +49,40 @@ func (s *Scheduler) tick(ctx context.Context) {
 	}
 }
 
+type reminderKind struct {
+	label string
+	query cqs.Query
+	send  func(id uuid.UUID) cqs.Command
+	mark  func(id uuid.UUID) cqs.Command
+}
+
+func reminderKinds(now time.Time) []reminderKind {
+	return []reminderKind{
+		{
+			label: "schedule", query: app.FindDueRemindersQuery{Now: now},
+			send: func(id uuid.UUID) cqs.Command { return app.SendReminderCmd{ScheduleID: id, Now: now} },
+			mark: func(id uuid.UUID) cqs.Command { return app.MarkReminderSentCmd{ScheduleID: id, At: now} },
+		},
+		{
+			label: "planned work", query: app.FindDueWorkRemindersQuery{Now: now},
+			send: func(id uuid.UUID) cqs.Command { return app.SendWorkReminderCmd{PlannedWorkID: id, Now: now} },
+			mark: func(id uuid.UUID) cqs.Command { return app.MarkWorkReminderSentCmd{PlannedWorkID: id, At: now} },
+		},
+	}
+}
+
 func (s *Scheduler) Tick(ctx context.Context, now time.Time) error {
-	result, err := s.queries.Handle(ctx, app.FindDueRemindersQuery{Now: now})
+	var errs []error
+	for _, kind := range reminderKinds(now) {
+		if err := s.tickKind(ctx, &kind); err != nil {
+			errs = append(errs, err)
+		}
+	}
+	return errors.Join(errs...)
+}
+
+func (s *Scheduler) tickKind(ctx context.Context, kind *reminderKind) error {
+	result, err := s.queries.Handle(ctx, kind.query)
 	if err != nil {
 		return err
 	}
@@ -60,25 +92,25 @@ func (s *Scheduler) Tick(ctx context.Context, now time.Time) error {
 	}
 	var errs []error
 	for _, id := range ids {
-		if err := s.remind(ctx, id, now); err != nil {
-			errs = append(errs, fmt.Errorf("schedule %s: %w", id, err))
+		if err := s.remind(ctx, kind, id); err != nil {
+			errs = append(errs, fmt.Errorf("%s %s: %w", kind.label, id, err))
 		}
 	}
 	return errors.Join(errs...)
 }
 
-func (s *Scheduler) remind(ctx context.Context, id uuid.UUID, now time.Time) error {
-	sent, err := s.commands.Handle(ctx, app.SendReminderCmd{ScheduleID: id, Now: now})
+func (s *Scheduler) remind(ctx context.Context, kind *reminderKind, id uuid.UUID) error {
+	sent, err := s.commands.Handle(ctx, kind.send(id))
 	if err != nil {
 		return err
 	}
 	if len(sent) == 0 {
 		return nil
 	}
-	if _, err = s.commands.Handle(ctx, app.MarkReminderSentCmd{ScheduleID: id, At: now}); err != nil {
+	if _, err = s.commands.Handle(ctx, kind.mark(id)); err != nil {
 		return err
 	}
-	s.log.InfoContext(ctx, "Reminder sent", "schedule_id", id)
+	s.log.InfoContext(ctx, "Reminder sent", "kind", kind.label, "id", id)
 	return nil
 }
 

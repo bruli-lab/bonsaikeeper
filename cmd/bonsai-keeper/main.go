@@ -183,7 +183,7 @@ func run() error {
 	if conf.Ntfy.Enabled() {
 		if err = workers.build(&reminderDeps{
 			conf: conf, bundle: bundle, log: log, tracer: tracer, users: users, species: speciesRepo, products: productRepo, trees: treeRepo,
-			schedules: scheduleRepo,
+			schedules: scheduleRepo, planned: plannedRepo,
 		}); err != nil {
 			log.ErrorContext(ctx, "Error initializing reminders", "err", err)
 			return err

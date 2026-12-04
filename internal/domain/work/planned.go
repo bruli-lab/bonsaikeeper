@@ -9,13 +9,14 @@ import (
 )
 
 type PlannedData struct {
-	ID        uuid.UUID
-	OwnerID   uuid.UUID
-	TreeIDs   []uuid.UUID
-	CaseID    uuid.UUID
-	Details   Details
-	CreatedAt time.Time
-	UpdatedAt time.Time
+	ID         uuid.UUID
+	OwnerID    uuid.UUID
+	TreeIDs    []uuid.UUID
+	CaseID     uuid.UUID
+	Details    Details
+	RemindedAt time.Time
+	CreatedAt  time.Time
+	UpdatedAt  time.Time
 }
 
 type Planned struct {
@@ -76,6 +77,16 @@ func (p *Planned) LinkCase(caseID uuid.UUID) { p.data.CaseID = caseID }
 func (p *Planned) Details() Details { return p.data.Details }
 
 func (p *Planned) DueOn() care.Date { return p.data.Details.On }
+
+func (p *Planned) RemindedAt() time.Time { return p.data.RemindedAt }
+
+func (p *Planned) ReminderSlot(now time.Time, at time.Duration) (slot time.Time, repeated, due bool) {
+	return care.ReminderSlot(p.DueOn(), p.data.RemindedAt, now, at)
+}
+
+func (p *Planned) MarkReminded(at time.Time) {
+	p.data.RemindedAt = at
+}
 
 func (p *Planned) CreatedAt() time.Time { return p.data.CreatedAt }
 
