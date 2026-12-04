@@ -9,14 +9,17 @@ import (
 )
 
 type PlannedData struct {
-	ID         uuid.UUID
-	OwnerID    uuid.UUID
-	TreeIDs    []uuid.UUID
-	CaseID     uuid.UUID
-	Details    Details
-	RemindedAt time.Time
-	CreatedAt  time.Time
-	UpdatedAt  time.Time
+	ID          uuid.UUID
+	OwnerID     uuid.UUID
+	TreeIDs     []uuid.UUID
+	DoneTreeIDs []uuid.UUID
+	Yearly      care.Date
+	TemplateID  uuid.UUID
+	CaseID      uuid.UUID
+	Details     Details
+	RemindedAt  time.Time
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
 }
 
 type Planned struct {
@@ -55,6 +58,7 @@ func NewPlanned(id, ownerID uuid.UUID, treeIDs []uuid.UUID, details *Details, to
 func RestorePlanned(data *PlannedData) *Planned {
 	d := *data
 	d.TreeIDs = slices.Clone(data.TreeIDs)
+	d.DoneTreeIDs = slices.Clone(data.DoneTreeIDs)
 	return &Planned{data: d}
 }
 
@@ -67,6 +71,42 @@ func (p *Planned) OwnedBy(userID uuid.UUID) bool { return p.data.OwnerID == user
 func (p *Planned) TreeIDs() []uuid.UUID { return slices.Clone(p.data.TreeIDs) }
 
 func (p *Planned) Includes(treeID uuid.UUID) bool { return slices.Contains(p.data.TreeIDs, treeID) }
+
+func (p *Planned) DoneTreeIDs() []uuid.UUID { return slices.Clone(p.data.DoneTreeIDs) }
+
+func (p *Planned) PendingTreeIDs() []uuid.UUID {
+	return slices.DeleteFunc(slices.Clone(p.data.TreeIDs), func(id uuid.UUID) bool { return slices.Contains(p.data.DoneTreeIDs, id) })
+}
+
+func (p *Planned) IsPending(treeID uuid.UUID) bool {
+	return p.Includes(treeID) && !slices.Contains(p.data.DoneTreeIDs, treeID)
+}
+
+func (p *Planned) Yearly() care.Date { return p.data.Yearly }
+
+func (p *Planned) IsYearly() bool { return !p.data.Yearly.IsZero() }
+
+func (p *Planned) SetYearly(yearly bool) {
+	switch {
+	case yearly && !p.IsYearly():
+		p.data.Yearly = p.data.Details.On
+	case !yearly && p.IsYearly():
+		p.data.TreeIDs, p.data.DoneTreeIDs, p.data.Yearly = p.PendingTreeIDs(), nil, care.Date{}
+	}
+}
+
+func (p *Planned) TemplateID() uuid.UUID { return p.data.TemplateID }
+
+func (p *Planned) FromTemplate(templateID uuid.UUID) { p.data.TemplateID = templateID }
+
+func (p *Planned) AddTrees(treeIDs []uuid.UUID, now time.Time) error {
+	trees, err := plannedTrees(append(p.TreeIDs(), treeIDs...))
+	if err != nil {
+		return err
+	}
+	p.data.TreeIDs, p.data.UpdatedAt = trees, now
+	return nil
+}
 
 func (p *Planned) Finished() bool { return len(p.data.TreeIDs) == 0 }
 
@@ -104,6 +144,13 @@ func (p *Planned) Update(details *Details, treeIDs []uuid.UUID, today care.Date,
 		return ErrInvalidDueOn
 	}
 	p.data.TreeIDs, p.data.Details, p.data.UpdatedAt = trees, *details, now
+	p.data.DoneTreeIDs = slices.DeleteFunc(p.data.DoneTreeIDs, func(id uuid.UUID) bool { return !slices.Contains(trees, id) })
+	if p.IsYearly() {
+		p.data.Yearly = details.On
+		if len(p.PendingTreeIDs()) == 0 {
+			p.nextYear(today)
+		}
+	}
 	return nil
 }
 
@@ -116,14 +163,14 @@ func (p *Planned) Postpone(to, today care.Date, now time.Time) error {
 }
 
 func (p *Planned) Do(treeIDs []uuid.UUID, newID func() uuid.UUID, doneOn, today care.Date, now time.Time) ([]*Work, error) {
-	done := p.data.TreeIDs
+	done := p.PendingTreeIDs()
 	if treeIDs != nil {
 		trees, err := plannedTrees(treeIDs)
 		if err != nil {
 			return nil, err
 		}
 		for _, id := range trees {
-			if !p.Includes(id) {
+			if !p.IsPending(id) {
 				return nil, ErrTreeNotPlanned
 			}
 		}
@@ -140,7 +187,23 @@ func (p *Planned) Do(treeIDs []uuid.UUID, newID func() uuid.UUID, doneOn, today 
 		w.LinkCase(p.data.CaseID)
 		works = append(works, w)
 	}
-	p.data.TreeIDs = slices.DeleteFunc(slices.Clone(p.data.TreeIDs), func(id uuid.UUID) bool { return slices.Contains(done, id) })
 	p.data.UpdatedAt = now
+	if !p.IsYearly() {
+		p.data.TreeIDs = slices.DeleteFunc(slices.Clone(p.data.TreeIDs), func(id uuid.UUID) bool { return slices.Contains(done, id) })
+		return works, nil
+	}
+	p.data.DoneTreeIDs = append(p.data.DoneTreeIDs, done...)
+	slices.SortFunc(p.data.DoneTreeIDs, func(a, b uuid.UUID) int { return slices.Compare(a[:], b[:]) })
+	if len(p.PendingTreeIDs()) == 0 {
+		p.nextYear(doneOn)
+	}
 	return works, nil
+}
+
+func (p *Planned) nextYear(doneOn care.Date) {
+	next := p.data.Yearly.AddYears(1)
+	for !next.After(doneOn) || !next.After(p.data.Details.On) {
+		next = next.AddYears(1)
+	}
+	p.data.Yearly, p.data.Details.On, p.data.DoneTreeIDs = next, next, nil
 }

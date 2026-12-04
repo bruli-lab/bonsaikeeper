@@ -4,6 +4,7 @@ import (
 	"errors"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 
@@ -93,33 +94,41 @@ type workFormInput struct {
 	Kind    string
 	On      string
 	Notes   string
+	Yearly  bool
 }
 
 type workForm struct {
-	ID        string
-	Planned   bool
-	Input     workFormInput
-	CaseID    string
-	Case      *app.CaseView
-	Tree      app.NamedRef
-	PlanTrees []app.NamedRef
-	Groups    []caseTreeGroup
-	Kinds     []work.Kind
-	Today     string
-	Back      string
-	Error     string
+	ID            string
+	Planned       bool
+	Input         workFormInput
+	CaseID        string
+	Case          *app.CaseView
+	Tree          app.NamedRef
+	PlanTrees     []app.NamedRef
+	DoneTrees     []app.NamedRef
+	YearlyOn      string
+	Template      *app.WorkTemplateView
+	TemplateRange string
+	TemplateID    uuid.UUID
+	Groups        []caseTreeGroup
+	Kinds         []work.Kind
+	Today         string
+	Back          string
+	Error         string
 }
 
 func (f *workForm) setError(message string) { f.Error = message }
 
 func workFormInputFrom(r *http.Request) workFormInput {
-	in := workFormInput{Kind: r.PostFormValue("kind"), On: r.PostFormValue("on"), Notes: r.PostFormValue("notes")}
+	in := workFormInput{
+		Kind: r.PostFormValue("kind"), On: r.PostFormValue("on"), Notes: r.PostFormValue("notes"), Yearly: r.PostFormValue("yearly") == "true",
+	}
 	in.TreeIDs = chosenTrees(true, r.PostForm["trees"])
 	return in
 }
 
 func (in *workFormInput) appInput() app.WorkInput {
-	return app.WorkInput{TreeIDs: in.TreeIDs, Kind: in.Kind, On: in.On, Notes: in.Notes}
+	return app.WorkInput{TreeIDs: in.TreeIDs, Kind: in.Kind, On: in.On, Notes: in.Notes, Yearly: in.Yearly}
 }
 
 func (a *server) workFormTrees(w http.ResponseWriter, r *http.Request, form *workForm) bool {
@@ -161,6 +170,12 @@ func (a *server) renderWorkForm(w http.ResponseWriter, r *http.Request, status i
 		return
 	}
 	form.Kinds, form.Today = work.Kinds, userToday(r)
+	if form.TemplateID != uuid.Nil && form.Template == nil {
+		result, err := a.opts.Queries.Handle(r.Context(), app.FindWorkTemplateQuery{ID: form.TemplateID, Locale: localizerFrom(r.Context()).Locale()})
+		if tmpl, ok := result.(app.WorkTemplateView); err == nil && ok {
+			form.Template, form.TemplateRange = &tmpl, templateRange(localizerFrom(r.Context()).T, &tmpl)
+		}
+	}
 	titleKey := "works.new"
 	switch {
 	case form.Planned && form.ID == "":
@@ -313,9 +328,10 @@ func workFormOf(r *http.Request, v *app.WorkView) *workForm {
 	}
 	form := &workForm{
 		ID: v.ID.String(), Planned: v.Planned, PlanTrees: v.Trees, Back: back, CaseID: idOrEmpty(v.CaseID),
-		Input: workFormInput{Kind: v.Kind, On: v.On, Notes: v.Notes},
+		Input:     workFormInput{Kind: v.Kind, On: v.On, Notes: v.Notes, Yearly: v.Yearly},
+		DoneTrees: v.DoneTrees, YearlyOn: v.YearlyOn, TemplateID: v.TemplateID,
 	}
-	for _, t := range v.Trees {
+	for _, t := range slices.Concat(v.Trees, v.DoneTrees) {
 		form.Input.TreeIDs = append(form.Input.TreeIDs, t.ID)
 	}
 	if !v.Planned && len(v.Trees) > 0 {

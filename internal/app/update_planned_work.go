@@ -68,6 +68,7 @@ func (u *UpdatePlannedWork) Handle(ctx context.Context, cmd cqs.Command) ([]even
 	if err = p.Update(&details, co.Input.TreeIDs, today, now); err != nil {
 		return nil, recordError(span, err)
 	}
+	p.SetYearly(co.Input.Yearly)
 	if err = u.writer.planned.Update(ctx, p); err != nil {
 		return nil, recordError(span, err)
 	}

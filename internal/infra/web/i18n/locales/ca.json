@@ -842,5 +842,20 @@
   "alerts.saved.done": "Fet: s'ha apuntat a l'historial.",
   "alerts.saved.postponed": "S'ha ajornat.",
   "alerts.saved.dismissed": "S'ha amagat l'avís.",
-  "alerts.saved.restored": "Es torna a mostrar l'avís."
+  "alerts.saved.restored": "Es torna a mostrar l'avís.",
+  "trees.saved.usual_planned": "Feina habitual planificada. Es repetirà cada any.",
+  "usual.title": "Feines habituals de %s",
+  "usual.intro": "Feines que es fan cada any a aquesta espècie. Les dates són orientatives: tria el dia que et vagi bé i es repetirà cada any.",
+  "usual.how": "Què és i com es fa",
+  "usual.planned": "Planificada per al %s.",
+  "usual.done": "Feta aquest any. La propera, el %s.",
+  "usual.open": "Obre-la",
+  "usual.join": "Ja la tens planificada per a altres arbres el %s: aquest arbre s'hi afegirà.",
+  "usual.date": "Data",
+  "usual.plan": "Planifica",
+  "usual.from_template": "Feina habitual:",
+  "works.yearly": "Cada any",
+  "works.yearly_hint": "Quan tots els arbres l'hagin fet, es tornarà a planificar el mateix dia de l'any que ve.",
+  "works.done_this_year": "Ja fet aquest any:",
+  "error.work.template_species": "Aquesta feina habitual no és per a l'espècie de l'arbre."
 }

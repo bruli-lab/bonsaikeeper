@@ -28,7 +28,7 @@ const (
 		WHERE s.owner_id = $1 AND NOT s.paused AND COALESCE(s.postponed_to, s.next_on) <= $2`
 	alertWorkTasks = `SELECT p.id, p.due_on, p.kind,
 		COALESCE((SELECT string_agg(t.name, ', ' ORDER BY t.name) FROM planned_work_trees pt JOIN trees t ON t.id = pt.tree_id AND t.deleted_at IS NULL
-			WHERE pt.planned_work_id = p.id), '')
+			WHERE pt.planned_work_id = p.id AND NOT pt.done), '')
 		FROM planned_works p WHERE p.owner_id = $1 AND p.due_on <= $2`
 	alertWirings = `SELECT t.id, t.name, w.on
 		FROM trees t

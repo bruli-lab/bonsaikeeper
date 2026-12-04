@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/care"
@@ -21,7 +22,8 @@ import (
 const (
 	workColumns    = "id, owner_id, tree_id, kind, done_on, notes, created_at, updated_at, case_id"
 	plannedColumns = `p.id, p.owner_id, ARRAY(SELECT tree_id FROM planned_work_trees WHERE planned_work_id = p.id ORDER BY tree_id),
-		p.kind, p.due_on, p.notes, p.created_at, p.updated_at, p.case_id, p.reminded_at`
+		p.kind, p.due_on, p.notes, p.created_at, p.updated_at, p.case_id, p.reminded_at,
+		ARRAY(SELECT tree_id FROM planned_work_trees WHERE planned_work_id = p.id AND done ORDER BY tree_id), p.yearly_on, p.template_id`
 )
 
 type WorkRepository struct {
@@ -127,7 +129,7 @@ func (r *PlannedWorkRepository) FindByOwner(ctx context.Context, ownerID, treeID
 		trace.WithAttributes(attribute.String("user.id", ownerID.String()), attribute.String("tree.id", treeID.String())))
 	defer span.End()
 	rows, err := r.pool.Query(ctx, "SELECT "+plannedColumns+` FROM planned_works p WHERE p.owner_id = $1
-		AND ($2::uuid IS NULL OR EXISTS (SELECT 1 FROM planned_work_trees pt WHERE pt.planned_work_id = p.id AND pt.tree_id = $2))
+		AND ($2::uuid IS NULL OR EXISTS (SELECT 1 FROM planned_work_trees pt WHERE pt.planned_work_id = p.id AND pt.tree_id = $2 AND NOT pt.done))
 		ORDER BY p.due_on, p.created_at, p.id`, ownerID, nullableID(treeID))
 	if err != nil {
 		return nil, recordError(span, fmt.Errorf("failed to list planned works: %w", err))
@@ -178,9 +180,10 @@ func (r *PlannedWorkRepository) Add(ctx context.Context, p *work.Planned) error 
 	defer span.End()
 	d := p.Details()
 	err := pgx.BeginFunc(ctx, r.pool, func(tx pgx.Tx) error {
-		_, err := tx.Exec(ctx, `INSERT INTO planned_works (id, owner_id, kind, due_on, notes, created_at, updated_at, case_id)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
-			p.ID(), p.OwnerID(), d.Kind.String(), d.On.Time(), d.Notes.String(), p.CreatedAt(), p.UpdatedAt(), nullableID(p.CaseID()))
+		_, err := tx.Exec(ctx, `INSERT INTO planned_works (id, owner_id, kind, due_on, notes, created_at, updated_at, case_id, yearly_on, template_id)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+			p.ID(), p.OwnerID(), d.Kind.String(), d.On.Time(), d.Notes.String(), p.CreatedAt(), p.UpdatedAt(), nullableID(p.CaseID()),
+			nullableDate(p.Yearly()), nullableID(p.TemplateID()))
 		if err != nil {
 			return workWriteError(err)
 		}
@@ -242,8 +245,8 @@ func (r *PlannedWorkRepository) Complete(ctx context.Context, p *work.Planned, w
 
 func updatePlanned(ctx context.Context, tx pgx.Tx, p *work.Planned) error {
 	d := p.Details()
-	tag, err := tx.Exec(ctx, "UPDATE planned_works SET kind = $2, due_on = $3, notes = $4, updated_at = $5 WHERE id = $1",
-		p.ID(), d.Kind.String(), d.On.Time(), d.Notes.String(), p.UpdatedAt())
+	tag, err := tx.Exec(ctx, "UPDATE planned_works SET kind = $2, due_on = $3, notes = $4, updated_at = $5, yearly_on = $6 WHERE id = $1",
+		p.ID(), d.Kind.String(), d.On.Time(), d.Notes.String(), p.UpdatedAt(), nullableDate(p.Yearly()))
 	if err != nil {
 		return workWriteError(err)
 	}
@@ -257,12 +260,21 @@ func updatePlanned(ctx context.Context, tx pgx.Tx, p *work.Planned) error {
 }
 
 func insertPlannedTrees(ctx context.Context, tx pgx.Tx, p *work.Planned) error {
+	done := p.DoneTreeIDs()
 	for _, treeID := range p.TreeIDs() {
-		if _, err := tx.Exec(ctx, "INSERT INTO planned_work_trees (planned_work_id, tree_id) VALUES ($1, $2)", p.ID(), treeID); err != nil {
+		_, err := tx.Exec(ctx, "INSERT INTO planned_work_trees (planned_work_id, tree_id, done) VALUES ($1, $2, $3)", p.ID(), treeID, slices.Contains(done, treeID))
+		if err != nil {
 			return workWriteError(err)
 		}
 	}
 	return nil
+}
+
+func nullableDate(d care.Date) any {
+	if d.IsZero() {
+		return nil
+	}
+	return d.Time()
 }
 
 func deleteEmptyPlans(ctx context.Context, tx pgx.Tx, ownerID uuid.UUID) error {
@@ -348,18 +360,27 @@ func scanWork(row pgx.Row) (*work.Work, error) {
 
 func scanPlanned(row pgx.Row) (*work.Planned, error) {
 	var (
-		trees      []uuid.UUID
-		remindedAt *time.Time
+		trees, done []uuid.UUID
+		remindedAt  *time.Time
+		yearlyOn    *time.Time
+		templateID  *uuid.UUID
 	)
-	d, err := scanWorkData(row, work.ErrPlannedNotFound, &trees, &remindedAt)
+	d, err := scanWorkData(row, work.ErrPlannedNotFound, &trees, &remindedAt, &done, &yearlyOn, &templateID)
 	if err != nil {
 		return nil, err
 	}
 	data := work.PlannedData{
-		ID: d.ID, OwnerID: d.OwnerID, TreeIDs: trees, CaseID: d.CaseID, Details: d.Details, CreatedAt: d.CreatedAt, UpdatedAt: d.UpdatedAt,
+		ID: d.ID, OwnerID: d.OwnerID, TreeIDs: trees, DoneTreeIDs: done, CaseID: d.CaseID, Details: d.Details,
+		CreatedAt: d.CreatedAt, UpdatedAt: d.UpdatedAt,
 	}
 	if remindedAt != nil {
 		data.RemindedAt = *remindedAt
+	}
+	if yearlyOn != nil {
+		data.Yearly = care.DateOf(*yearlyOn)
+	}
+	if templateID != nil {
+		data.TemplateID = *templateID
 	}
 	return work.RestorePlanned(&data), nil
 }

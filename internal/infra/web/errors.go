@@ -106,6 +106,7 @@ var formErrors = []struct {
 	{err: work.ErrInvalidDueOn, key: "error.work.due_on"},
 	{err: work.ErrInvalidNotes, key: "error.work.notes"},
 	{err: work.ErrMissingNotes, key: "error.work.missing_notes"},
+	{err: work.ErrTemplateNotForTree, key: "error.work.template_species"},
 	{err: photo.ErrInvalidImage, key: "error.photo.invalid"},
 	{err: photo.ErrUnsupportedFormat, key: "error.photo.format"},
 	{err: photo.ErrInvalidCaption, key: "error.photo.caption"},

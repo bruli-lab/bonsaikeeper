@@ -157,6 +157,7 @@ func NewHandler(opts *Options) (http.Handler, error) {
 	mux.Handle("POST /works/{id}/delete", a.requireUser(http.HandlerFunc(a.deleteWork)))
 	mux.Handle("GET /planned-works/new", a.requireUser(http.HandlerFunc(a.newPlannedWorkForm)))
 	mux.Handle("POST /planned-works/new", a.requireUser(http.HandlerFunc(a.planWork)))
+	mux.Handle("POST /trees/{id}/usual-works", a.requireUser(http.HandlerFunc(a.planUsualWork)))
 	mux.Handle("GET /planned-works/{id}", a.requireUser(http.HandlerFunc(a.plannedWorkPage)))
 	mux.Handle("POST /planned-works/{id}", a.requireUser(http.HandlerFunc(a.updatePlannedWork)))
 	mux.Handle("POST /planned-works/{id}/done", a.requireUser(http.HandlerFunc(a.doPlannedWork)))

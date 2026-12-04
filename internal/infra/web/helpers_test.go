@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -53,6 +54,7 @@ type envOptions struct {
 	planned       []app.WorkView
 	alerts        app.AlertsView
 	alertCount    int
+	templates     []app.WorkTemplateView
 }
 
 type env struct {
@@ -261,9 +263,9 @@ func byTree(views []app.WorkView, treeID uuid.UUID) []app.WorkView {
 		return views
 	}
 	out := []app.WorkView{}
-	for _, v := range views {
-		if v.Includes(treeID) {
-			out = append(out, v)
+	for i := range views {
+		if views[i].Includes(treeID) {
+			out = append(out, views[i])
 		}
 	}
 	return out
@@ -274,9 +276,9 @@ func worksOfCase(views []app.WorkView, caseID uuid.UUID) []app.WorkView {
 		return views
 	}
 	out := []app.WorkView{}
-	for _, v := range views {
-		if v.CaseID == caseID {
-			out = append(out, v)
+	for i := range views {
+		if views[i].CaseID == caseID {
+			out = append(out, views[i])
 		}
 	}
 	return out
@@ -286,9 +288,10 @@ func (o *envOptions) answerWorks(query cqs.Query) (any, error) {
 	switch q := query.(type) {
 	case app.ListWorksQuery:
 		out := []app.WorkView{}
-		for _, v := range worksOfCase(byTree(o.works, q.TreeID), q.CaseID) {
-			if q.Kind == "" || v.Kind == q.Kind {
-				out = append(out, v)
+		views := worksOfCase(byTree(o.works, q.TreeID), q.CaseID)
+		for i := range views {
+			if q.Kind == "" || views[i].Kind == q.Kind {
+				out = append(out, views[i])
 			}
 		}
 		return out, nil
@@ -329,7 +332,7 @@ func (o *envOptions) answer(query cqs.Query) (any, error) {
 		return o.answerHealth(query)
 	case app.ListWorksQuery, app.FindWorkQuery, app.ListPlannedWorksQuery, app.FindPlannedWorkQuery:
 		return o.answerWorks(query)
-	case app.ListAlertsQuery, app.CountAlertsQuery, app.ReadPhotoQuery:
+	case app.ListAlertsQuery, app.CountAlertsQuery, app.ReadPhotoQuery, app.ListWorkTemplatesQuery, app.FindWorkTemplateQuery:
 		return o.answerOther(query)
 	}
 	return nil, cqs.NewInvalidQueryError("known", query.Name())
@@ -341,6 +344,10 @@ func (o *envOptions) answerOther(query cqs.Query) (any, error) {
 		return o.alerts, nil
 	case app.CountAlertsQuery:
 		return o.alertCount, nil
+	case app.ListWorkTemplatesQuery:
+		return slices.Clone(o.templates), nil
+	case app.FindWorkTemplateQuery:
+		return findView(o.templates, q.ID, func(v app.WorkTemplateView) uuid.UUID { return v.ID }, work.ErrTemplateNotFound)
 	case app.ReadPhotoQuery:
 		contentType, ok := o.files[q.ID]
 		if !ok || q.Size == "huge" {

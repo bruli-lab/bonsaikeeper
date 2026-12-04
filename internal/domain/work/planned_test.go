@@ -201,6 +201,109 @@ func TestPlanned_Do(t *testing.T) {
 	}
 }
 
+func TestPlanned_DoYearly(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name            string
+		yearly, dueOn   string
+		alreadyDone     []uuid.UUID
+		doneOn          string
+		trees           []uuid.UUID
+		expectedErr     error
+		expectedWorks   []uuid.UUID
+		expectedDone    []uuid.UUID
+		expectedPending []uuid.UUID
+		expectedDueOn   string
+		expectedYearly  string
+	}{
+		{
+			name: "only the pine of a postponed plan", yearly: "2026-11-15", dueOn: "2026-11-28", doneOn: "2026-12-01", trees: []uuid.UUID{pine},
+			expectedWorks: []uuid.UUID{pine}, expectedDone: []uuid.UUID{pine}, expectedPending: []uuid.UUID{olive, maple},
+			expectedDueOn: "2026-11-28", expectedYearly: "2026-11-15",
+		},
+		{
+			name: "the olive again", yearly: "2026-11-15", dueOn: "2026-11-15", alreadyDone: []uuid.UUID{olive}, doneOn: "2026-12-01",
+			trees: []uuid.UUID{olive}, expectedErr: work.ErrTreeNotPlanned,
+		},
+		{
+			name: "the last trees of a postponed plan", yearly: "2026-11-15", dueOn: "2026-11-28", alreadyDone: []uuid.UUID{olive}, doneOn: "2026-12-01",
+			trees: []uuid.UUID{maple, pine}, expectedWorks: []uuid.UUID{pine, maple}, expectedPending: stored,
+			expectedDueOn: "2027-11-15", expectedYearly: "2027-11-15",
+		},
+		{
+			name: "every pending tree by default", yearly: "2026-11-15", dueOn: "2026-11-15", alreadyDone: []uuid.UUID{olive}, doneOn: "2026-12-01",
+			expectedWorks: []uuid.UUID{pine, maple}, expectedPending: stored, expectedDueOn: "2027-11-15", expectedYearly: "2027-11-15",
+		},
+		{
+			name: "a plan a year late", yearly: "2025-11-15", dueOn: "2025-11-15", doneOn: "2026-12-01",
+			expectedWorks: stored, expectedPending: stored, expectedDueOn: "2027-11-15", expectedYearly: "2027-11-15",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(`Given a yearly plan of three trees and `+tt.name+`,
+		when Do method is called,
+		then it returns the expected result`, func(t *testing.T) {
+			t.Parallel()
+			p := fixtures.PlannedWorkBuilder{DueOn: &tt.dueOn, Yearly: &tt.yearly, DoneTrees: &tt.alreadyDone, TreeIDs: &stored}.Build()
+
+			works, err := p.Do(tt.trees, uuid.New, date(t, tt.doneOn), today, later)
+
+			if tt.expectedErr != nil {
+				require.ErrorIs(t, err, tt.expectedErr)
+				return
+			}
+			require.NoError(t, err)
+			done := make([]uuid.UUID, 0, len(works))
+			for _, w := range works {
+				done = append(done, w.TreeID())
+				require.Equal(t, tt.doneOn, w.Details().On.String())
+			}
+			require.Equal(t, tt.expectedWorks, done)
+			require.Equal(t, stored, p.TreeIDs())
+			require.Equal(t, tt.expectedDone, p.DoneTreeIDs())
+			require.Equal(t, tt.expectedPending, p.PendingTreeIDs())
+			require.Equal(t, tt.expectedDueOn, p.DueOn().String())
+			require.Equal(t, tt.expectedYearly, p.Yearly().String())
+			require.False(t, p.Finished())
+		})
+	}
+}
+
+func TestPlanned_SetYearly(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name           string
+		yearly         *string
+		set            bool
+		expectedYearly string
+		expectedTrees  []uuid.UUID
+		expectedDone   []uuid.UUID
+	}{
+		{name: "a one-off plan made yearly", set: true, expectedYearly: "2027-03-10", expectedTrees: stored},
+		{name: "a yearly plan kept yearly", yearly: new("2026-11-15"), set: true, expectedYearly: "2026-11-15", expectedTrees: stored, expectedDone: []uuid.UUID{olive}},
+		{name: "a yearly plan made one-off", yearly: new("2026-11-15"), expectedTrees: []uuid.UUID{pine, maple}},
+	}
+	for _, tt := range tests {
+		t.Run(`Given `+tt.name+`,
+		when SetYearly method is called,
+		then the plan keeps the expected trees`, func(t *testing.T) {
+			t.Parallel()
+			var done []uuid.UUID
+			if tt.yearly != nil {
+				done = []uuid.UUID{olive}
+			}
+			p := fixtures.PlannedWorkBuilder{Yearly: tt.yearly, DoneTrees: &done, TreeIDs: &stored}.Build()
+
+			p.SetYearly(tt.set)
+
+			require.Equal(t, tt.set, p.IsYearly())
+			require.Equal(t, tt.expectedYearly, p.Yearly().String())
+			require.Equal(t, tt.expectedTrees, p.TreeIDs())
+			require.Equal(t, tt.expectedDone, p.DoneTreeIDs())
+		})
+	}
+}
+
 func TestPlanned_ReminderSlot(t *testing.T) {
 	t.Parallel()
 	madrid, err := time.LoadLocation("Europe/Madrid")

@@ -2338,3 +2338,65 @@ div.bk-species {
     font-weight: 600;
     cursor: pointer;
 }
+
+.bk-usual-works {
+    margin-top: 1.25rem;
+}
+
+.bk-usual-works h3 {
+    font-size: 1.05rem;
+    margin-bottom: .25rem;
+}
+
+.bk-usual-list {
+    display: flex;
+    flex-direction: column;
+    gap: .75rem;
+    padding: 0;
+    margin: .75rem 0 0;
+    list-style: none;
+}
+
+.bk-usual-work {
+    display: flex;
+    flex-direction: column;
+    gap: .5rem;
+}
+
+.bk-usual-head,
+.bk-usual-status {
+    margin: 0;
+}
+
+.bk-usual-head .bk-product-meta {
+    display: block;
+}
+
+.bk-usual-how summary {
+    cursor: pointer;
+    color: var(--bs-secondary-color);
+}
+
+.bk-usual-how p {
+    margin: .5rem 0 0;
+}
+
+.bk-usual-form {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: .5rem;
+}
+
+.bk-usual-form .form-text {
+    flex-basis: 100%;
+    margin: 0;
+}
+
+.bk-usual-template {
+    margin-bottom: 1rem;
+}
+
+.bk-yearly-chip {
+    margin-left: .25rem;
+}

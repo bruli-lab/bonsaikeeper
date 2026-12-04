@@ -105,6 +105,27 @@
     <ul class="bk-applications">
         {{range $d.Upcoming}}<li>{{with .Schedule}}{{template "schedule_card" (list $ .)}}{{else}}{{template "work_card" (list $ .Work)}}{{end}}</li>{{end}}
     </ul>
+    {{if $d.UsualWorks}}<section class="bk-usual-works" id="usual-works" aria-labelledby="usual-works-title">
+        <h3 id="usual-works-title">{{.T "usual.title" $t.Name}}</h3>
+        <p class="form-text">{{.T "usual.intro"}}</p>
+        <ul class="bk-usual-list">
+            {{range $d.UsualWorks}}<li class="bk-panel bk-usual-work">
+                <p class="bk-usual-head"><strong>{{.Name}}</strong> <span class="bk-product-meta">{{.Range}} · {{$.T (print "works.kind." .Kind)}}</span></p>
+                <details class="bk-usual-how"><summary>{{$.T "usual.how"}}</summary><p class="bk-multiline">{{.Description}}</p></details>
+                {{if .PlannedOn}}<p class="bk-usual-status"><i class="bi bi-arrow-repeat" aria-hidden="true"></i> {{if .Done}}{{$.T "usual.done" .PlannedOn}}{{else}}{{$.T "usual.planned" .PlannedOn}}{{end}} <a href="/planned-works/{{.PlanID}}?back=tree:{{$t.ID}}">{{$.T "usual.open"}}</a></p>
+                {{else}}<form method="post" action="/trees/{{$t.ID}}/usual-works" class="bk-usual-form">
+                    <input type="hidden" name="template" value="{{.ID}}">
+                    {{if .JoinOn}}<input type="hidden" name="on" value="{{.Suggested}}">
+                    <p class="form-text">{{$.T "usual.join" .JoinOn}}</p>
+                    {{else}}<div>
+                        <label class="form-label" for="usual-on-{{.ID}}">{{$.T "usual.date"}}</label>
+                        <input type="date" class="form-control" id="usual-on-{{.ID}}" name="on" value="{{.Suggested}}" required>
+                    </div>{{end}}
+                    <button type="submit" class="btn btn-sm btn-success"><i class="bi bi-calendar-plus" aria-hidden="true"></i> {{$.T "usual.plan"}}</button>
+                </form>{{end}}
+            </li>{{end}}
+        </ul>
+    </section>{{end}}
 </section>
 {{end}}
 <section class="bk-tree-applications" id="history" aria-labelledby="history-title">

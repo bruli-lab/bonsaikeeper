@@ -239,6 +239,7 @@
         <span class="bk-card-when"><span class="bk-card-kind">{{if $w.Planned}}<i class="bi bi-calendar2-week" aria-hidden="true"></i> {{$p.T "care.kind.planned"}}{{else}}<i class="bi bi-check2-circle" aria-hidden="true"></i> {{$p.T "care.kind.done"}}{{end}}</span> <time datetime="{{$w.On}}">{{$w.Date}}</time></span>
     </header>
     <span class="bk-work-chip"><i class="bi bi-scissors" aria-hidden="true"></i> {{$p.T "works.chip"}}</span>
+    {{if $w.Yearly}}<span class="bk-work-chip bk-yearly-chip"><i class="bi bi-arrow-repeat" aria-hidden="true"></i> {{$p.T "works.yearly"}}</span>{{end}}
     {{with $w.CaseHref}}<a class="bk-treatment-chip" href="{{.}}"><i class="bi bi-bandaid" aria-hidden="true"></i> {{$p.T "works.case_chip"}}</a>{{end}}
     <p class="bk-application-species"><i class="bi bi-tree" aria-hidden="true"></i> {{range $i, $t := $w.Trees}}{{if $i}}, {{end}}<a href="/trees/{{$t.ID}}">{{$t.Name}}</a>{{end}}</p>
     {{with $w.Notes}}<p class="bk-multiline bk-application-notes">{{.}}</p>{{end}}

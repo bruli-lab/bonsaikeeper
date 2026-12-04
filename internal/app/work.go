@@ -19,16 +19,21 @@ type WorkInput struct {
 	Kind    string
 	On      string
 	Notes   string
+	Yearly  bool
 }
 
 type WorkView struct {
-	ID      uuid.UUID
-	Trees   []NamedRef
-	CaseID  uuid.UUID
-	Kind    string
-	On      string
-	Notes   string
-	Planned bool
+	ID         uuid.UUID
+	Trees      []NamedRef
+	DoneTrees  []NamedRef
+	CaseID     uuid.UUID
+	Kind       string
+	On         string
+	Notes      string
+	Planned    bool
+	Yearly     bool
+	YearlyOn   string
+	TemplateID uuid.UUID
 }
 
 func (in *WorkInput) details() (work.Details, error) {
@@ -159,14 +164,19 @@ func treeNames(ctx context.Context, trees TreeRepository, ownerID uuid.UUID) (ma
 }
 
 func newWorkView(id uuid.UUID, treeIDs []uuid.UUID, caseID uuid.UUID, d *work.Details, names map[uuid.UUID]string, planned bool) WorkView {
+	return WorkView{
+		ID: id, Trees: namedTrees(treeIDs, names), CaseID: caseID, Kind: d.Kind.String(), On: d.On.String(), Notes: d.Notes.String(),
+		Planned: planned,
+	}
+}
+
+func namedTrees(treeIDs []uuid.UUID, names map[uuid.UUID]string) []NamedRef {
 	trees := make([]NamedRef, 0, len(treeIDs))
 	for _, treeID := range treeIDs {
 		trees = append(trees, NamedRef{ID: treeID, Name: names[treeID]})
 	}
 	slices.SortStableFunc(trees, func(a, b NamedRef) int { return strings.Compare(a.Name, b.Name) })
-	return WorkView{
-		ID: id, Trees: trees, CaseID: caseID, Kind: d.Kind.String(), On: d.On.String(), Notes: d.Notes.String(), Planned: planned,
-	}
+	return trees
 }
 
 func (v *WorkView) Includes(treeID uuid.UUID) bool {
@@ -188,5 +198,13 @@ func workViewOf(w *work.Work, names map[uuid.UUID]string) WorkView {
 
 func plannedViewOf(p *work.Planned, names map[uuid.UUID]string) WorkView {
 	d := p.Details()
-	return newWorkView(p.ID(), p.TreeIDs(), p.CaseID(), &d, names, true)
+	v := newWorkView(p.ID(), p.PendingTreeIDs(), p.CaseID(), &d, names, true)
+	if done := p.DoneTreeIDs(); len(done) > 0 {
+		v.DoneTrees = namedTrees(done, names)
+	}
+	v.Yearly, v.TemplateID = p.IsYearly(), p.TemplateID()
+	if v.Yearly {
+		v.YearlyOn = p.Yearly().String()
+	}
+	return v
 }

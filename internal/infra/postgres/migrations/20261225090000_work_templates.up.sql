@@ -1,0 +1,61 @@
+CREATE TABLE work_templates (
+    id uuid PRIMARY KEY,
+    scope text NOT NULL,
+    name_ca text NOT NULL,
+    name_en text NOT NULL,
+    kind text NOT NULL,
+    from_month smallint NOT NULL CHECK (from_month BETWEEN 1 AND 12),
+    from_day smallint NOT NULL CHECK (from_day BETWEEN 1 AND 31),
+    to_month smallint NOT NULL CHECK (to_month BETWEEN 1 AND 12),
+    to_day smallint NOT NULL CHECK (to_day BETWEEN 1 AND 31),
+    description_ca text NOT NULL,
+    description_en text NOT NULL,
+    position integer NOT NULL
+);
+
+INSERT INTO work_templates (id, scope, name_ca, name_en, kind, from_month, from_day, to_month, to_day, description_ca, description_en, position) VALUES
+('14000000-0000-4000-8000-000000000001', 'Pinus thunbergii', 'Mekiri', 'Mekiri', 'candle_removal', 6, 15, 7, 15,
+ 'Tallar completament les veles de primavera quan ja han madurat, primer les febles i una o dues setmanes després les fortes. Provoca una segona brotació amb agulles més curtes. Només en arbres sans i vigorosos en fase de refinament; un arbre en formació es deixa créixer.',
+ 'Cut the spring candles off completely once they have matured, the weak ones first and the strong ones one or two weeks later. It brings a second flush with shorter needles. Only on healthy, vigorous trees being refined; a tree in development is left to grow.', 1),
+('14000000-0000-4000-8000-000000000002', 'Pinus thunbergii', 'Mekaki', 'Mekaki', 'pinching', 9, 1, 10, 31,
+ 'Seleccionar els brots nous que han sortit després del mekiri: deixar-ne normalment dos per punt, ben orientats, i treure els sobrants, verticals, febles o mal situats.',
+ 'Select the new shoots that came after the mekiri: usually leave two per point, well oriented, and remove the extra, vertical, weak or badly placed ones.', 2),
+('14000000-0000-4000-8000-000000000003', 'Pinus thunbergii', 'Hanuki / Sukashi', 'Hanuki / Sukashi', 'maintenance_pruning', 11, 1, 12, 31,
+ 'Arrencar a mà les agulles velles i les sobrants i aclarir la copa: deixar menys agulles a les zones fortes i més a les febles, i treure brots o branquetes sobrants perquè entri la llum a l''interior i es mantingui equilibrat el vigor. També se''n diu momiage.',
+ 'Pull out the old and extra needles by hand and thin the crown: leave fewer needles on the strong areas and more on the weak ones, and remove extra shoots or twigs so light reaches the inside and the vigour stays balanced. Also called momiage.', 3),
+('14000000-0000-4000-8000-000000000004', 'Pinus sylvestris', 'Midori-tsumi', 'Midori-tsumi', 'pinching', 5, 20, 6, 30,
+ 'Pinçar o reduir les veles de la primera brotació, més les fortes que les febles, per equilibrar el vigor. És un pi de brotació simple: no se li fa el mekiri del thunbergii. Cal deixar sempre agulles a la branca.',
+ 'Pinch or shorten the candles of the first flush, the strong ones more than the weak ones, to balance the vigour. It is a single-flush pine: it does not get the mekiri of the thunbergii. Always leave needles on the branch.', 1),
+('14000000-0000-4000-8000-000000000005', 'Pinus sylvestris', 'Selecció de gemmes i aclarida', 'Bud selection and thinning', 'maintenance_pruning', 10, 1, 11, 30,
+ 'Seleccionar les gemmes, deixant-ne normalment dues ben situades per punt, i aclarir de manera moderada les agulles velles perquè entri la llum.',
+ 'Select the buds, usually leaving two well-placed ones per point, and moderately thin the old needles so light gets in.', 2),
+('14000000-0000-4000-8000-000000000006', 'Acer palmatum', 'Defoliació', 'Defoliation', 'defoliation', 5, 20, 6, 30,
+ 'Defoliació parcial o completa per obtenir fulles més petites i una ramificació més fina. Només en arbres forts i no cada any: si un any no toca, es pot ajornar o esborrar la d''aquell any.',
+ 'Partial or full defoliation for smaller leaves and finer ramification. Only on strong trees and not every year: if a year it is not due, that year''s one can be postponed or deleted.', 1),
+('14000000-0000-4000-8000-000000000007', 'Acer buergerianum', 'Defoliació', 'Defoliation', 'defoliation', 6, 1, 7, 31,
+ 'Defoliació parcial o completa per obtenir fulles més petites i ramificació fina. Només en arbres sans.',
+ 'Partial or full defoliation for smaller leaves and fine ramification. Only on healthy trees.', 1),
+('14000000-0000-4000-8000-000000000008', 'Juniperus', 'Aclarida del verd', 'Foliage thinning', 'maintenance_pruning', 5, 1, 9, 30,
+ 'Aclarir les masses de verd perquè la llum arribi a l''interior i no s''assequin les zones de dins. Treure el verd sobrant amb tisores, sense pinçar les puntes amb els dits.',
+ 'Thin the foliage pads so light reaches the inside and the inner areas do not dry out. Remove the extra foliage with scissors, without pinching the tips with the fingers.', 1),
+('14000000-0000-4000-8000-000000000009', 'Ficus carica', 'Retall de brots', 'Shoot trimming', 'pinching', 5, 1, 8, 31,
+ 'Retallar els brots quan tenen 4–6 fulles, deixant-ne 1–2.',
+ 'Trim the shoots when they have 4–6 leaves, leaving 1–2.', 1),
+('14000000-0000-4000-8000-000000000010', 'Ficus carica', 'Defoliació', 'Defoliation', 'defoliation', 5, 20, 7, 31,
+ 'Defoliació parcial o completa per reduir la mida de les fulles. Només en arbres molt sans.',
+ 'Partial or full defoliation to reduce the leaf size. Only on very healthy trees.', 2),
+('14000000-0000-4000-8000-000000000011', 'Quercus', 'Eliminació de la gemma apical', 'Apical bud removal', 'pinching', 3, 1, 4, 30,
+ 'Retirar la gemma terminal dels brots forts per frenar el creixement vertical i afavorir les gemmes laterals.',
+ 'Remove the terminal bud of the strong shoots to slow the upward growth and favour the side buds.', 1),
+('14000000-0000-4000-8000-000000000012', 'Quercus', 'Clip-and-grow', 'Clip-and-grow', 'maintenance_pruning', 4, 1, 6, 30,
+ 'Deixar que el brot faci 4–6 fulles i retallar-lo a 2 fulles o dos nusos. Es repeteix durant la temporada de creixement: cada passada es registra amb «Registra un treball».',
+ 'Let the shoot grow 4–6 leaves and cut it back to 2 leaves or two nodes. It is repeated during the growing season: each pass is logged with «Log a work».', 2),
+('14000000-0000-4000-8000-000000000013', 'Quercus', 'Aclarida de fulles grans', 'Large leaf thinning', 'defoliation', 6, 1, 7, 31,
+ 'Retirar només algunes fulles massa grans o molt juntes, sobretot a les zones fortes, per deixar entrar la llum.',
+ 'Remove only some leaves that are too large or too close together, mainly on the strong areas, to let the light in.', 3);
+
+ALTER TABLE planned_works
+    ADD COLUMN yearly_on date,
+    ADD COLUMN template_id uuid REFERENCES work_templates (id) ON DELETE SET NULL;
+
+ALTER TABLE planned_work_trees ADD COLUMN done boolean NOT NULL DEFAULT false;

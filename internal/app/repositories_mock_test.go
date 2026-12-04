@@ -5133,3 +5133,69 @@ func (mock *DismissedAlertRepositoryMock) PruneCalls() []struct {
 	mock.lockPrune.RUnlock()
 	return calls
 }
+
+// Ensure, that WorkTemplateRepositoryMock does implement app.WorkTemplateRepository.
+// If this is not the case, regenerate this file with moq.
+var _ app.WorkTemplateRepository = &WorkTemplateRepositoryMock{}
+
+// WorkTemplateRepositoryMock is a mock implementation of app.WorkTemplateRepository.
+//
+//	func TestSomethingThatUsesWorkTemplateRepository(t *testing.T) {
+//
+//		// make and configure a mocked app.WorkTemplateRepository
+//		mockedWorkTemplateRepository := &WorkTemplateRepositoryMock{
+//			FindAllFunc: func(ctx context.Context) ([]*work.Template, error) {
+//				panic("mock out the FindAll method")
+//			},
+//		}
+//
+//		// use mockedWorkTemplateRepository in code that requires app.WorkTemplateRepository
+//		// and then make assertions.
+//
+//	}
+type WorkTemplateRepositoryMock struct {
+	// FindAllFunc mocks the FindAll method.
+	FindAllFunc func(ctx context.Context) ([]*work.Template, error)
+
+	// calls tracks calls to the methods.
+	calls struct {
+		// FindAll holds details about calls to the FindAll method.
+		FindAll []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+		}
+	}
+	lockFindAll sync.RWMutex
+}
+
+// FindAll calls FindAllFunc.
+func (mock *WorkTemplateRepositoryMock) FindAll(ctx context.Context) ([]*work.Template, error) {
+	if mock.FindAllFunc == nil {
+		panic("WorkTemplateRepositoryMock.FindAllFunc: method is nil but WorkTemplateRepository.FindAll was just called")
+	}
+	callInfo := struct {
+		Ctx context.Context
+	}{
+		Ctx: ctx,
+	}
+	mock.lockFindAll.Lock()
+	mock.calls.FindAll = append(mock.calls.FindAll, callInfo)
+	mock.lockFindAll.Unlock()
+	return mock.FindAllFunc(ctx)
+}
+
+// FindAllCalls gets all the calls that were made to FindAll.
+// Check the length with:
+//
+//	len(mockedWorkTemplateRepository.FindAllCalls())
+func (mock *WorkTemplateRepositoryMock) FindAllCalls() []struct {
+	Ctx context.Context
+} {
+	var calls []struct {
+		Ctx context.Context
+	}
+	mock.lockFindAll.RLock()
+	calls = mock.calls.FindAll
+	mock.lockFindAll.RUnlock()
+	return calls
+}

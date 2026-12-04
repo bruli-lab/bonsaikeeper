@@ -94,3 +94,5 @@ func uniqueIDs(ids []uuid.UUID) []uuid.UUID {
 }
 
 func (d Date) AddDays(days int) Date { return Date{value: d.value.AddDate(0, 0, days)} }
+
+func (d Date) AddYears(years int) Date { return Date{value: d.value.AddDate(years, 0, 0)} }

@@ -842,5 +842,20 @@
   "alerts.saved.done": "Done: logged in the history.",
   "alerts.saved.postponed": "Postponed.",
   "alerts.saved.dismissed": "The alert is hidden.",
-  "alerts.saved.restored": "The alert shows again."
+  "alerts.saved.restored": "The alert shows again.",
+  "trees.saved.usual_planned": "Usual work planned. It will repeat every year.",
+  "usual.title": "Usual works of %s",
+  "usual.intro": "Works done every year on this species. The dates are a guide: pick the day that suits you and it will repeat every year.",
+  "usual.how": "What it is and how to do it",
+  "usual.planned": "Planned for %s.",
+  "usual.done": "Done this year. Next one on %s.",
+  "usual.open": "Open it",
+  "usual.join": "You already have it planned for other trees on %s: this tree will join it.",
+  "usual.date": "Date",
+  "usual.plan": "Plan",
+  "usual.from_template": "Usual work:",
+  "works.yearly": "Every year",
+  "works.yearly_hint": "When every tree has done it, it is planned again on the same day next year.",
+  "works.done_this_year": "Already done this year:",
+  "error.work.template_species": "This usual work is not for the species of the tree."
 }

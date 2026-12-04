@@ -24,6 +24,7 @@ var treeSavedMessages = map[string]string{
 	"updated":       "trees.saved.updated",
 	"deleted":       "trees.saved.deleted",
 	"recovered":     "trees.saved.recovered",
+	"usual_planned": "trees.saved.usual_planned",
 	"photos":        "photos.saved.uploaded",
 	"photo_deleted": "photos.saved.deleted",
 }
@@ -111,6 +112,7 @@ type treeDetailData struct {
 	History      []historyEntry
 	HistoryTotal int
 	Upcoming     []upcomingEntry
+	UsualWorks   []usualWork
 	plannedWorks []workCard
 	OpenCases    []app.CaseView
 	ClosedCases  []app.CaseView
@@ -194,6 +196,12 @@ func (a *server) renderTreePage(w http.ResponseWriter, r *http.Request, status i
 		return
 	}
 	data.Upcoming = mergeUpcoming(schedules, data.plannedWorks)
+	if v.Status == "active" {
+		if data.UsualWorks, err = a.usualWorks(r, v.ID); err != nil {
+			a.fail(w, r, "Error listing usual works", err)
+			return
+		}
+	}
 	cases, err := a.listCases(r, v.ID)
 	if err != nil {
 		a.fail(w, r, "Error listing cases", err)

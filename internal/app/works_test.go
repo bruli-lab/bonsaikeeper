@@ -29,7 +29,8 @@ var (
 	}
 )
 
-func withWorkInput(in app.WorkInput, change func(*app.WorkInput)) app.WorkInput {
+func withWorkInput(base *app.WorkInput, change func(*app.WorkInput)) app.WorkInput {
+	in := *base
 	change(&in)
 	return in
 }
@@ -125,28 +126,28 @@ func TestLogWork_Handle(t *testing.T) {
 	}{
 		{name: "an invalid command", cmd: otherCmd{}, expectedErr: cqs.InvalidCommandError{}},
 		{
-			name: "an unknown kind", cmd: app.LogWorkCmd{Input: withWorkInput(validWork, func(in *app.WorkInput) { in.Kind = "watering" })},
+			name: "an unknown kind", cmd: app.LogWorkCmd{Input: withWorkInput(&validWork, func(in *app.WorkInput) { in.Kind = "watering" })},
 			expectedErr: work.ErrInvalidKind,
 		},
 		{
-			name: "an invalid date", cmd: app.LogWorkCmd{Input: withWorkInput(validWork, func(in *app.WorkInput) { in.On = "yesterday" })},
+			name: "an invalid date", cmd: app.LogWorkCmd{Input: withWorkInput(&validWork, func(in *app.WorkInput) { in.On = "yesterday" })},
 			expectedErr: work.ErrInvalidDoneOn,
 		},
 		{
-			name: "a date in the future", cmd: app.LogWorkCmd{Input: withWorkInput(validWork, func(in *app.WorkInput) { in.On = "2026-12-05" })},
+			name: "a date in the future", cmd: app.LogWorkCmd{Input: withWorkInput(&validWork, func(in *app.WorkInput) { in.On = "2026-12-05" })},
 			expectedErr: work.ErrInvalidDoneOn,
 		},
-		{name: "invalid notes", cmd: app.LogWorkCmd{Input: withWorkInput(validWork, func(in *app.WorkInput) { in.Notes = "a\x00" })}, expectedErr: work.ErrInvalidNotes},
+		{name: "invalid notes", cmd: app.LogWorkCmd{Input: withWorkInput(&validWork, func(in *app.WorkInput) { in.Notes = "a\x00" })}, expectedErr: work.ErrInvalidNotes},
 		{
-			name: "a tree of someone else", cmd: app.LogWorkCmd{Input: withWorkInput(validWork, func(in *app.WorkInput) { in.TreeIDs = []uuid.UUID{uuid.New()} })},
+			name: "a tree of someone else", cmd: app.LogWorkCmd{Input: withWorkInput(&validWork, func(in *app.WorkInput) { in.TreeIDs = []uuid.UUID{uuid.New()} })},
 			expectedErr: work.ErrInvalidTree,
 		},
 		{name: "a failing tree lookup", cmd: app.LogWorkCmd{Input: validWork}, errs: workErrs{trees: errTest}, expectedErr: errTest},
 		{name: "a failing user lookup", cmd: app.LogWorkCmd{Input: validWork}, errs: workErrs{user: errTest}, expectedErr: errTest},
 		{name: "a failing write", cmd: app.LogWorkCmd{Input: validWork}, errs: workErrs{write: errTest}, expectedErr: errTest},
-		{name: "no trees", cmd: app.LogWorkCmd{Input: withWorkInput(validWork, func(in *app.WorkInput) { in.TreeIDs = nil })}, expectedErr: work.ErrNoTrees},
+		{name: "no trees", cmd: app.LogWorkCmd{Input: withWorkInput(&validWork, func(in *app.WorkInput) { in.TreeIDs = nil })}, expectedErr: work.ErrNoTrees},
 		{name: "a pruning of the big juniper", cmd: app.LogWorkCmd{Input: validWork}},
-		{name: "a work on a sold tree", cmd: app.LogWorkCmd{Input: withWorkInput(validWork, func(in *app.WorkInput) { in.TreeIDs = []uuid.UUID{soldJuniper} })}},
+		{name: "a work on a sold tree", cmd: app.LogWorkCmd{Input: withWorkInput(&validWork, func(in *app.WorkInput) { in.TreeIDs = []uuid.UUID{soldJuniper} })}},
 	}
 	for _, tt := range tests {
 		t.Run(`Given `+tt.name+`,
@@ -190,11 +191,11 @@ func TestUpdateWork_Handle(t *testing.T) {
 		{name: "a missing work", cmd: app.UpdateWorkCmd{Input: validWork}, errs: workErrs{find: work.ErrNotFound}, expectedErr: work.ErrNotFound},
 		{name: "a work of someone else", cmd: app.UpdateWorkCmd{Input: validWork}, errs: workErrs{owner: strangerID}, expectedErr: work.ErrNotFound},
 		{
-			name: "other work without notes", cmd: app.UpdateWorkCmd{Input: withWorkInput(validWork, func(in *app.WorkInput) { in.Kind, in.Notes = "other", "" })},
+			name: "other work without notes", cmd: app.UpdateWorkCmd{Input: withWorkInput(&validWork, func(in *app.WorkInput) { in.Kind, in.Notes = "other", "" })},
 			expectedErr: work.ErrMissingNotes,
 		},
 		{name: "a failing write", cmd: app.UpdateWorkCmd{Input: validWork}, errs: workErrs{write: errTest}, expectedErr: errTest},
-		{name: "a wiring", cmd: app.UpdateWorkCmd{Input: withWorkInput(validWork, func(in *app.WorkInput) { in.Kind, in.TreeIDs = "wiring_on", []uuid.UUID{uuid.New()} })}},
+		{name: "a wiring", cmd: app.UpdateWorkCmd{Input: withWorkInput(&validWork, func(in *app.WorkInput) { in.Kind, in.TreeIDs = "wiring_on", []uuid.UUID{uuid.New()} })}},
 	}
 	for _, tt := range tests {
 		t.Run(`Given `+tt.name+`,
@@ -263,25 +264,25 @@ func TestPlanWork_Handle(t *testing.T) {
 		expectedErr error
 	}{
 		{name: "an invalid command", cmd: otherCmd{}, expectedErr: cqs.InvalidCommandError{}},
-		{name: "an invalid date", cmd: app.PlanWorkCmd{Input: withWorkInput(validPlan, func(in *app.WorkInput) { in.On = "" })}, expectedErr: work.ErrInvalidDueOn},
+		{name: "an invalid date", cmd: app.PlanWorkCmd{Input: withWorkInput(&validPlan, func(in *app.WorkInput) { in.On = "" })}, expectedErr: work.ErrInvalidDueOn},
 		{
-			name: "a date in the past", cmd: app.PlanWorkCmd{Input: withWorkInput(validPlan, func(in *app.WorkInput) { in.On = "2026-11-30" })},
+			name: "a date in the past", cmd: app.PlanWorkCmd{Input: withWorkInput(&validPlan, func(in *app.WorkInput) { in.On = "2026-11-30" })},
 			expectedErr: work.ErrInvalidDueOn,
 		},
 		{
-			name: "a sold tree", cmd: app.PlanWorkCmd{Input: withWorkInput(validPlan, func(in *app.WorkInput) { in.TreeIDs = []uuid.UUID{soldJuniper} })},
+			name: "a sold tree", cmd: app.PlanWorkCmd{Input: withWorkInput(&validPlan, func(in *app.WorkInput) { in.TreeIDs = []uuid.UUID{soldJuniper} })},
 			expectedErr: work.ErrInactiveTree,
 		},
 		{
-			name: "a tree of someone else", cmd: app.PlanWorkCmd{Input: withWorkInput(validPlan, func(in *app.WorkInput) { in.TreeIDs = []uuid.UUID{uuid.New()} })},
+			name: "a tree of someone else", cmd: app.PlanWorkCmd{Input: withWorkInput(&validPlan, func(in *app.WorkInput) { in.TreeIDs = []uuid.UUID{uuid.New()} })},
 			expectedErr: work.ErrInvalidTree,
 		},
 		{name: "a failing user lookup", cmd: app.PlanWorkCmd{Input: validPlan}, errs: workErrs{user: errTest}, expectedErr: errTest},
 		{name: "a failing write", cmd: app.PlanWorkCmd{Input: validPlan}, errs: workErrs{write: errTest}, expectedErr: errTest},
-		{name: "no trees", cmd: app.PlanWorkCmd{Input: withWorkInput(validPlan, func(in *app.WorkInput) { in.TreeIDs = nil })}, expectedErr: work.ErrNoTrees},
+		{name: "no trees", cmd: app.PlanWorkCmd{Input: withWorkInput(&validPlan, func(in *app.WorkInput) { in.TreeIDs = nil })}, expectedErr: work.ErrNoTrees},
 		{
 			name:        "a sold tree among active ones",
-			cmd:         app.PlanWorkCmd{Input: withWorkInput(validPlan, func(in *app.WorkInput) { in.TreeIDs = []uuid.UUID{bigJuniper, soldJuniper} })},
+			cmd:         app.PlanWorkCmd{Input: withWorkInput(&validPlan, func(in *app.WorkInput) { in.TreeIDs = []uuid.UUID{bigJuniper, soldJuniper} })},
 			expectedErr: work.ErrInactiveTree,
 		},
 		{name: "a transplant in March", cmd: app.PlanWorkCmd{Input: validPlan}},
@@ -324,24 +325,24 @@ func TestUpdatePlannedWork_Handle(t *testing.T) {
 		{name: "an invalid command", cmd: otherCmd{}, expectedErr: cqs.InvalidCommandError{}},
 		{name: "a plan of someone else", cmd: app.UpdatePlannedWorkCmd{Input: validPlan}, errs: workErrs{owner: strangerID}, expectedErr: work.ErrPlannedNotFound},
 		{
-			name: "another past date", cmd: app.UpdatePlannedWorkCmd{Input: withWorkInput(validPlan, func(in *app.WorkInput) { in.On = "2026-11-29" })},
+			name: "another past date", cmd: app.UpdatePlannedWorkCmd{Input: withWorkInput(&validPlan, func(in *app.WorkInput) { in.On = "2026-11-29" })},
 			expectedErr: work.ErrInvalidDueOn,
 		},
 		{name: "a failing write", cmd: app.UpdatePlannedWorkCmd{Input: validPlan}, errs: workErrs{write: errTest}, expectedErr: errTest},
-		{name: "no trees", cmd: app.UpdatePlannedWorkCmd{Input: withWorkInput(validPlan, func(in *app.WorkInput) { in.TreeIDs = nil })}, expectedErr: work.ErrNoTrees},
+		{name: "no trees", cmd: app.UpdatePlannedWorkCmd{Input: withWorkInput(&validPlan, func(in *app.WorkInput) { in.TreeIDs = nil })}, expectedErr: work.ErrNoTrees},
 		{
 			name:        "an added sold tree",
-			cmd:         app.UpdatePlannedWorkCmd{Input: withWorkInput(validPlan, func(in *app.WorkInput) { in.TreeIDs = []uuid.UUID{bigJuniper, soldJuniper} })},
+			cmd:         app.UpdatePlannedWorkCmd{Input: withWorkInput(&validPlan, func(in *app.WorkInput) { in.TreeIDs = []uuid.UUID{bigJuniper, soldJuniper} })},
 			expectedErr: work.ErrInactiveTree,
 		},
 		{
 			name:        "an added tree of someone else",
-			cmd:         app.UpdatePlannedWorkCmd{Input: withWorkInput(validPlan, func(in *app.WorkInput) { in.TreeIDs = []uuid.UUID{uuid.New()} })},
+			cmd:         app.UpdatePlannedWorkCmd{Input: withWorkInput(&validPlan, func(in *app.WorkInput) { in.TreeIDs = []uuid.UUID{uuid.New()} })},
 			expectedErr: work.ErrInvalidTree,
 		},
 		{
 			name: "the same overdue date with other notes",
-			cmd:  app.UpdatePlannedWorkCmd{Input: withWorkInput(validPlan, func(in *app.WorkInput) { in.On, in.Notes = "2026-11-28", "Root pruning" })},
+			cmd:  app.UpdatePlannedWorkCmd{Input: withWorkInput(&validPlan, func(in *app.WorkInput) { in.On, in.Notes = "2026-11-28", "Root pruning" })},
 		},
 	}
 	for _, tt := range tests {
@@ -708,7 +709,7 @@ func TestPlannedWork_SeveralTrees(t *testing.T) {
 		deps := newWorkDeps(&workErrs{})
 
 		_, err := app.NewLogWork(deps.users, deps.trees, &CaseRepositoryMock{}, deps.works, tracer()).Handle(t.Context(), app.LogWorkCmd{
-			OwnerID: careOwnerID, At: now, Input: withWorkInput(validWork, func(in *app.WorkInput) { in.TreeIDs = []uuid.UUID{bigJuniper, balconyOlive, bigJuniper} }),
+			OwnerID: careOwnerID, At: now, Input: withWorkInput(&validWork, func(in *app.WorkInput) { in.TreeIDs = []uuid.UUID{bigJuniper, balconyOlive, bigJuniper} }),
 		})
 
 		require.NoError(t, err)

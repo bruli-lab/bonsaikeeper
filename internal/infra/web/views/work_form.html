@@ -8,6 +8,10 @@
     {{with $f.Case}}<p class="bk-product-brand"><i class="bi bi-bandaid" aria-hidden="true"></i> {{$.T "works.for_case"}} <a href="/health/{{.ID}}">{{template "case_problem" (list $ .Diagnosis)}}</a></p>{{end}}
 </section>
 {{if $f.Planned}}<p class="bk-page-intro">{{.T "works.planned_hint"}}</p>{{end}}
+{{with $f.Template}}<section class="bk-panel bk-usual-work bk-usual-template" aria-labelledby="usual-template-title">
+    <p class="bk-usual-head" id="usual-template-title"><i class="bi bi-arrow-repeat" aria-hidden="true"></i> {{$.T "usual.from_template"}} <strong>{{.Name}}</strong> <span class="bk-product-meta">{{$f.TemplateRange}}</span></p>
+    <details class="bk-usual-how"><summary>{{$.T "usual.how"}}</summary><p class="bk-multiline">{{.Description}}</p></details>
+</section>{{end}}
 <section class="bk-panel bk-form-panel">
     {{template "alert" $f.Error}}
     <form method="post" action="{{if $f.Planned}}/planned-works{{else}}/works{{end}}/{{with $f.ID}}{{.}}{{else}}new{{end}}" class="bk-form" novalidate>
@@ -44,6 +48,12 @@
                 <input type="date" class="form-control" id="on" name="on" value="{{$in.On}}" {{if $f.Planned}}min="{{$f.Today}}"{{else}}max="{{$f.Today}}"{{end}} required>
             </div>
         </div>
+        {{if $f.Planned}}<div class="form-check">
+            <input class="form-check-input" type="checkbox" id="yearly" name="yearly" value="true" aria-describedby="yearly-hint"{{if $in.Yearly}} checked{{end}}>
+            <label class="form-check-label" for="yearly">{{.T "works.yearly"}}</label>
+            <div class="form-text" id="yearly-hint">{{.T "works.yearly_hint"}}</div>
+        </div>
+        {{with $f.DoneTrees}}<p class="form-text bk-done-trees-note"><i class="bi bi-check2-circle" aria-hidden="true"></i> {{$.T "works.done_this_year"}} {{range $i, $t := .}}{{if $i}}, {{end}}{{$t.Name}}{{end}}</p>{{end}}{{end}}
         <div>
             <label class="form-label" for="notes">{{.T "field.notes"}}</label>
             <textarea class="form-control" id="notes" name="notes" rows="3" maxlength="1000" aria-describedby="notes-hint">{{$in.Notes}}</textarea>

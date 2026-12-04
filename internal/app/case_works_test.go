@@ -47,7 +47,7 @@ func TestPlanWork_Case(t *testing.T) {
 			cases := newHealthDeps(&healthErrs{stored: tt.stored}).cases
 			cmd := app.PlanWorkCmd{
 				ID: plannedID, OwnerID: careOwnerID, CaseID: tt.caseID, At: now,
-				Input: withWorkInput(inspection, func(in *app.WorkInput) { in.TreeIDs = []uuid.UUID{tt.treeID} }),
+				Input: withWorkInput(&inspection, func(in *app.WorkInput) { in.TreeIDs = []uuid.UUID{tt.treeID} }),
 			}
 
 			_, err := app.NewPlanWork(deps.users, deps.trees, cases, deps.planned, tracer()).Handle(t.Context(), cmd)
@@ -76,7 +76,7 @@ func TestLogWork_Case(t *testing.T) {
 			cases := newHealthDeps(&healthErrs{stored: tt.stored}).cases
 			cmd := app.LogWorkCmd{
 				OwnerID: careOwnerID, CaseID: tt.caseID, At: now,
-				Input: withWorkInput(inspection, func(in *app.WorkInput) { in.TreeIDs, in.On = []uuid.UUID{tt.treeID}, "2026-12-01" }),
+				Input: withWorkInput(&inspection, func(in *app.WorkInput) { in.TreeIDs, in.On = []uuid.UUID{tt.treeID}, "2026-12-01" }),
 			}
 
 			_, err := app.NewLogWork(deps.users, deps.trees, cases, deps.works, tracer()).Handle(t.Context(), cmd)
@@ -146,7 +146,7 @@ func TestUpdatePlannedWork_Case(t *testing.T) {
 			}
 			cases := newHealthDeps(&healthErrs{}).cases
 			cmd := app.UpdatePlannedWorkCmd{
-				ID: plannedID, OwnerID: careOwnerID, At: now, Input: withWorkInput(inspection, func(in *app.WorkInput) { in.TreeIDs = tt.trees }),
+				ID: plannedID, OwnerID: careOwnerID, At: now, Input: withWorkInput(&inspection, func(in *app.WorkInput) { in.TreeIDs = tt.trees }),
 			}
 
 			_, err := app.NewUpdatePlannedWork(deps.users, deps.trees, cases, deps.planned, tracer()).Handle(t.Context(), cmd)

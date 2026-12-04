@@ -61,6 +61,7 @@ func (p *PlanWork) Handle(ctx context.Context, cmd cqs.Command) ([]event.Event, 
 		return nil, recordError(span, err)
 	}
 	planned.LinkCase(co.CaseID)
+	planned.SetYearly(co.Input.Yearly)
 	if err = p.writer.planned.Add(ctx, planned); err != nil {
 		return nil, recordError(span, err)
 	}
