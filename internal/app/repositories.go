@@ -67,6 +67,8 @@ type TreeRepository interface {
 	Add(ctx context.Context, t *tree.Tree) error
 	Update(ctx context.Context, t *tree.Tree) error
 	MarkDeleted(ctx context.Context, t *tree.Tree) error
+	Recover(ctx context.Context, t *tree.Tree) error
+	Delete(ctx context.Context, id uuid.UUID) error
 }
 
 type PhotoRepository interface {

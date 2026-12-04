@@ -30,6 +30,7 @@ type TreeView struct {
 	Status         string
 	Notes          string
 	CoverID        uuid.UUID
+	DeletedAt      time.Time
 }
 
 func (in *TreeInput) details() (tree.Details, error) {
@@ -70,6 +71,7 @@ func newTreeView(t *tree.Tree, s *species.Species, cover uuid.UUID, locale strin
 		Status:     d.Status.String(),
 		Notes:      d.Notes.String(),
 		CoverID:    cover,
+		DeletedAt:  t.DeletedAt(),
 	}
 	if s != nil {
 		sv := newSpeciesView(s, locale)
@@ -101,6 +103,17 @@ func (w treeWriter) prepare(ctx context.Context, ownerID uuid.UUID, input *TreeI
 		return tree.Details{}, time.Time{}, err
 	}
 	return details, at.In(owner.Timezone().Location()), nil
+}
+
+func findOwnDeletedTree(ctx context.Context, trees TreeRepository, id, ownerID uuid.UUID) (*tree.Tree, error) {
+	t, err := trees.FindByID(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	if !t.OwnedBy(ownerID) || !t.Deleted() {
+		return nil, tree.ErrNotFound
+	}
+	return t, nil
 }
 
 func findOwnTree(ctx context.Context, trees TreeRepository, id, ownerID uuid.UUID) (*tree.Tree, error) {

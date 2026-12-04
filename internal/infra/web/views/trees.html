@@ -45,4 +45,5 @@
 </div>
 <p class="bk-page-intro bk-tree-count">{{.T "trees.active_count"}} <strong>{{$d.Active}}</strong></p>
 {{end}}
+{{if $d.Deleted}}<a class="bk-more bk-deleted-link" href="/trees/deleted"><i class="bi bi-trash" aria-hidden="true"></i> {{.T "trees.deleted.link" $d.Deleted}} <i class="bi bi-arrow-right" aria-hidden="true"></i></a>{{end}}
 {{end}}

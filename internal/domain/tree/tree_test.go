@@ -174,3 +174,22 @@ func TestTree_Delete(t *testing.T) {
 		})
 	}
 }
+
+func TestTree_Recover(t *testing.T) {
+	t.Parallel()
+	t.Run(`Given a deleted tree,
+	when it is recovered,
+	then it is no longer deleted and keeps its details`, func(t *testing.T) {
+		t.Parallel()
+		tr := fixtures.TreeBuilder{DeletedAt: new(now)}.Build()
+		later := now.Add(time.Hour)
+
+		tr.Recover(later)
+
+		require.False(t, tr.Deleted())
+		require.True(t, tr.DeletedAt().IsZero())
+		require.True(t, tr.IsActive())
+		require.Equal(t, later, tr.UpdatedAt())
+		require.Equal(t, fixtures.TreeBuilder{}.Details(), tr.Details())
+	})
+}

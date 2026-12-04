@@ -1410,6 +1410,9 @@ var _ app.TreeRepository = &TreeRepositoryMock{}
 //			CountActiveBySpeciesFunc: func(ctx context.Context, ownerID uuid.UUID) (map[uuid.UUID]int, error) {
 //				panic("mock out the CountActiveBySpecies method")
 //			},
+//			DeleteFunc: func(ctx context.Context, id uuid.UUID) error {
+//				panic("mock out the Delete method")
+//			},
 //			FindByIDFunc: func(ctx context.Context, id uuid.UUID) (*tree.Tree, error) {
 //				panic("mock out the FindByID method")
 //			},
@@ -1418,6 +1421,9 @@ var _ app.TreeRepository = &TreeRepositoryMock{}
 //			},
 //			MarkDeletedFunc: func(ctx context.Context, t *tree.Tree) error {
 //				panic("mock out the MarkDeleted method")
+//			},
+//			RecoverFunc: func(ctx context.Context, t *tree.Tree) error {
+//				panic("mock out the Recover method")
 //			},
 //			UpdateFunc: func(ctx context.Context, t *tree.Tree) error {
 //				panic("mock out the Update method")
@@ -1435,6 +1441,9 @@ type TreeRepositoryMock struct {
 	// CountActiveBySpeciesFunc mocks the CountActiveBySpecies method.
 	CountActiveBySpeciesFunc func(ctx context.Context, ownerID uuid.UUID) (map[uuid.UUID]int, error)
 
+	// DeleteFunc mocks the Delete method.
+	DeleteFunc func(ctx context.Context, id uuid.UUID) error
+
 	// FindByIDFunc mocks the FindByID method.
 	FindByIDFunc func(ctx context.Context, id uuid.UUID) (*tree.Tree, error)
 
@@ -1443,6 +1452,9 @@ type TreeRepositoryMock struct {
 
 	// MarkDeletedFunc mocks the MarkDeleted method.
 	MarkDeletedFunc func(ctx context.Context, t *tree.Tree) error
+
+	// RecoverFunc mocks the Recover method.
+	RecoverFunc func(ctx context.Context, t *tree.Tree) error
 
 	// UpdateFunc mocks the Update method.
 	UpdateFunc func(ctx context.Context, t *tree.Tree) error
@@ -1462,6 +1474,13 @@ type TreeRepositoryMock struct {
 			Ctx context.Context
 			// OwnerID is the ownerID argument value.
 			OwnerID uuid.UUID
+		}
+		// Delete holds details about calls to the Delete method.
+		Delete []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// ID is the id argument value.
+			ID uuid.UUID
 		}
 		// FindByID holds details about calls to the FindByID method.
 		FindByID []struct {
@@ -1484,6 +1503,13 @@ type TreeRepositoryMock struct {
 			// T is the t argument value.
 			T *tree.Tree
 		}
+		// Recover holds details about calls to the Recover method.
+		Recover []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// T is the t argument value.
+			T *tree.Tree
+		}
 		// Update holds details about calls to the Update method.
 		Update []struct {
 			// Ctx is the ctx argument value.
@@ -1494,9 +1520,11 @@ type TreeRepositoryMock struct {
 	}
 	lockAdd                  sync.RWMutex
 	lockCountActiveBySpecies sync.RWMutex
+	lockDelete               sync.RWMutex
 	lockFindByID             sync.RWMutex
 	lockFindByOwner          sync.RWMutex
 	lockMarkDeleted          sync.RWMutex
+	lockRecover              sync.RWMutex
 	lockUpdate               sync.RWMutex
 }
 
@@ -1569,6 +1597,42 @@ func (mock *TreeRepositoryMock) CountActiveBySpeciesCalls() []struct {
 	mock.lockCountActiveBySpecies.RLock()
 	calls = mock.calls.CountActiveBySpecies
 	mock.lockCountActiveBySpecies.RUnlock()
+	return calls
+}
+
+// Delete calls DeleteFunc.
+func (mock *TreeRepositoryMock) Delete(ctx context.Context, id uuid.UUID) error {
+	if mock.DeleteFunc == nil {
+		panic("TreeRepositoryMock.DeleteFunc: method is nil but TreeRepository.Delete was just called")
+	}
+	callInfo := struct {
+		Ctx context.Context
+		ID  uuid.UUID
+	}{
+		Ctx: ctx,
+		ID:  id,
+	}
+	mock.lockDelete.Lock()
+	mock.calls.Delete = append(mock.calls.Delete, callInfo)
+	mock.lockDelete.Unlock()
+	return mock.DeleteFunc(ctx, id)
+}
+
+// DeleteCalls gets all the calls that were made to Delete.
+// Check the length with:
+//
+//	len(mockedTreeRepository.DeleteCalls())
+func (mock *TreeRepositoryMock) DeleteCalls() []struct {
+	Ctx context.Context
+	ID  uuid.UUID
+} {
+	var calls []struct {
+		Ctx context.Context
+		ID  uuid.UUID
+	}
+	mock.lockDelete.RLock()
+	calls = mock.calls.Delete
+	mock.lockDelete.RUnlock()
 	return calls
 }
 
@@ -1677,6 +1741,42 @@ func (mock *TreeRepositoryMock) MarkDeletedCalls() []struct {
 	mock.lockMarkDeleted.RLock()
 	calls = mock.calls.MarkDeleted
 	mock.lockMarkDeleted.RUnlock()
+	return calls
+}
+
+// Recover calls RecoverFunc.
+func (mock *TreeRepositoryMock) Recover(ctx context.Context, t *tree.Tree) error {
+	if mock.RecoverFunc == nil {
+		panic("TreeRepositoryMock.RecoverFunc: method is nil but TreeRepository.Recover was just called")
+	}
+	callInfo := struct {
+		Ctx context.Context
+		T   *tree.Tree
+	}{
+		Ctx: ctx,
+		T:   t,
+	}
+	mock.lockRecover.Lock()
+	mock.calls.Recover = append(mock.calls.Recover, callInfo)
+	mock.lockRecover.Unlock()
+	return mock.RecoverFunc(ctx, t)
+}
+
+// RecoverCalls gets all the calls that were made to Recover.
+// Check the length with:
+//
+//	len(mockedTreeRepository.RecoverCalls())
+func (mock *TreeRepositoryMock) RecoverCalls() []struct {
+	Ctx context.Context
+	T   *tree.Tree
+} {
+	var calls []struct {
+		Ctx context.Context
+		T   *tree.Tree
+	}
+	mock.lockRecover.RLock()
+	calls = mock.calls.Recover
+	mock.lockRecover.RUnlock()
 	return calls
 }
 

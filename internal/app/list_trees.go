@@ -19,6 +19,7 @@ const ListTreesQueryName = "list_trees"
 type ListTreesQuery struct {
 	OwnerID uuid.UUID
 	Locale  string
+	Deleted bool
 }
 
 func (ListTreesQuery) Name() string {
@@ -58,7 +59,7 @@ func (l ListTrees) Handle(ctx context.Context, query cqs.Query) (any, error) {
 	}
 	views := make([]TreeView, 0, len(trees))
 	for _, t := range trees {
-		if t.Deleted() {
+		if t.Deleted() != q.Deleted {
 			continue
 		}
 		views = append(views, newTreeView(t, byID[t.Details().SpeciesID], covers[t.ID()], q.Locale))

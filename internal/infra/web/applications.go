@@ -214,16 +214,7 @@ func (a *server) listProductViews(r *http.Request) ([]app.ProductView, error) {
 }
 
 func (a *server) listTreeViews(r *http.Request) ([]app.TreeView, error) {
-	u, _ := currentUser(r.Context())
-	result, err := a.opts.Queries.Handle(r.Context(), app.ListTreesQuery{OwnerID: u.ID, Locale: localizerFrom(r.Context()).Locale()})
-	if err != nil {
-		return nil, err
-	}
-	views, ok := result.([]app.TreeView)
-	if !ok {
-		return nil, errUnexpectedResult
-	}
-	return views, nil
+	return a.listTrees(r, false)
 }
 
 func (a *server) applicationsPage(w http.ResponseWriter, r *http.Request) {

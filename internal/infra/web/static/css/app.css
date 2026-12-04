@@ -660,6 +660,47 @@ body {
     margin-bottom: 0;
 }
 
+.bk-delete-tree-danger {
+    border-left-color: var(--bs-danger);
+    background: var(--bs-danger-bg-subtle);
+}
+
+.bk-deleted-link {
+    display: inline-flex;
+    gap: 0.4rem;
+    margin-top: 1.5rem;
+}
+
+.bk-deleted-trees {
+    display: grid;
+    gap: 0.75rem;
+    padding: 0;
+    list-style: none;
+}
+
+.bk-deleted-tree {
+    display: flex;
+    gap: 0.75rem;
+    align-items: flex-start;
+    padding: 0.75rem;
+    border: 1px solid var(--bs-border-color);
+    border-radius: 0.75rem;
+    background: var(--bs-body-bg);
+}
+
+.bk-deleted-tree-body {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.bk-deleted-tree-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-top: 0.5rem;
+}
+
 @media (min-width: 768px) {
     .bk-savebar {
         bottom: 1rem;

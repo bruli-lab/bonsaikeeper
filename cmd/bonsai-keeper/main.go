@@ -113,6 +113,8 @@ func run() error {
 	commandBus.Subscribe(app.CreateTreeCmdName, app.NewCreateTree(users, speciesRepo, treeRepo, tracer))
 	commandBus.Subscribe(app.UpdateTreeCmdName, app.NewUpdateTree(users, speciesRepo, treeRepo, tracer))
 	commandBus.Subscribe(app.DeleteTreeCmdName, app.NewDeleteTree(treeRepo, tracer))
+	commandBus.Subscribe(app.RecoverTreeCmdName, app.NewRecoverTree(treeRepo, tracer))
+	commandBus.Subscribe(app.PurgeTreeCmdName, app.NewPurgeTree(treeRepo, photoRepo, storage, tracer))
 	commandBus.Subscribe(app.UploadTreePhotoCmdName, app.NewUploadTreePhoto(users, treeRepo, caseRepo, photoRepo, storage, images, tracer))
 	commandBus.Subscribe(app.DescribePhotoCmdName, app.NewDescribePhoto(users, photoRepo, tracer))
 	commandBus.Subscribe(app.DeletePhotoCmdName, app.NewDeletePhoto(photoRepo, storage, tracer))

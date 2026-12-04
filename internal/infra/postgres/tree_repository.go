@@ -171,6 +171,20 @@ func (r *TreeRepository) Delete(ctx context.Context, id uuid.UUID) error {
 	return nil
 }
 
+func (r *TreeRepository) Recover(ctx context.Context, t *tree.Tree) error {
+	ctx, span := r.tracer.Start(ctx, "TreeRepository.Recover", trace.WithAttributes(attribute.String("tree.id", t.ID().String())))
+	defer span.End()
+	tag, err := r.pool.Exec(ctx, "UPDATE trees SET deleted_at = NULL, updated_at = $2 WHERE id = $1 AND deleted_at IS NOT NULL", t.ID(), t.UpdatedAt())
+	if err != nil {
+		return recordError(span, fmt.Errorf("failed to recover tree: %w", err))
+	}
+	if tag.RowsAffected() == 0 {
+		return recordError(span, tree.ErrNotFound)
+	}
+	span.SetStatus(codes.Ok, "tree recovered")
+	return nil
+}
+
 func nullableTime(at time.Time) any {
 	if at.IsZero() {
 		return nil

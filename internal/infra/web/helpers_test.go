@@ -29,6 +29,7 @@ import (
 )
 
 type envOptions struct {
+	deletedTrees  []app.TreeView
 	readiness     web.ReadinessChecker
 	setupRequired bool
 	registration  bool
@@ -311,6 +312,9 @@ func (o *envOptions) answer(query cqs.Query) (any, error) {
 	case app.FindProductQuery:
 		return findView(o.products, q.ID, func(v app.ProductView) uuid.UUID { return v.ID }, product.ErrNotFound)
 	case app.ListTreesQuery:
+		if q.Deleted {
+			return o.deletedTrees, nil
+		}
 		return o.trees, nil
 	case app.FindTreeQuery:
 		return findView(o.trees, q.ID, func(v app.TreeView) uuid.UUID { return v.ID }, tree.ErrNotFound)

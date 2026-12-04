@@ -94,6 +94,18 @@ func TestTreeRepository(t *testing.T) {
 		after, err := repo.CountActiveBySpecies(t.Context(), owner)
 		require.NoError(t, err)
 		require.Equal(t, before[kotobuki]-1, after[kotobuki])
+
+		recoveredAt := deletedAt.Add(time.Hour)
+		bought.Recover(recoveredAt)
+		require.NoError(t, repo.Recover(t.Context(), bought))
+		require.ErrorIs(t, repo.Recover(t.Context(), bought), tree.ErrNotFound)
+		found, err = repo.FindByID(t.Context(), bought.ID())
+		require.NoError(t, err)
+		require.False(t, found.Deleted())
+		require.True(t, recoveredAt.Equal(found.UpdatedAt()))
+		after, err = repo.CountActiveBySpecies(t.Context(), owner)
+		require.NoError(t, err)
+		require.Equal(t, before[kotobuki], after[kotobuki])
 	})
 
 	t.Run(`Given a tree of a species,

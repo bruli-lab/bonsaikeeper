@@ -23,6 +23,7 @@ var treeSavedMessages = map[string]string{
 	"created":       "trees.saved.created",
 	"updated":       "trees.saved.updated",
 	"deleted":       "trees.saved.deleted",
+	"recovered":     "trees.saved.recovered",
 	"photos":        "photos.saved.uploaded",
 	"photo_deleted": "photos.saved.deleted",
 }
@@ -50,23 +51,23 @@ type treesPageData struct {
 	Species  []speciesOption
 	Statuses []tree.Status
 	Active   int
+	Deleted  int
 	Saved    string
 }
 
 func (a *server) treesPage(w http.ResponseWriter, r *http.Request) {
-	u, _ := currentUser(r.Context())
 	locale := localizerFrom(r.Context()).Locale()
-	result, err := a.opts.Queries.Handle(r.Context(), app.ListTreesQuery{OwnerID: u.ID, Locale: locale})
+	views, err := a.listTrees(r, false)
 	if err != nil {
 		a.fail(w, r, "Error listing trees", err)
 		return
 	}
-	views, ok := result.([]app.TreeView)
-	if !ok {
-		a.fail(w, r, "Error listing trees", errUnexpectedResult)
+	deleted, err := a.listTrees(r, true)
+	if err != nil {
+		a.fail(w, r, "Error listing trees", err)
 		return
 	}
-	data := &treesPageData{Statuses: tree.Statuses, Trees: make([]treeCard, 0, len(views))}
+	data := &treesPageData{Statuses: tree.Statuses, Trees: make([]treeCard, 0, len(views)), Deleted: len(deleted)}
 	seen := map[uuid.UUID]bool{}
 	for i := range views {
 		data.Trees = append(data.Trees, treeCard{TreeView: views[i], Year: yearOf(views[i].AcquiredOn), Cover: idOrEmpty(views[i].CoverID)})

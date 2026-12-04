@@ -60,6 +60,8 @@ func newTreeDeps(errs *treeErrs) treeDeps {
 			AddFunc:         func(context.Context, *tree.Tree) error { return errs.write },
 			UpdateFunc:      func(context.Context, *tree.Tree) error { return errs.write },
 			MarkDeletedFunc: func(context.Context, *tree.Tree) error { return errs.write },
+			RecoverFunc:     func(context.Context, *tree.Tree) error { return errs.write },
+			DeleteFunc:      func(context.Context, uuid.UUID) error { return errs.write },
 		},
 	}
 }
@@ -288,6 +290,10 @@ func TestListTrees_Handle(t *testing.T) {
 			name: "the trees of the owner in English", query: app.ListTreesQuery{OwnerID: ownerID, Locale: "en"},
 			expectedNames: []string{"Àlber", "Bosc", "Om"}, expectedSpp: []string{"Scots pine", "Pomegranate 'Nejikan'", ""},
 		},
+		{
+			name: "the deleted trees of the owner", query: app.ListTreesQuery{OwnerID: ownerID, Locale: "ca", Deleted: true},
+			expectedNames: []string{"Esborrat"}, expectedSpp: []string{"Magraner 'Nejikan'"},
+		},
 	}
 	for _, tt := range tests {
 		t.Run(`Given `+tt.name+`,
@@ -324,6 +330,10 @@ func TestListTrees_Handle(t *testing.T) {
 			}
 			require.Equal(t, tt.expectedNames, names)
 			require.Equal(t, tt.expectedSpp, spNames)
+			if len(views) == 1 {
+				require.Equal(t, now, views[0].DeletedAt)
+				return
+			}
 			require.Equal(t, "dead", views[0].Status)
 			require.Equal(t, "Pinus sylvestris", views[0].ScientificName)
 			require.Empty(t, views[1].AcquiredOn)
@@ -378,4 +388,99 @@ func TestFindTree_Handle(t *testing.T) {
 			}, view)
 		})
 	}
+}
+
+func deletedTreeCases(ownerID uuid.UUID) []struct {
+	name        string
+	errs        treeErrs
+	expectedErr error
+} {
+	other := uuid.New()
+	deleted := func() *tree.Tree { return fixtures.TreeBuilder{OwnerID: &ownerID, DeletedAt: new(now)}.Build() }
+	return []struct {
+		name        string
+		errs        treeErrs
+		expectedErr error
+	}{
+		{name: "an unknown tree", errs: treeErrs{find: tree.ErrNotFound, tree: deleted}, expectedErr: tree.ErrNotFound},
+		{name: "a deleted tree of another user", errs: treeErrs{tree: func() *tree.Tree {
+			return fixtures.TreeBuilder{OwnerID: &other, DeletedAt: new(now)}.Build()
+		}}, expectedErr: tree.ErrNotFound},
+		{name: "a tree that is not deleted", errs: treeErrs{tree: func() *tree.Tree { return fixtures.TreeBuilder{OwnerID: &ownerID}.Build() }}, expectedErr: tree.ErrNotFound},
+		{name: "a failing write", errs: treeErrs{tree: deleted, write: errTest}, expectedErr: errTest},
+		{name: "an own deleted tree", errs: treeErrs{tree: deleted}},
+	}
+}
+
+func TestRecoverTree_Handle(t *testing.T) {
+	t.Parallel()
+	ownerID := uuid.New()
+	for _, tt := range deletedTreeCases(ownerID) {
+		t.Run(`Given `+tt.name+`,
+		when the tree is recovered,
+		then it returns the expected result`, func(t *testing.T) {
+			t.Parallel()
+			deps := newTreeDeps(&tt.errs)
+			later := now.Add(time.Hour)
+
+			_, err := app.NewRecoverTree(deps.trees, tracer()).Handle(t.Context(), app.RecoverTreeCmd{ID: uuid.New(), OwnerID: ownerID, At: later})
+
+			if tt.expectedErr != nil {
+				require.ErrorIs(t, err, tt.expectedErr)
+				return
+			}
+			require.NoError(t, err)
+			recovered := deps.trees.RecoverCalls()[0].T
+			require.False(t, recovered.Deleted())
+			require.True(t, recovered.IsActive())
+			require.Equal(t, later, recovered.UpdatedAt())
+		})
+	}
+
+	t.Run(`Given an invalid command,
+	when Handle method is called,
+	then it returns an invalid command error`, func(t *testing.T) {
+		t.Parallel()
+
+		_, err := app.NewRecoverTree(&TreeRepositoryMock{}, tracer()).Handle(t.Context(), otherCmd{})
+
+		require.IsType(t, cqs.InvalidCommandError{}, err)
+	})
+}
+
+func TestPurgeTree_Handle(t *testing.T) {
+	t.Parallel()
+	ownerID := uuid.New()
+	for _, tt := range deletedTreeCases(ownerID) {
+		t.Run(`Given `+tt.name+`,
+		when the tree is deleted for good,
+		then it returns the expected result`, func(t *testing.T) {
+			t.Parallel()
+			deps := newTreeDeps(&tt.errs)
+			id, photoID := uuid.New(), uuid.New()
+			photos := photosWith(fixtures.PhotoBuilder{ID: &photoID, TreeID: &id}.Build())
+			storage := storageWith(errTest)
+
+			_, err := app.NewPurgeTree(deps.trees, photos, storage, tracer()).Handle(t.Context(), app.PurgeTreeCmd{ID: id, OwnerID: ownerID})
+
+			if tt.expectedErr != nil {
+				require.ErrorIs(t, err, tt.expectedErr)
+				require.Empty(t, storage.DeleteCalls())
+				return
+			}
+			require.NoError(t, err)
+			require.Equal(t, id, deps.trees.DeleteCalls()[0].ID)
+			require.Equal(t, photoID, storage.DeleteCalls()[0].ID)
+		})
+	}
+
+	t.Run(`Given an invalid command,
+	when Handle method is called,
+	then it returns an invalid command error`, func(t *testing.T) {
+		t.Parallel()
+
+		_, err := app.NewPurgeTree(&TreeRepositoryMock{}, photosWith(), storageWith(nil), tracer()).Handle(t.Context(), otherCmd{})
+
+		require.IsType(t, cqs.InvalidCommandError{}, err)
+	})
 }

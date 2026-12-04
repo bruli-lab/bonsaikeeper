@@ -44,6 +44,11 @@ func (t *Tree) Delete(now time.Time) {
 	t.updatedAt = now
 }
 
+func (t *Tree) Recover(now time.Time) {
+	t.deletedAt = time.Time{}
+	t.updatedAt = now
+}
+
 func (t *Tree) Deleted() bool {
 	return !t.deletedAt.IsZero()
 }
