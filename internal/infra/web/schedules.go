@@ -528,6 +528,8 @@ func backTarget(r *http.Request, v *app.ScheduleView) string {
 		return schedulesPath + "/" + v.ID.String()
 	case backHome:
 		return "/"
+	case backAlerts:
+		return alertsPath
 	case backCase:
 		if v.CaseID != uuid.Nil {
 			return casePath(v.CaseID) + "#treatment"

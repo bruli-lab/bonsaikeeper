@@ -1,0 +1,136 @@
+package alert
+
+import (
+	"cmp"
+	"slices"
+
+	"github.com/bruli-lab/bonsaiKeeper/internal/domain/care"
+	"github.com/google/uuid"
+)
+
+const (
+	TaskDue       Kind = "task_due"
+	CaseQuiet     Kind = "case_quiet"
+	CaseIdle      Kind = "case_idle"
+	WireOn        Kind = "wire_on"
+	TreeForgotten Kind = "tree_forgotten"
+	TreeNoPhoto   Kind = "tree_no_photo"
+)
+
+var order = []Kind{TaskDue, CaseQuiet, CaseIdle, WireOn, TreeForgotten, TreeNoPhoto}
+
+type Kind string
+
+type Task struct {
+	ID    uuid.UUID
+	Work  bool
+	Label string
+	Trees string
+	DueOn care.Date
+}
+
+type Wiring struct {
+	TreeID uuid.UUID
+	Tree   string
+	On     care.Date
+}
+
+type OpenCase struct {
+	ID            uuid.UUID
+	Name          string
+	Trees         string
+	LastNews      care.Date
+	Pending       bool
+	LastTreatment care.Date
+}
+
+type TreeActivity struct {
+	ID        uuid.UUID
+	Name      string
+	Since     care.Date
+	LastCare  care.Date
+	LastPhoto care.Date
+}
+
+type Facts struct {
+	Tasks   []Task
+	Wirings []Wiring
+	Cases   []OpenCase
+	Trees   []TreeActivity
+}
+
+type Thresholds struct {
+	WireOnMonths      int
+	CaseQuietDays     int
+	TreeForgottenDays int
+	TreeNoPhotoMonths int
+}
+
+func DefaultThresholds() Thresholds {
+	return Thresholds{WireOnMonths: 3, CaseQuietDays: 14, TreeForgottenDays: 60, TreeNoPhotoMonths: 6}
+}
+
+type Alert struct {
+	Kind      Kind
+	SubjectID uuid.UUID
+	Work      bool
+	Name      string
+	Detail    string
+	Since     care.Date
+}
+
+func (a *Alert) Fingerprint() string {
+	return string(a.Kind) + ":" + a.SubjectID.String() + ":" + a.Since.String()
+}
+
+func Find(f *Facts, today care.Date, th Thresholds) []Alert {
+	var out []Alert
+	for _, t := range f.Tasks {
+		if !t.DueOn.After(today) {
+			out = append(out, Alert{Kind: TaskDue, SubjectID: t.ID, Work: t.Work, Name: t.Label, Detail: t.Trees, Since: t.DueOn})
+		}
+	}
+	for _, c := range f.Cases {
+		if reached(c.LastNews.AddDays(th.CaseQuietDays), today) {
+			out = append(out, Alert{Kind: CaseQuiet, SubjectID: c.ID, Name: c.Name, Detail: c.Trees, Since: c.LastNews})
+		}
+		if !c.Pending && !c.LastTreatment.IsZero() {
+			out = append(out, Alert{Kind: CaseIdle, SubjectID: c.ID, Name: c.Name, Detail: c.Trees, Since: c.LastTreatment})
+		}
+	}
+	for _, w := range f.Wirings {
+		if reached(addMonths(w.On, th.WireOnMonths), today) {
+			out = append(out, Alert{Kind: WireOn, SubjectID: w.TreeID, Name: w.Tree, Since: w.On})
+		}
+	}
+	for _, t := range f.Trees {
+		if since := latest(t.Since, t.LastCare); reached(since.AddDays(th.TreeForgottenDays), today) {
+			out = append(out, Alert{Kind: TreeForgotten, SubjectID: t.ID, Name: t.Name, Since: since})
+		}
+		if since := latest(t.Since, t.LastPhoto); reached(addMonths(since, th.TreeNoPhotoMonths), today) {
+			out = append(out, Alert{Kind: TreeNoPhoto, SubjectID: t.ID, Name: t.Name, Since: since})
+		}
+	}
+	slices.SortStableFunc(out, func(a, b Alert) int {
+		if c := cmp.Compare(slices.Index(order, a.Kind), slices.Index(order, b.Kind)); c != 0 {
+			return c
+		}
+		return a.Since.Time().Compare(b.Since.Time())
+	})
+	return out
+}
+
+func reached(limit, today care.Date) bool {
+	return !today.Before(limit)
+}
+
+func latest(a, b care.Date) care.Date {
+	if b.After(a) {
+		return b
+	}
+	return a
+}
+
+func addMonths(d care.Date, months int) care.Date {
+	return care.DateOf(d.Time().AddDate(0, months, 0))
+}

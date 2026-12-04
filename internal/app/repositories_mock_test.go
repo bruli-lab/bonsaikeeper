@@ -6,6 +6,7 @@ package app_test
 import (
 	"context"
 	"github.com/bruli-lab/bonsaiKeeper/internal/app"
+	"github.com/bruli-lab/bonsaiKeeper/internal/domain/alert"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/care"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/health"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/photo"
@@ -4700,5 +4701,335 @@ func (mock *PlannedWorkRepositoryMock) UpdateCalls() []struct {
 	mock.lockUpdate.RLock()
 	calls = mock.calls.Update
 	mock.lockUpdate.RUnlock()
+	return calls
+}
+
+// Ensure, that AlertFactsReaderMock does implement app.AlertFactsReader.
+// If this is not the case, regenerate this file with moq.
+var _ app.AlertFactsReader = &AlertFactsReaderMock{}
+
+// AlertFactsReaderMock is a mock implementation of app.AlertFactsReader.
+//
+//	func TestSomethingThatUsesAlertFactsReader(t *testing.T) {
+//
+//		// make and configure a mocked app.AlertFactsReader
+//		mockedAlertFactsReader := &AlertFactsReaderMock{
+//			FactsFunc: func(ctx context.Context, ownerID uuid.UUID, today care.Date, locale string) (*alert.Facts, error) {
+//				panic("mock out the Facts method")
+//			},
+//		}
+//
+//		// use mockedAlertFactsReader in code that requires app.AlertFactsReader
+//		// and then make assertions.
+//
+//	}
+type AlertFactsReaderMock struct {
+	// FactsFunc mocks the Facts method.
+	FactsFunc func(ctx context.Context, ownerID uuid.UUID, today care.Date, locale string) (*alert.Facts, error)
+
+	// calls tracks calls to the methods.
+	calls struct {
+		// Facts holds details about calls to the Facts method.
+		Facts []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// OwnerID is the ownerID argument value.
+			OwnerID uuid.UUID
+			// Today is the today argument value.
+			Today care.Date
+			// Locale is the locale argument value.
+			Locale string
+		}
+	}
+	lockFacts sync.RWMutex
+}
+
+// Facts calls FactsFunc.
+func (mock *AlertFactsReaderMock) Facts(ctx context.Context, ownerID uuid.UUID, today care.Date, locale string) (*alert.Facts, error) {
+	if mock.FactsFunc == nil {
+		panic("AlertFactsReaderMock.FactsFunc: method is nil but AlertFactsReader.Facts was just called")
+	}
+	callInfo := struct {
+		Ctx     context.Context
+		OwnerID uuid.UUID
+		Today   care.Date
+		Locale  string
+	}{
+		Ctx:     ctx,
+		OwnerID: ownerID,
+		Today:   today,
+		Locale:  locale,
+	}
+	mock.lockFacts.Lock()
+	mock.calls.Facts = append(mock.calls.Facts, callInfo)
+	mock.lockFacts.Unlock()
+	return mock.FactsFunc(ctx, ownerID, today, locale)
+}
+
+// FactsCalls gets all the calls that were made to Facts.
+// Check the length with:
+//
+//	len(mockedAlertFactsReader.FactsCalls())
+func (mock *AlertFactsReaderMock) FactsCalls() []struct {
+	Ctx     context.Context
+	OwnerID uuid.UUID
+	Today   care.Date
+	Locale  string
+} {
+	var calls []struct {
+		Ctx     context.Context
+		OwnerID uuid.UUID
+		Today   care.Date
+		Locale  string
+	}
+	mock.lockFacts.RLock()
+	calls = mock.calls.Facts
+	mock.lockFacts.RUnlock()
+	return calls
+}
+
+// Ensure, that DismissedAlertRepositoryMock does implement app.DismissedAlertRepository.
+// If this is not the case, regenerate this file with moq.
+var _ app.DismissedAlertRepository = &DismissedAlertRepositoryMock{}
+
+// DismissedAlertRepositoryMock is a mock implementation of app.DismissedAlertRepository.
+//
+//	func TestSomethingThatUsesDismissedAlertRepository(t *testing.T) {
+//
+//		// make and configure a mocked app.DismissedAlertRepository
+//		mockedDismissedAlertRepository := &DismissedAlertRepositoryMock{
+//			AddFunc: func(ctx context.Context, ownerID uuid.UUID, fingerprint string, at time.Time) error {
+//				panic("mock out the Add method")
+//			},
+//			DeleteFunc: func(ctx context.Context, ownerID uuid.UUID, fingerprint string) error {
+//				panic("mock out the Delete method")
+//			},
+//			FindByOwnerFunc: func(ctx context.Context, ownerID uuid.UUID) ([]string, error) {
+//				panic("mock out the FindByOwner method")
+//			},
+//			PruneFunc: func(ctx context.Context, ownerID uuid.UUID, keep []string) error {
+//				panic("mock out the Prune method")
+//			},
+//		}
+//
+//		// use mockedDismissedAlertRepository in code that requires app.DismissedAlertRepository
+//		// and then make assertions.
+//
+//	}
+type DismissedAlertRepositoryMock struct {
+	// AddFunc mocks the Add method.
+	AddFunc func(ctx context.Context, ownerID uuid.UUID, fingerprint string, at time.Time) error
+
+	// DeleteFunc mocks the Delete method.
+	DeleteFunc func(ctx context.Context, ownerID uuid.UUID, fingerprint string) error
+
+	// FindByOwnerFunc mocks the FindByOwner method.
+	FindByOwnerFunc func(ctx context.Context, ownerID uuid.UUID) ([]string, error)
+
+	// PruneFunc mocks the Prune method.
+	PruneFunc func(ctx context.Context, ownerID uuid.UUID, keep []string) error
+
+	// calls tracks calls to the methods.
+	calls struct {
+		// Add holds details about calls to the Add method.
+		Add []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// OwnerID is the ownerID argument value.
+			OwnerID uuid.UUID
+			// Fingerprint is the fingerprint argument value.
+			Fingerprint string
+			// At is the at argument value.
+			At time.Time
+		}
+		// Delete holds details about calls to the Delete method.
+		Delete []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// OwnerID is the ownerID argument value.
+			OwnerID uuid.UUID
+			// Fingerprint is the fingerprint argument value.
+			Fingerprint string
+		}
+		// FindByOwner holds details about calls to the FindByOwner method.
+		FindByOwner []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// OwnerID is the ownerID argument value.
+			OwnerID uuid.UUID
+		}
+		// Prune holds details about calls to the Prune method.
+		Prune []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// OwnerID is the ownerID argument value.
+			OwnerID uuid.UUID
+			// Keep is the keep argument value.
+			Keep []string
+		}
+	}
+	lockAdd         sync.RWMutex
+	lockDelete      sync.RWMutex
+	lockFindByOwner sync.RWMutex
+	lockPrune       sync.RWMutex
+}
+
+// Add calls AddFunc.
+func (mock *DismissedAlertRepositoryMock) Add(ctx context.Context, ownerID uuid.UUID, fingerprint string, at time.Time) error {
+	if mock.AddFunc == nil {
+		panic("DismissedAlertRepositoryMock.AddFunc: method is nil but DismissedAlertRepository.Add was just called")
+	}
+	callInfo := struct {
+		Ctx         context.Context
+		OwnerID     uuid.UUID
+		Fingerprint string
+		At          time.Time
+	}{
+		Ctx:         ctx,
+		OwnerID:     ownerID,
+		Fingerprint: fingerprint,
+		At:          at,
+	}
+	mock.lockAdd.Lock()
+	mock.calls.Add = append(mock.calls.Add, callInfo)
+	mock.lockAdd.Unlock()
+	return mock.AddFunc(ctx, ownerID, fingerprint, at)
+}
+
+// AddCalls gets all the calls that were made to Add.
+// Check the length with:
+//
+//	len(mockedDismissedAlertRepository.AddCalls())
+func (mock *DismissedAlertRepositoryMock) AddCalls() []struct {
+	Ctx         context.Context
+	OwnerID     uuid.UUID
+	Fingerprint string
+	At          time.Time
+} {
+	var calls []struct {
+		Ctx         context.Context
+		OwnerID     uuid.UUID
+		Fingerprint string
+		At          time.Time
+	}
+	mock.lockAdd.RLock()
+	calls = mock.calls.Add
+	mock.lockAdd.RUnlock()
+	return calls
+}
+
+// Delete calls DeleteFunc.
+func (mock *DismissedAlertRepositoryMock) Delete(ctx context.Context, ownerID uuid.UUID, fingerprint string) error {
+	if mock.DeleteFunc == nil {
+		panic("DismissedAlertRepositoryMock.DeleteFunc: method is nil but DismissedAlertRepository.Delete was just called")
+	}
+	callInfo := struct {
+		Ctx         context.Context
+		OwnerID     uuid.UUID
+		Fingerprint string
+	}{
+		Ctx:         ctx,
+		OwnerID:     ownerID,
+		Fingerprint: fingerprint,
+	}
+	mock.lockDelete.Lock()
+	mock.calls.Delete = append(mock.calls.Delete, callInfo)
+	mock.lockDelete.Unlock()
+	return mock.DeleteFunc(ctx, ownerID, fingerprint)
+}
+
+// DeleteCalls gets all the calls that were made to Delete.
+// Check the length with:
+//
+//	len(mockedDismissedAlertRepository.DeleteCalls())
+func (mock *DismissedAlertRepositoryMock) DeleteCalls() []struct {
+	Ctx         context.Context
+	OwnerID     uuid.UUID
+	Fingerprint string
+} {
+	var calls []struct {
+		Ctx         context.Context
+		OwnerID     uuid.UUID
+		Fingerprint string
+	}
+	mock.lockDelete.RLock()
+	calls = mock.calls.Delete
+	mock.lockDelete.RUnlock()
+	return calls
+}
+
+// FindByOwner calls FindByOwnerFunc.
+func (mock *DismissedAlertRepositoryMock) FindByOwner(ctx context.Context, ownerID uuid.UUID) ([]string, error) {
+	if mock.FindByOwnerFunc == nil {
+		panic("DismissedAlertRepositoryMock.FindByOwnerFunc: method is nil but DismissedAlertRepository.FindByOwner was just called")
+	}
+	callInfo := struct {
+		Ctx     context.Context
+		OwnerID uuid.UUID
+	}{
+		Ctx:     ctx,
+		OwnerID: ownerID,
+	}
+	mock.lockFindByOwner.Lock()
+	mock.calls.FindByOwner = append(mock.calls.FindByOwner, callInfo)
+	mock.lockFindByOwner.Unlock()
+	return mock.FindByOwnerFunc(ctx, ownerID)
+}
+
+// FindByOwnerCalls gets all the calls that were made to FindByOwner.
+// Check the length with:
+//
+//	len(mockedDismissedAlertRepository.FindByOwnerCalls())
+func (mock *DismissedAlertRepositoryMock) FindByOwnerCalls() []struct {
+	Ctx     context.Context
+	OwnerID uuid.UUID
+} {
+	var calls []struct {
+		Ctx     context.Context
+		OwnerID uuid.UUID
+	}
+	mock.lockFindByOwner.RLock()
+	calls = mock.calls.FindByOwner
+	mock.lockFindByOwner.RUnlock()
+	return calls
+}
+
+// Prune calls PruneFunc.
+func (mock *DismissedAlertRepositoryMock) Prune(ctx context.Context, ownerID uuid.UUID, keep []string) error {
+	if mock.PruneFunc == nil {
+		panic("DismissedAlertRepositoryMock.PruneFunc: method is nil but DismissedAlertRepository.Prune was just called")
+	}
+	callInfo := struct {
+		Ctx     context.Context
+		OwnerID uuid.UUID
+		Keep    []string
+	}{
+		Ctx:     ctx,
+		OwnerID: ownerID,
+		Keep:    keep,
+	}
+	mock.lockPrune.Lock()
+	mock.calls.Prune = append(mock.calls.Prune, callInfo)
+	mock.lockPrune.Unlock()
+	return mock.PruneFunc(ctx, ownerID, keep)
+}
+
+// PruneCalls gets all the calls that were made to Prune.
+// Check the length with:
+//
+//	len(mockedDismissedAlertRepository.PruneCalls())
+func (mock *DismissedAlertRepositoryMock) PruneCalls() []struct {
+	Ctx     context.Context
+	OwnerID uuid.UUID
+	Keep    []string
+} {
+	var calls []struct {
+		Ctx     context.Context
+		OwnerID uuid.UUID
+		Keep    []string
+	}
+	mock.lockPrune.RLock()
+	calls = mock.calls.Prune
+	mock.lockPrune.RUnlock()
 	return calls
 }

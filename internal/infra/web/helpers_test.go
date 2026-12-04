@@ -50,6 +50,8 @@ type envOptions struct {
 	knowledge     app.KnowledgeView
 	works         []app.WorkView
 	planned       []app.WorkView
+	alerts        app.AlertsView
+	alertCount    int
 }
 
 type env struct {
@@ -323,6 +325,18 @@ func (o *envOptions) answer(query cqs.Query) (any, error) {
 		return o.answerHealth(query)
 	case app.ListWorksQuery, app.FindWorkQuery, app.ListPlannedWorksQuery, app.FindPlannedWorkQuery:
 		return o.answerWorks(query)
+	case app.ListAlertsQuery, app.CountAlertsQuery, app.ReadPhotoQuery:
+		return o.answerOther(query)
+	}
+	return nil, cqs.NewInvalidQueryError("known", query.Name())
+}
+
+func (o *envOptions) answerOther(query cqs.Query) (any, error) {
+	switch q := query.(type) {
+	case app.ListAlertsQuery:
+		return o.alerts, nil
+	case app.CountAlertsQuery:
+		return o.alertCount, nil
 	case app.ReadPhotoQuery:
 		contentType, ok := o.files[q.ID]
 		if !ok || q.Size == "huge" {

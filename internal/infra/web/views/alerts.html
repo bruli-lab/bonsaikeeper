@@ -1,0 +1,50 @@
+{{define "content"}}{{$d := .Data}}
+<section class="bk-page-header">
+    <h1>{{.T "alerts.title"}}</h1>
+</section>
+<p class="bk-page-intro">{{.T "alerts.intro"}}</p>
+{{with $d.Saved}}<div class="alert alert-success" role="status"><i class="bi bi-check-circle" aria-hidden="true"></i> {{.}}</div>{{end}}
+{{if not $d.Active}}<p class="bk-empty">{{.T "alerts.empty"}}</p>{{else}}
+<ul class="bk-alerts" aria-label="{{.T "alerts.title"}}">
+    {{range $d.Active}}<li>{{template "alert_card" (list $ . false)}}</li>{{end}}
+</ul>
+{{end}}
+{{if $d.Dismissed}}
+<details class="bk-alerts-dismissed">
+    <summary>{{.T "alerts.dismissed" (len $d.Dismissed)}}</summary>
+    <p class="form-text">{{.T "alerts.dismissed_hint"}}</p>
+    <ul class="bk-alerts">
+        {{range $d.Dismissed}}<li>{{template "alert_card" (list $ . true)}}</li>{{end}}
+    </ul>
+</details>
+{{end}}
+{{end}}
+
+{{define "alert_card"}}{{$p := index . 0}}{{$a := index . 1}}{{$hidden := index . 2}}
+<article class="bk-panel bk-alert bk-alert-{{$a.Kind}}{{if $hidden}} bk-alert-hidden{{end}}">
+    <i class="bi {{$a.Icon}} bk-alert-icon" aria-hidden="true"></i>
+    <div class="bk-alert-body">
+        <a class="bk-alert-text" href="{{$a.Href}}">{{$a.Text}}</a>
+        {{with $a.Detail}}<p class="bk-alert-detail"><i class="bi bi-tree" aria-hidden="true"></i> {{.}}</p>{{end}}
+        <div class="bk-alert-buttons">
+            {{if and $a.Task (not $hidden)}}
+            <form method="post" action="{{$a.Action}}/done">
+                <input type="hidden" name="back" value="alerts">
+                <input type="hidden" name="done_on" value="{{$a.Today}}">
+                <button type="submit" class="btn btn-sm btn-success"><i class="bi bi-check2" aria-hidden="true"></i> {{$p.T "schedules.done"}}</button>
+            </form>
+            <form method="post" action="{{$a.Action}}/postpone">
+                <input type="hidden" name="back" value="alerts">
+                <input type="hidden" name="to" value="{{$a.Tomorrow}}">
+                <button type="submit" class="btn btn-sm btn-outline-secondary"><i class="bi bi-calendar-plus" aria-hidden="true"></i> {{$p.T "schedules.tomorrow"}}</button>
+            </form>
+            {{end}}
+            <form method="post" action="/alerts/{{if $hidden}}restore{{else}}dismiss{{end}}">
+                <input type="hidden" name="fingerprint" value="{{$a.Fingerprint}}">
+                {{if $hidden}}<button type="submit" class="btn btn-sm btn-outline-secondary"><i class="bi bi-eye" aria-hidden="true"></i> {{$p.T "alerts.restore"}}</button>
+                {{else}}<button type="submit" class="btn btn-sm btn-outline-secondary"><i class="bi bi-eye-slash" aria-hidden="true"></i> {{$p.T "alerts.dismiss"}}</button>{{end}}
+            </form>
+        </div>
+    </div>
+</article>
+{{end}}

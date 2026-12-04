@@ -215,6 +215,9 @@ func (a *server) renderNewWorkForm(w http.ResponseWriter, r *http.Request, plann
 	case form.Back == "" && treeID != uuid.Nil:
 		form.Back = backTree + treeID.String()
 	}
+	if kind, err := work.ParseKind(q.Get("kind")); err == nil {
+		form.Input.Kind = kind.String()
+	}
 	if planned {
 		form.Input.On = ""
 	}
@@ -264,6 +267,8 @@ func workBack(back string, caseID uuid.UUID, planned bool) string {
 		}
 	case back == backHome:
 		return "/"
+	case back == backAlerts:
+		return alertsPath
 	case back == backAgenda:
 		return agendaWorksPath
 	}

@@ -159,6 +159,9 @@ func NewHandler(opts *Options) (http.Handler, error) {
 	mux.Handle("POST /planned-works/{id}/done", a.requireUser(http.HandlerFunc(a.doPlannedWork)))
 	mux.Handle("POST /planned-works/{id}/postpone", a.requireUser(http.HandlerFunc(a.postponePlannedWork)))
 	mux.Handle("POST /planned-works/{id}/delete", a.requireUser(http.HandlerFunc(a.deletePlannedWork)))
+	mux.Handle("GET /alerts", a.requireUser(http.HandlerFunc(a.alertsPage)))
+	mux.Handle("POST /alerts/dismiss", a.requireUser(http.HandlerFunc(a.dismissAlert)))
+	mux.Handle("POST /alerts/restore", a.requireUser(http.HandlerFunc(a.restoreAlert)))
 	mux.Handle("GET /health", a.requireUser(http.HandlerFunc(a.healthPage)))
 	mux.Handle("GET /health/new", a.requireUser(http.HandlerFunc(a.newCaseForm)))
 	mux.Handle("POST /health/new", a.requireUser(http.HandlerFunc(a.openCase)))
@@ -359,6 +362,7 @@ type pageData struct {
 	Title   string
 	Path    string
 	Locales []localeOption
+	Alerts  int
 	Data    any
 }
 
@@ -389,6 +393,9 @@ func (a *server) render(w http.ResponseWriter, r *http.Request, status int, v *v
 	root := v.Root
 	if root == "" {
 		root = "layout"
+	}
+	if data.User != nil && root == "layout" {
+		data.Alerts = a.alertCount(r)
 	}
 	var buf bytes.Buffer
 	if err := tpl.ExecuteTemplate(&buf, root, &data); err != nil {

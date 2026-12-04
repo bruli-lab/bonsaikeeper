@@ -25,6 +25,7 @@
             </a>
             <div class="bk-topbar-actions">
                 {{template "locale_switch" .}}
+                {{with .User}}<a class="btn btn-sm btn-outline-secondary bk-bell{{if $.Alerts}} bk-bell-on{{end}}" href="/alerts" aria-label="{{if $.Alerts}}{{$.T "alerts.bell_count" $.Alerts}}{{else}}{{$.T "alerts.title"}}{{end}}"><i class="bi {{if $.Alerts}}bi-bell-fill{{else}}bi-bell{{end}}" aria-hidden="true"></i>{{if $.Alerts}}<span class="bk-bell-count" aria-hidden="true">{{$.Alerts}}</span>{{end}}</a>{{end}}
                 {{with .User}}<a class="btn btn-sm btn-outline-secondary" href="/profile" aria-label="{{$.T "nav.profile"}}"><i class="bi bi-person" aria-hidden="true"></i></a>{{end}}
             </div>
         </header>

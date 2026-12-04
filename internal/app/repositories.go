@@ -5,6 +5,7 @@ import (
 	"io"
 	"time"
 
+	"github.com/bruli-lab/bonsaiKeeper/internal/domain/alert"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/care"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/health"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/photo"
@@ -17,7 +18,7 @@ import (
 	"github.com/google/uuid"
 )
 
-//go:generate go tool moq -out repositories_mock_test.go -pkg app_test . UserRepository SessionRepository PasswordHasher SpeciesRepository ProductRepository TreeRepository PhotoRepository PhotoStorage ImageProcessor ApplicationRepository ScheduleRepository ProblemRepository CaseRepository WorkRepository PlannedWorkRepository
+//go:generate go tool moq -out repositories_mock_test.go -pkg app_test . UserRepository SessionRepository PasswordHasher SpeciesRepository ProductRepository TreeRepository PhotoRepository PhotoStorage ImageProcessor ApplicationRepository ScheduleRepository ProblemRepository CaseRepository WorkRepository PlannedWorkRepository AlertFactsReader DismissedAlertRepository
 
 type UserRepository interface {
 	Count(ctx context.Context) (int, error)
@@ -161,4 +162,15 @@ type PlannedWorkRepository interface {
 	Complete(ctx context.Context, p *work.Planned, works []*work.Work) error
 	FindReminderCandidates(ctx context.Context, now time.Time) ([]*work.Planned, error)
 	MarkReminded(ctx context.Context, id uuid.UUID, at time.Time) error
+}
+
+type AlertFactsReader interface {
+	Facts(ctx context.Context, ownerID uuid.UUID, today care.Date, locale string) (*alert.Facts, error)
+}
+
+type DismissedAlertRepository interface {
+	FindByOwner(ctx context.Context, ownerID uuid.UUID) ([]string, error)
+	Add(ctx context.Context, ownerID uuid.UUID, fingerprint string, at time.Time) error
+	Delete(ctx context.Context, ownerID uuid.UUID, fingerprint string) error
+	Prune(ctx context.Context, ownerID uuid.UUID, keep []string) error
 }
