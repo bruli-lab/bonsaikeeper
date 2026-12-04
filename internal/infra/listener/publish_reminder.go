@@ -15,10 +15,7 @@ import (
 	"go.opentelemetry.io/otel/trace"
 )
 
-const (
-	firstPrefix  = "🌱 "
-	repeatPrefix = "🔁 "
-)
+const firstPrefix = "🌱 "
 
 type InvalidEventError struct {
 	expected, had string
@@ -45,7 +42,7 @@ func (p *PublishReminder) Listen(ctx context.Context, ev event.Event) error {
 		span.SetStatus(codes.Error, err.Error())
 		return err
 	}
-	span.SetAttributes(attribute.String("schedule.id", due.Schedule.ID.String()), attribute.Bool("reminder.repeated", due.Repeated))
+	span.SetAttributes(attribute.String("schedule.id", due.Schedule.ID.String()))
 	if err := p.publisher.PublishReminder(ctx, p.reminder(&due)); err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, err.Error())
@@ -58,12 +55,8 @@ func (p *PublishReminder) Listen(ctx context.Context, ev event.Event) error {
 func (p *PublishReminder) reminder(due *app.ReminderDue) *Reminder {
 	localizer := p.bundle.Localizer(due.Locale, "")
 	s := &due.Schedule
-	title := firstPrefix + s.Products.Names()
-	if due.Repeated {
-		title = repeatPrefix + s.Products.Names()
-	}
 	r := &Reminder{
-		Topic: due.Topic, Title: title, Body: reminderBody(localizer, s), ScheduleID: s.ID, OwnerID: due.OwnerID, DueOn: s.DueOn,
+		Topic: due.Topic, Title: firstPrefix + s.Products.Names(), Body: reminderBody(localizer, s), ScheduleID: s.ID, OwnerID: due.OwnerID, DueOn: s.DueOn,
 		DoneLabel: localizer.T("reminder.done"), PostponeLabel: localizer.T("reminder.postpone"),
 	}
 	if p.publicURL != "" {

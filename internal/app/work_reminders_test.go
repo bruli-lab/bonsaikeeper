@@ -80,13 +80,12 @@ func TestFindDueWorkReminders_Handle(t *testing.T) {
 func TestSendWorkReminder_Handle(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
-		name             string
-		cmd              cqs.Command
-		errs             workErrs
-		stored           *work.Planned
-		expectedErr      error
-		expectedEvent    bool
-		expectedRepeated bool
+		name          string
+		cmd           cqs.Command
+		errs          workErrs
+		stored        *work.Planned
+		expectedErr   error
+		expectedEvent bool
 	}{
 		{name: "an invalid command", cmd: otherCmd{}, expectedErr: cqs.InvalidCommandError{}},
 		{
@@ -104,8 +103,8 @@ func TestSendWorkReminder_Handle(t *testing.T) {
 		},
 		{name: "a due plan", cmd: app.SendWorkReminderCmd{PlannedWorkID: plannedID, Now: reminderNow}, expectedEvent: true},
 		{
-			name: "a plan reminded the day before", cmd: app.SendWorkReminderCmd{PlannedWorkID: plannedID, Now: reminderNow.AddDate(0, 0, 1)},
-			stored: remindedPlan(), expectedEvent: true, expectedRepeated: true,
+			name: "a plan reminded the day before and still not done", cmd: app.SendWorkReminderCmd{PlannedWorkID: plannedID, Now: reminderNow.AddDate(0, 0, 1)},
+			stored: remindedPlan(),
 		},
 	}
 	for _, tt := range tests {
@@ -138,7 +137,6 @@ func TestSendWorkReminder_Handle(t *testing.T) {
 			require.Equal(t, careOwnerID, due.OwnerID)
 			require.Equal(t, "bonsai-pau", due.Topic)
 			require.Equal(t, "ca", due.Locale)
-			require.Equal(t, tt.expectedRepeated, due.Repeated)
 			require.Equal(t, "transplant", due.Work.Kind)
 			require.Equal(t, "2026-11-28", due.Work.On)
 			require.Equal(t, []app.NamedRef{{ID: bigJuniper, Name: "Savina gran"}}, due.Work.Trees)

@@ -30,7 +30,7 @@ func (p *PublishWorkReminder) Listen(ctx context.Context, ev event.Event) error 
 		span.SetStatus(codes.Error, err.Error())
 		return err
 	}
-	span.SetAttributes(attribute.String("planned_work.id", due.Work.ID.String()), attribute.Bool("reminder.repeated", due.Repeated))
+	span.SetAttributes(attribute.String("planned_work.id", due.Work.ID.String()))
 	if err := p.publisher.PublishReminder(ctx, p.reminder(&due)); err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, err.Error())
@@ -43,13 +43,8 @@ func (p *PublishWorkReminder) Listen(ctx context.Context, ev event.Event) error 
 func (p *PublishWorkReminder) reminder(due *app.WorkReminderDue) *Reminder {
 	localizer := p.bundle.Localizer(due.Locale, "")
 	w := &due.Work
-	kind := localizer.T("works.kind." + w.Kind)
-	title := firstPrefix + kind
-	if due.Repeated {
-		title = repeatPrefix + kind
-	}
 	r := &Reminder{
-		Topic: due.Topic, Title: title, Body: workReminderBody(localizer, w), PlannedWorkID: w.ID, OwnerID: due.OwnerID, DueOn: w.On,
+		Topic: due.Topic, Title: firstPrefix + localizer.T("works.kind."+w.Kind), Body: workReminderBody(localizer, w), PlannedWorkID: w.ID, OwnerID: due.OwnerID, DueOn: w.On,
 		DoneLabel: localizer.T("reminder.done"), PostponeLabel: localizer.T("reminder.postpone"),
 	}
 	if p.publicURL != "" {

@@ -20,7 +20,7 @@ var (
 	dueWorkOwner = uuid.MustParse("6f1c2d3e-4b5a-4c7d-8e9f-0a1b2c3d4e5f")
 )
 
-func dueWork(locale string, repeated bool, change func(*app.WorkView)) app.WorkReminderDue {
+func dueWork(locale string, change func(*app.WorkView)) app.WorkReminderDue {
 	w := app.WorkView{
 		ID: dueWorkID, Kind: "pinching", On: "2026-12-05", Notes: "Only the *strong* shoots\nKeep two leaves.", Planned: true,
 		Trees: []app.NamedRef{{Name: "Magraner del balcó"}, {Name: "Savina gran"}},
@@ -30,7 +30,7 @@ func dueWork(locale string, repeated bool, change func(*app.WorkView)) app.WorkR
 	}
 	return app.WorkReminderDue{
 		BasicEvent: event.NewBasicEvent(app.WorkReminderDueEventName, uuid.New(), dueWorkID.String()),
-		OwnerID:    dueWorkOwner, Topic: "bonsai-pau", Locale: locale, Repeated: repeated,
+		OwnerID:    dueWorkOwner, Topic: "bonsai-pau", Locale: locale,
 		Slot: time.Date(2026, time.December, 5, 9, 0, 0, 0, time.UTC), Work: w,
 	}
 }
@@ -48,9 +48,9 @@ func TestPublishWorkReminder_Listen(t *testing.T) {
 		expected        *listener.Reminder
 	}{
 		{name: "an unexpected event", ev: otherEvent{BasicEvent: event.NewBasicEvent("other", uuid.New(), "x")}, expectedErr: listener.InvalidEventError{}},
-		{name: "a failing publisher", ev: dueWork("ca", false, nil), publishErr: errTest, expectedErr: errTest},
+		{name: "a failing publisher", ev: dueWork("ca", nil), publishErr: errTest, expectedErr: errTest},
 		{
-			name: "a first reminder in Catalan with a public URL", ev: dueWork("ca", false, nil), publicURL: "https://bonsai.example.com/",
+			name: "a first reminder in Catalan with a public URL", ev: dueWork("ca", nil), publicURL: "https://bonsai.example.com/",
 			expected: &listener.Reminder{
 				Topic: "bonsai-pau", Title: "🌱 Pinçat",
 				Body:          "**Treball**  \nArbres: Magraner del balcó, Savina gran\n\nOnly the \\*strong\\* shoots  \nKeep two leaves.\n\n_Planificat per al 05/12/2026_",
@@ -60,7 +60,7 @@ func TestPublishWorkReminder_Listen(t *testing.T) {
 		},
 		{
 			name: "a work of a health case without notes",
-			ev: dueWork("ca", false, func(w *app.WorkView) {
+			ev: dueWork("ca", func(w *app.WorkView) {
 				w.CaseID, w.Notes, w.Kind = uuid.New(), "", "inspection"
 				w.Trees = w.Trees[:1]
 			}),
@@ -70,9 +70,9 @@ func TestPublishWorkReminder_Listen(t *testing.T) {
 			},
 		},
 		{
-			name: "a repeated reminder in English", ev: dueWork("en", true, func(w *app.WorkView) { w.Notes = "" }),
+			name: "a reminder in English", ev: dueWork("en", func(w *app.WorkView) { w.Notes = "" }),
 			expected: &listener.Reminder{
-				Topic: "bonsai-pau", Title: "🔁 Pinching", Body: "**Work**  \nTrees: Magraner del balcó, Savina gran\n\n_Planned for Sat, Dec 5_",
+				Topic: "bonsai-pau", Title: "🌱 Pinching", Body: "**Work**  \nTrees: Magraner del balcó, Savina gran\n\n_Planned for Sat, Dec 5_",
 				PlannedWorkID: dueWorkID, OwnerID: dueWorkOwner, DueOn: "2026-12-05", DoneLabel: "Done", PostponeLabel: "Tomorrow",
 			},
 		},

@@ -16,7 +16,6 @@ type ReminderDue struct {
 	OwnerID  uuid.UUID
 	Topic    string
 	Locale   string
-	Repeated bool
 	Slot     time.Time
 	Schedule ScheduleView
 }
@@ -25,17 +24,16 @@ const WorkReminderDueEventName = "work_reminder_due"
 
 type WorkReminderDue struct {
 	event.BasicEvent
-	OwnerID  uuid.UUID
-	Topic    string
-	Locale   string
-	Repeated bool
-	Slot     time.Time
-	Work     WorkView
+	OwnerID uuid.UUID
+	Topic   string
+	Locale  string
+	Slot    time.Time
+	Work    WorkView
 }
 
 type remindable interface {
 	OwnerID() uuid.UUID
-	ReminderSlot(now time.Time, at time.Duration) (slot time.Time, repeated, due bool)
+	ReminderSlot(now time.Time, at time.Duration) (slot time.Time, due bool)
 }
 
 type reminderClock struct {
@@ -56,10 +54,9 @@ func (c *reminderClock) owner(ctx context.Context, id uuid.UUID) (*user.User, er
 }
 
 type reminderSlot struct {
-	owner    *user.User
-	at       time.Time
-	repeated bool
-	due      bool
+	owner *user.User
+	at    time.Time
+	due   bool
 }
 
 func (c *reminderClock) slot(ctx context.Context, s remindable, now time.Time) (reminderSlot, error) {
@@ -71,8 +68,8 @@ func (c *reminderClock) slot(ctx context.Context, s remindable, now time.Time) (
 	if !reminders.Enabled() {
 		return reminderSlot{owner: owner}, nil
 	}
-	at, repeated, due := s.ReminderSlot(now.In(owner.Timezone().Location()), reminders.At().Offset())
-	return reminderSlot{owner: owner, at: at, repeated: repeated, due: due}, nil
+	at, due := s.ReminderSlot(now.In(owner.Timezone().Location()), reminders.At().Offset())
+	return reminderSlot{owner: owner, at: at, due: due}, nil
 }
 
 func newReminderClock(users UserRepository) *reminderClock {

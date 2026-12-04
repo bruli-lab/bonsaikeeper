@@ -54,11 +54,10 @@ func (h *SendReminder) Handle(ctx context.Context, cmd cqs.Command) ([]event.Eve
 	if err != nil {
 		return nil, recordError(span, err)
 	}
-	span.SetAttributes(attribute.Bool("reminder.repeated", slot.repeated))
 	span.SetStatus(codes.Ok, "reminder due")
 	return []event.Event{ReminderDue{
 		BasicEvent: event.NewBasicEvent(ReminderDueEventName, uuid.New(), s.ID().String()),
-		OwnerID:    owner.ID(), Topic: reminders.Topic(), Locale: reminders.Locale(), Repeated: slot.repeated, Slot: slot.at, Schedule: names.scheduleView(s),
+		OwnerID:    owner.ID(), Topic: reminders.Topic(), Locale: reminders.Locale(), Slot: slot.at, Schedule: names.scheduleView(s),
 	}}, nil
 }
 

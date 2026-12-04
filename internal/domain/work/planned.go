@@ -80,7 +80,7 @@ func (p *Planned) DueOn() care.Date { return p.data.Details.On }
 
 func (p *Planned) RemindedAt() time.Time { return p.data.RemindedAt }
 
-func (p *Planned) ReminderSlot(now time.Time, at time.Duration) (slot time.Time, repeated, due bool) {
+func (p *Planned) ReminderSlot(now time.Time, at time.Duration) (slot time.Time, due bool) {
 	return care.ReminderSlot(p.DueOn(), p.data.RemindedAt, now, at)
 }
 

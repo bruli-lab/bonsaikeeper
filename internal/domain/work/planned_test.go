@@ -208,21 +208,17 @@ func TestPlanned_ReminderSlot(t *testing.T) {
 	at := 9 * time.Hour
 	day := func(d, h, m int) time.Time { return time.Date(2026, 12, d, h, m, 0, 0, madrid) }
 	tests := []struct {
-		name             string
-		dueOn            string
-		remindedAt       time.Time
-		now              time.Time
-		expectedDue      bool
-		expectedRepeated bool
-		expectedSlot     time.Time
+		name         string
+		dueOn        string
+		remindedAt   time.Time
+		now          time.Time
+		expectedDue  bool
+		expectedSlot time.Time
 	}{
 		{name: "before the reminder time of the due day", dueOn: "2026-12-05", now: day(5, 8, 59)},
 		{name: "at the reminder time of the due day", dueOn: "2026-12-05", now: day(5, 9, 0), expectedDue: true, expectedSlot: day(5, 9, 0)},
 		{name: "already reminded today", dueOn: "2026-12-05", remindedAt: day(5, 9, 0), now: day(5, 20, 0)},
-		{
-			name: "reminded yesterday and still not done", dueOn: "2026-12-05", remindedAt: day(5, 9, 0), now: day(6, 9, 1),
-			expectedDue: true, expectedRepeated: true, expectedSlot: day(6, 9, 0),
-		},
+		{name: "reminded yesterday and still not done", dueOn: "2026-12-05", remindedAt: day(5, 9, 0), now: day(6, 9, 1)},
 		{
 			name: "postponed after a reminder", dueOn: "2026-12-06", remindedAt: day(5, 9, 0), now: day(6, 9, 0),
 			expectedDue: true, expectedSlot: day(6, 9, 0),
@@ -237,10 +233,9 @@ func TestPlanned_ReminderSlot(t *testing.T) {
 			p := fixtures.PlannedWorkBuilder{DueOn: &tt.dueOn}.Build()
 			p.MarkReminded(tt.remindedAt)
 
-			slot, repeated, due := p.ReminderSlot(tt.now, at)
+			slot, due := p.ReminderSlot(tt.now, at)
 
 			require.Equal(t, tt.expectedDue, due)
-			require.Equal(t, tt.expectedRepeated, repeated)
 			require.True(t, tt.expectedSlot.Equal(slot), slot)
 			require.True(t, tt.remindedAt.Equal(p.RemindedAt()))
 		})

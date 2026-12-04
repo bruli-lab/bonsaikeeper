@@ -470,24 +470,21 @@ func TestSchedule_ReminderSlot(t *testing.T) {
 	at := 9 * time.Hour
 	day := func(d, h, m int) time.Time { return time.Date(2026, 12, d, h, m, 0, 0, madrid) }
 	tests := []struct {
-		name             string
-		nextOn           string
-		postponedTo      *string
-		paused           bool
-		remindedAt       time.Time
-		now              time.Time
-		expectedDue      bool
-		expectedRepeated bool
-		expectedSlot     time.Time
+		name         string
+		nextOn       string
+		postponedTo  *string
+		paused       bool
+		remindedAt   time.Time
+		now          time.Time
+		expectedDue  bool
+		expectedSlot time.Time
 	}{
 		{name: "before the reminder time of the due day", nextOn: "2026-12-05", now: day(5, 8, 59)},
 		{name: "at the reminder time of the due day", nextOn: "2026-12-05", now: day(5, 9, 0), expectedDue: true, expectedSlot: day(5, 9, 0)},
 		{name: "a day after the due day without reminder", nextOn: "2026-12-05", now: day(6, 7, 0), expectedDue: true, expectedSlot: day(5, 9, 0)},
 		{name: "already reminded today", nextOn: "2026-12-05", remindedAt: day(5, 9, 0), now: day(5, 20, 0)},
-		{
-			name: "reminded yesterday and still not done", nextOn: "2026-12-05", remindedAt: day(5, 9, 0), now: day(6, 9, 1),
-			expectedDue: true, expectedRepeated: true, expectedSlot: day(6, 9, 0),
-		},
+		{name: "reminded yesterday and still not done", nextOn: "2026-12-05", remindedAt: day(5, 9, 0), now: day(6, 9, 1)},
+		{name: "reminded late the day after and still not done", nextOn: "2026-12-05", remindedAt: day(6, 7, 0), now: day(8, 9, 0)},
 		{
 			name: "a new occurrence after a reminded one", nextOn: "2026-12-19", remindedAt: day(5, 9, 0), now: day(19, 9, 0),
 			expectedDue: true, expectedSlot: day(19, 9, 0),
@@ -504,10 +501,9 @@ func TestSchedule_ReminderSlot(t *testing.T) {
 			s := fixtures.ScheduleBuilder{NextOn: &tt.nextOn, PostponedTo: tt.postponedTo, Paused: &tt.paused}.Build()
 			s.MarkReminded(tt.remindedAt)
 
-			slot, repeated, due := s.ReminderSlot(tt.now, at)
+			slot, due := s.ReminderSlot(tt.now, at)
 
 			require.Equal(t, tt.expectedDue, due)
-			require.Equal(t, tt.expectedRepeated, repeated)
 			require.True(t, tt.expectedSlot.Equal(slot), slot)
 		})
 	}

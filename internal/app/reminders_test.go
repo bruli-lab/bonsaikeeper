@@ -132,12 +132,11 @@ func TestFindDueReminders_Handle(t *testing.T) {
 func TestSendReminder_Handle(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
-		name             string
-		cmd              cqs.Command
-		errs             scheduleErrs
-		expectedErr      error
-		expectedEvent    bool
-		expectedRepeated bool
+		name          string
+		cmd           cqs.Command
+		errs          scheduleErrs
+		expectedErr   error
+		expectedEvent bool
 	}{
 		{name: "an invalid command", cmd: otherCmd{}, expectedErr: cqs.InvalidCommandError{}},
 		{name: "an unknown schedule", cmd: app.SendReminderCmd{ScheduleID: uuid.New(), Now: reminderNow}, expectedErr: care.ErrScheduleNotFound},
@@ -152,13 +151,12 @@ func TestSendReminder_Handle(t *testing.T) {
 		},
 		{name: "a due schedule", cmd: app.SendReminderCmd{ScheduleID: scheduleID, Now: reminderNow}, expectedEvent: true},
 		{
-			name: "a schedule reminded the day before", cmd: app.SendReminderCmd{ScheduleID: scheduleID, Now: reminderNow.AddDate(0, 0, 1)},
+			name: "a schedule reminded the day before and still not done", cmd: app.SendReminderCmd{ScheduleID: scheduleID, Now: reminderNow.AddDate(0, 0, 1)},
 			errs: scheduleErrs{stored: func() *care.Schedule {
 				s := storedSchedule()
 				s.MarkReminded(time.Date(2026, time.November, 28, 8, 0, 0, 0, time.UTC))
 				return s
 			}()},
-			expectedEvent: true, expectedRepeated: true,
 		},
 	}
 	for _, tt := range tests {
@@ -188,7 +186,6 @@ func TestSendReminder_Handle(t *testing.T) {
 			require.Equal(t, scheduleID.String(), due.AggregateRootID())
 			require.Equal(t, "bonsai-pau", due.Topic)
 			require.Equal(t, "ca", due.Locale)
-			require.Equal(t, tt.expectedRepeated, due.Repeated)
 			require.Equal(t, "Calci", due.Schedule.Products.Names())
 			require.Equal(t, "2026-11-28", due.Schedule.DueOn)
 			require.Equal(t, "09:00", due.Slot.Format("15:04"))
