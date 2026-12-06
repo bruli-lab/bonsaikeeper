@@ -21,7 +21,7 @@
         {{template "repeat_fields" (list . $f.Repeat)}}
         <fieldset>
             <legend class="form-label">{{.T "field.trees"}}</legend>
-            {{if $f.Groups}}<div class="bk-tree-groups" data-tree-picker>
+            {{if $f.Groups}}<div class="bk-tree-groups" data-tree-picker{{if not $f.Case}} data-trees-optional{{end}}>
                 {{range $f.Groups}}<fieldset class="bk-tree-group">
                     <legend class="form-check">
                         <input class="form-check-input" type="checkbox" id="memo-species-{{.SpeciesID}}" data-check-group>

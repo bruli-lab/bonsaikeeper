@@ -114,13 +114,16 @@ func TestHandler_MemoForm(t *testing.T) {
 		},
 		{
 			name: "a new reminder for a tree", path: "/reminders/new?tree=" + balconyPomegranate.ID.String(), expectedStatus: http.StatusOK,
-			expectedContains: []string{`value="` + balconyPomegranate.ID.String() + `" checked>`, `name="back" value="tree:` + balconyPomegranate.ID.String() + `"`},
+			expectedContains: []string{
+				`value="` + balconyPomegranate.ID.String() + `" checked>`, `name="back" value="tree:` + balconyPomegranate.ID.String() + `"`,
+				`data-tree-picker data-trees-optional>`,
+			},
 		},
 		{
 			name: "a new reminder of a case", path: "/reminders/new?case=" + openCase.ID.String(), expectedStatus: http.StatusOK,
 			expectedContains: []string{
 				`<input type="hidden" name="case" value="` + openCase.ID.String() + `">`, `href="/health/` + openCase.ID.String() + `#reminders"`,
-				"Almenys un arbre del cas.",
+				"Almenys un arbre del cas.", `data-tree-picker>`,
 			},
 		},
 		{

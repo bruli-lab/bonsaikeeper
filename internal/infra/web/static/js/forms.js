@@ -500,9 +500,14 @@ document.querySelectorAll("[data-tree-picker]").forEach(picker => {
             box.checked = checked === items.length;
             box.indeterminate = checked > 0 && checked < items.length;
         });
+        if ("treesOptional" in picker.dataset) {
+            return;
+        }
         const empty = !trees.some(item => item.checked);
         submit.disabled = empty;
-        none.hidden = !empty;
+        if (none) {
+            none.hidden = !empty;
+        }
     };
     picker.querySelectorAll("[data-check-group]").forEach(box => box.addEventListener("change", () => {
         box.closest("fieldset").querySelectorAll("input[name=trees]").forEach(item => {
