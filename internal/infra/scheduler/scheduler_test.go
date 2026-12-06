@@ -16,6 +16,19 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+func requireTickErr(t *testing.T, err, errTest error, typed, expected bool) {
+	t.Helper()
+	switch {
+	case typed:
+		var unexpected scheduler.UnexpectedResultError
+		require.ErrorAs(t, err, &unexpected)
+	case expected:
+		require.ErrorIs(t, err, errTest)
+	default:
+		require.NoError(t, err)
+	}
+}
+
 func TestScheduler_Tick(t *testing.T) {
 	t.Parallel()
 	errTest := errors.New("test error")
@@ -23,12 +36,14 @@ func TestScheduler_Tick(t *testing.T) {
 	a, b := uuid.MustParse("a0000000-0000-4000-8000-000000000001"), uuid.MustParse("b0000000-0000-4000-8000-000000000002")
 	w := uuid.MustParse("c0000000-0000-4000-8000-000000000003")
 	m := uuid.MustParse("d0000000-0000-4000-8000-000000000004")
+	f := uuid.MustParse("e0000000-0000-4000-8000-000000000005")
 	reminder := []event.Event{app.ReminderDue{}}
 	tests := []struct {
 		name              string
 		result            any
 		workResult        any
 		memoResult        []uuid.UUID
+		planResult        []uuid.UUID
 		queryErr          error
 		workQueryErr      error
 		sendResults       map[uuid.UUID][]event.Event
@@ -41,6 +56,7 @@ func TestScheduler_Tick(t *testing.T) {
 		expectedWorkSends []uuid.UUID
 		expectedWorkMarks []uuid.UUID
 		expectedMemos     []uuid.UUID
+		expectedPlans     []uuid.UUID
 	}{
 		{
 			name:     "and the schedule query fails, then it returns that error and still reminds the planned works",
@@ -59,9 +75,10 @@ func TestScheduler_Tick(t *testing.T) {
 		{name: "with no due reminders, then it sends nothing", result: []uuid.UUID{}, workResult: []uuid.UUID{}},
 		{
 			name:   "with due reminders, then it sends every reminder and marks only the ones that produced a reminder",
-			result: []uuid.UUID{a, b}, workResult: []uuid.UUID{w}, memoResult: []uuid.UUID{m}, sendResults: map[uuid.UUID][]event.Event{a: reminder, w: reminder, m: reminder},
+			result: []uuid.UUID{a, b}, workResult: []uuid.UUID{w}, memoResult: []uuid.UUID{m}, planResult: []uuid.UUID{f},
+			sendResults:   map[uuid.UUID][]event.Event{a: reminder, w: reminder, m: reminder, f: reminder},
 			expectedSends: []uuid.UUID{a, b}, expectedMarks: []uuid.UUID{a}, expectedWorkSends: []uuid.UUID{w}, expectedWorkMarks: []uuid.UUID{w},
-			expectedMemos: []uuid.UUID{m},
+			expectedMemos: []uuid.UUID{m}, expectedPlans: []uuid.UUID{f},
 		},
 		{
 			name:   "with a reminder that fails to publish, then it does not mark it but keeps sending the others",
@@ -87,12 +104,14 @@ func TestScheduler_Tick(t *testing.T) {
 						return tt.workResult, tt.workQueryErr
 					case app.FindDueMemoRemindersQuery{Now: now}:
 						return append([]uuid.UUID{}, tt.memoResult...), nil
+					case app.FindDueFeedingRemindersQuery{Now: now}:
+						return append([]uuid.UUID{}, tt.planResult...), nil
 					default:
 						return nil, errTest
 					}
 				},
 			}
-			var sends, marks, workSends, workMarks, memoMarks []uuid.UUID
+			var sends, marks, workSends, workMarks, memoMarks, planMarks []uuid.UUID
 			commands := &cqs.CommandHandlerMock{
 				HandleFunc: func(_ context.Context, cmd cqs.Command) ([]event.Event, error) {
 					switch co := cmd.(type) {
@@ -118,6 +137,13 @@ func TestScheduler_Tick(t *testing.T) {
 						require.Equal(t, now, co.At)
 						memoMarks = append(memoMarks, co.MemoID)
 						return nil, nil
+					case app.SendFeedingReminderCmd:
+						require.Equal(t, now, co.Now)
+						return tt.sendResults[co.PlanID], nil
+					case app.MarkFeedingReminderSentCmd:
+						require.Equal(t, now, co.At)
+						planMarks = append(planMarks, co.PlanID)
+						return nil, nil
 					default:
 						return nil, errTest
 					}
@@ -127,20 +153,13 @@ func TestScheduler_Tick(t *testing.T) {
 
 			err := sch.Tick(t.Context(), now)
 
-			switch {
-			case tt.expectedTypedErr:
-				var unexpected scheduler.UnexpectedResultError
-				require.ErrorAs(t, err, &unexpected)
-			case tt.expectedErr:
-				require.ErrorIs(t, err, errTest)
-			default:
-				require.NoError(t, err)
-			}
+			requireTickErr(t, err, errTest, tt.expectedTypedErr, tt.expectedErr)
 			require.Equal(t, tt.expectedSends, sends)
 			require.Equal(t, tt.expectedMarks, marks)
 			require.Equal(t, tt.expectedWorkSends, workSends)
 			require.Equal(t, tt.expectedWorkMarks, workMarks)
 			require.Equal(t, tt.expectedMemos, memoMarks)
+			require.Equal(t, tt.expectedPlans, planMarks)
 		})
 	}
 }

@@ -53,7 +53,7 @@ type Publisher struct {
 func (p *Publisher) PublishReminder(ctx context.Context, r *listener.Reminder) error {
 	ctx, span := p.tracer.Start(ctx, "Publisher.PublishReminder", trace.WithAttributes(
 		attribute.String("schedule.id", r.ScheduleID.String()), attribute.String("planned_work.id", r.PlannedWorkID.String()),
-		attribute.String("memo.id", r.MemoID.String()),
+		attribute.String("memo.id", r.MemoID.String()), attribute.String("plan.id", r.PlanID.String()),
 	))
 	defer span.End()
 	msg := message{Topic: r.Topic, Title: r.Title, Message: r.Body, Markdown: true, Priority: defaultPriority, Click: r.Click}

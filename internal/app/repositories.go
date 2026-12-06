@@ -208,4 +208,6 @@ type FeedingPlanRepository interface {
 	Update(ctx context.Context, p *care.FeedingPlan) error
 	Complete(ctx context.Context, p *care.FeedingPlan, a *care.Application) error
 	Delete(ctx context.Context, id uuid.UUID) error
+	FindReminderCandidates(ctx context.Context) ([]*care.FeedingPlan, error)
+	MarkReminded(ctx context.Context, id uuid.UUID, at time.Time) error
 }

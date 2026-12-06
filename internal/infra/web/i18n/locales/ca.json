@@ -990,5 +990,7 @@
   "plans.paused_notice": "El pla està pausat: no surt a l'agenda fins que el reprenguis.",
   "plans.saved.paused": "Pla pausat.",
   "plans.saved.resumed": "Pla reprès.",
-  "plans.trees_hint": "L'ampolla va a tots els arbres actius (ara %d). Si un dia algun no la rep, el desmarques en prémer «Fet»."
+  "plans.trees_hint": "L'ampolla va a tots els arbres actius (ara %d). Si un dia algun no la rep, el desmarques en prémer «Fet».",
+  "reminder.plan_week": "Pla d'adob · setmana %d",
+  "reminder.plan_trees": "Arbres: tots els actius (%d)"
 }

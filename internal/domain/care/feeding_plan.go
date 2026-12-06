@@ -118,6 +118,7 @@ type FeedingPlanData struct {
 	Marks       []WeekMark
 	PostponedTo Date
 	Paused      bool
+	RemindedAt  time.Time
 	CreatedAt   time.Time
 	UpdatedAt   time.Time
 }
@@ -167,6 +168,8 @@ func (p *FeedingPlan) Marks() []WeekMark { return slices.Clone(p.data.Marks) }
 func (p *FeedingPlan) PostponedTo() Date { return p.data.PostponedTo }
 
 func (p *FeedingPlan) Paused() bool { return p.data.Paused }
+
+func (p *FeedingPlan) RemindedAt() time.Time { return p.data.RemindedAt }
 
 func (p *FeedingPlan) CreatedAt() time.Time { return p.data.CreatedAt }
 
@@ -349,6 +352,16 @@ func (p *FeedingPlan) DueOn() Date {
 	}
 	return current.On
 }
+
+func (p *FeedingPlan) ReminderSlot(now time.Time, at time.Duration) (slot time.Time, due bool) {
+	dueOn := p.DueOn()
+	if dueOn.IsZero() {
+		return time.Time{}, false
+	}
+	return ReminderSlot(dueOn, p.data.RemindedAt, now, at)
+}
+
+func (p *FeedingPlan) MarkReminded(at time.Time) { p.data.RemindedAt = at }
 
 func (p *FeedingPlan) Occurrences(until Date, limit int) []PlanWeek {
 	var out []PlanWeek

@@ -25,6 +25,7 @@ type FeedingPlanBuilder struct {
 	Marks       *[]care.WeekMark
 	PostponedTo *string
 	Paused      *bool
+	RemindedAt  *time.Time
 }
 
 func (b FeedingPlanBuilder) Build() *care.FeedingPlan {
@@ -43,6 +44,7 @@ func (b FeedingPlanBuilder) Build() *care.FeedingPlan {
 		Marks:       setData([]care.WeekMark(nil), b.Marks),
 		PostponedTo: postponed,
 		Paused:      setData(false, b.Paused),
+		RemindedAt:  setData(time.Time{}, b.RemindedAt),
 		CreatedAt:   CreatedAt,
 		UpdatedAt:   CreatedAt,
 	})

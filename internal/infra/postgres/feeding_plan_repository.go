@@ -17,7 +17,7 @@ import (
 )
 
 const (
-	feedingPlanSelect = `SELECT f.id, f.owner_id, f.name, f.prep_day, f.start_on, f.bottle_ml, f.postponed_to, f.paused, f.created_at, f.updated_at
+	feedingPlanSelect = `SELECT f.id, f.owner_id, f.name, f.prep_day, f.start_on, f.bottle_ml, f.postponed_to, f.paused, f.reminded_at, f.created_at, f.updated_at
 	FROM feeding_plans f`
 	feedingBottleSelect = `SELECT b.plan_id, b.id, b.notes,
 	ARRAY(SELECT p.product_id FROM feeding_bottle_products p WHERE p.bottle_id = b.id ORDER BY p.position),
@@ -62,8 +62,35 @@ func (r *FeedingPlanRepository) FindByOwner(ctx context.Context, ownerID uuid.UU
 	return plans, nil
 }
 
-func (r *FeedingPlanRepository) find(ctx context.Context, query string, arg any) ([]*care.FeedingPlan, error) {
-	rows, err := r.pool.Query(ctx, query, arg)
+func (r *FeedingPlanRepository) FindReminderCandidates(ctx context.Context) ([]*care.FeedingPlan, error) {
+	ctx, span := r.tracer.Start(ctx, "FeedingPlanRepository.FindReminderCandidates")
+	defer span.End()
+	plans, err := r.find(ctx, feedingPlanSelect+` JOIN users u ON u.id = f.owner_id
+	WHERE u.ntfy_topic <> '' AND NOT f.paused ORDER BY f.created_at, f.id`)
+	if err != nil {
+		return nil, recordError(span, err)
+	}
+	span.SetAttributes(attribute.Int("plans.count", len(plans)))
+	span.SetStatus(codes.Ok, "feeding plan reminder candidates listed")
+	return plans, nil
+}
+
+func (r *FeedingPlanRepository) MarkReminded(ctx context.Context, id uuid.UUID, at time.Time) error {
+	ctx, span := r.tracer.Start(ctx, "FeedingPlanRepository.MarkReminded", trace.WithAttributes(attribute.String("plan.id", id.String())))
+	defer span.End()
+	tag, err := r.pool.Exec(ctx, "UPDATE feeding_plans SET reminded_at = $2 WHERE id = $1", id, at)
+	if err != nil {
+		return recordError(span, fmt.Errorf("failed to mark the feeding plan reminder: %w", err))
+	}
+	if tag.RowsAffected() == 0 {
+		return recordError(span, care.ErrPlanNotFound)
+	}
+	span.SetStatus(codes.Ok, "feeding plan reminder marked")
+	return nil
+}
+
+func (r *FeedingPlanRepository) find(ctx context.Context, query string, args ...any) ([]*care.FeedingPlan, error) {
+	rows, err := r.pool.Query(ctx, query, args...)
 	if err != nil {
 		return nil, fmt.Errorf("failed to list feeding plans: %w", err)
 	}
@@ -292,9 +319,10 @@ func scanFeedingPlan(row pgx.Row) (*care.FeedingPlanData, error) {
 		startOn              time.Time
 		bottleMl             float64
 		postponedTo          *time.Time
+		remindedAt           *time.Time
 		createdAt, updatedAt time.Time
 	)
-	if err := row.Scan(&data.ID, &data.OwnerID, &name, &prepDay, &startOn, &bottleMl, &postponedTo, &data.Paused, &createdAt, &updatedAt); err != nil {
+	if err := row.Scan(&data.ID, &data.OwnerID, &name, &prepDay, &startOn, &bottleMl, &postponedTo, &data.Paused, &remindedAt, &createdAt, &updatedAt); err != nil {
 		return nil, fmt.Errorf("failed to read feeding plan: %w", err)
 	}
 	var err error
@@ -307,6 +335,9 @@ func scanFeedingPlan(row pgx.Row) (*care.FeedingPlanData, error) {
 	data.PrepDay, data.StartOn = time.Weekday(prepDay), care.DateOf(startOn)
 	if postponedTo != nil {
 		data.PostponedTo = care.DateOf(*postponedTo)
+	}
+	if remindedAt != nil {
+		data.RemindedAt = *remindedAt
 	}
 	data.CreatedAt, data.UpdatedAt = createdAt, updatedAt
 	return &data, nil

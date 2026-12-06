@@ -100,6 +100,40 @@ func TestFeedingPlanRepository(t *testing.T) {
 		require.ErrorIs(t, repo.Delete(t.Context(), plan.ID()), care.ErrPlanNotFound)
 		require.ErrorIs(t, repo.Update(t.Context(), plan), care.ErrPlanNotFound)
 	})
+	t.Run(`Given plans of an owner with reminders, one of them paused, and a plan of an owner without them,
+	when the reminder candidates are listed and one is marked,
+	then only the active plan of the owner with reminders is listed and the mark survives an update`, func(t *testing.T) {
+		t.Parallel()
+		w := newCareWorld(t)
+		repo := postgres.NewFeedingPlanRepository(w.pool, tracer())
+		users := postgres.NewUserRepository(w.pool, tracer())
+		owner, err := users.FindByID(t.Context(), w.owner)
+		require.NoError(t, err)
+		owner.SetReminders(fixtures.MustReminders("bonsai-pau", "09:00", "ca"), fixtures.CreatedAt)
+		require.NoError(t, users.Update(t.Context(), owner))
+		build := func(ownerID uuid.UUID, paused bool) *care.FeedingPlan {
+			p := fixtures.FeedingPlanBuilder{ID: new(uuid.New()), OwnerID: &ownerID, Bottles: new([]care.FeedingBottle{}), Paused: &paused}.Build()
+			require.NoError(t, repo.Add(t.Context(), p))
+			return p
+		}
+		active := build(w.owner, false)
+		build(w.owner, true)
+		build(w.other, false)
+		now := time.Date(2026, time.December, 28, 9, 30, 0, 0, time.UTC)
+
+		found, err := repo.FindReminderCandidates(t.Context())
+
+		require.NoError(t, err)
+		require.Len(t, found, 1)
+		require.Equal(t, active.ID(), found[0].ID())
+		require.True(t, found[0].RemindedAt().IsZero())
+		require.NoError(t, repo.MarkReminded(t.Context(), active.ID(), now))
+		require.NoError(t, repo.Update(t.Context(), active))
+		stored, err := repo.FindByID(t.Context(), active.ID())
+		require.NoError(t, err)
+		require.True(t, now.Equal(stored.RemindedAt()))
+		require.ErrorIs(t, repo.MarkReminded(t.Context(), uuid.New(), now), care.ErrPlanNotFound)
+	})
 }
 
 func must[T any](v T, err error) T {

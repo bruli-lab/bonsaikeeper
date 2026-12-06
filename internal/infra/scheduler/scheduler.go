@@ -73,6 +73,11 @@ func reminderKinds(now time.Time) []reminderKind {
 			send: func(id uuid.UUID) cqs.Command { return app.SendMemoReminderCmd{MemoID: id, Now: now} },
 			mark: func(id uuid.UUID) cqs.Command { return app.MarkMemoReminderSentCmd{MemoID: id, At: now} },
 		},
+		{
+			label: "feeding plan", query: app.FindDueFeedingRemindersQuery{Now: now},
+			send: func(id uuid.UUID) cqs.Command { return app.SendFeedingReminderCmd{PlanID: id, Now: now} },
+			mark: func(id uuid.UUID) cqs.Command { return app.MarkFeedingReminderSentCmd{PlanID: id, At: now} },
+		},
 	}
 }
 

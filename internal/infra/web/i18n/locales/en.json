@@ -990,5 +990,7 @@
   "plans.paused_notice": "The plan is paused: it stays out of the agenda until you resume it.",
   "plans.saved.paused": "Plan paused.",
   "plans.saved.resumed": "Plan resumed.",
-  "plans.trees_hint": "The bottle goes to every active tree (%d now). If one day a tree does not get it, untick it when you press «Done»."
+  "plans.trees_hint": "The bottle goes to every active tree (%d now). If one day a tree does not get it, untick it when you press «Done».",
+  "reminder.plan_week": "Feeding plan · week %d",
+  "reminder.plan_trees": "Trees: every active tree (%d)"
 }

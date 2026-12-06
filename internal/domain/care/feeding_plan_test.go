@@ -269,3 +269,56 @@ func TestFeedingPlan_DeleteBottle(t *testing.T) {
 }
 
 func ptr[T any](v T) *T { return &v }
+
+func TestFeedingPlan_ReminderSlot(t *testing.T) {
+	t.Parallel()
+	nine := 9 * time.Hour
+	monday := time.Date(2026, time.December, 28, 9, 30, 0, 0, time.UTC)
+	sent := time.Date(2026, time.December, 28, 9, 0, 0, 0, time.UTC)
+	skipped := []care.WeekMark{{YearWeek: yw(2027, 1), State: care.WeekSkipped}}
+	tests := []struct {
+		name         string
+		plan         fixtures.FeedingPlanBuilder
+		reminded     time.Time
+		at           time.Time
+		expectedDue  bool
+		expectedSlot time.Time
+	}{
+		{name: "a week due today not reminded", at: monday, expectedDue: true, expectedSlot: sent},
+		{name: "a week due today before the reminder time", at: monday.Add(-time.Hour)},
+		{name: "a week due today already reminded", reminded: sent, at: monday},
+		{
+			name: "a week postponed to tomorrow after its reminder, on the same day", plan: fixtures.FeedingPlanBuilder{PostponedTo: new("2026-12-29")},
+			reminded: sent, at: monday,
+		},
+		{
+			name: "a week postponed to tomorrow after its reminder, the next day", plan: fixtures.FeedingPlanBuilder{PostponedTo: new("2026-12-29")},
+			reminded: sent, at: monday.AddDate(0, 0, 1), expectedDue: true, expectedSlot: sent.AddDate(0, 0, 1),
+		},
+		{
+			name: "a skipped week reminded, before the next week", plan: fixtures.FeedingPlanBuilder{Marks: &skipped},
+			reminded: sent, at: monday.AddDate(0, 0, 6),
+		},
+		{
+			name: "a skipped week reminded, on the next week", plan: fixtures.FeedingPlanBuilder{Marks: &skipped},
+			reminded: sent, at: monday.AddDate(0, 0, 7), expectedDue: true, expectedSlot: sent.AddDate(0, 0, 7),
+		},
+		{name: "a paused plan", plan: fixtures.FeedingPlanBuilder{Paused: new(true)}, at: monday},
+		{name: "a plan without bottles", plan: fixtures.FeedingPlanBuilder{Bottles: new([]care.FeedingBottle{})}, at: monday},
+	}
+	for _, tt := range tests {
+		t.Run(`Given `+tt.name+`,
+		when ReminderSlot method is called,
+		then it says whether the reminder is due and its slot`, func(t *testing.T) {
+			t.Parallel()
+			p := tt.plan.Build()
+			p.MarkReminded(tt.reminded)
+
+			slot, due := p.ReminderSlot(tt.at, nine)
+
+			require.Equal(t, tt.expectedDue, due)
+			require.Equal(t, tt.expectedSlot, slot)
+			require.Equal(t, tt.reminded, p.RemindedAt())
+		})
+	}
+}
