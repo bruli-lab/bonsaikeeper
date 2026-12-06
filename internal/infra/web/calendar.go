@@ -186,7 +186,10 @@ func calendarEntryOf(localize func(key string, args ...any) string, e *app.Calen
 	entry := calendarEntry{Label: e.Products.Names(), Species: strings.Join(names, ", "), Planned: e.Planned, Overdue: e.Planned && e.On < today}
 	entry.Treatment = e.CaseID != uuid.Nil
 	entry.Href = "/applications/" + e.ApplicationID.String()
-	if e.Planned {
+	switch {
+	case e.PlanID != uuid.Nil:
+		entry.Href = plansPath + "/" + e.PlanID.String() + "?year=" + strconv.Itoa(e.PlanYear)
+	case e.Planned:
 		entry.Href = schedulesPath + "/" + e.ScheduleID.String()
 	}
 	return entry
@@ -240,7 +243,7 @@ func (a *server) calendarPage(w http.ResponseWriter, r *http.Request) {
 		a.fail(w, r, "Error building the calendar", err)
 		return
 	}
-	views, err := a.listSchedules(r, &app.ListSchedulesQuery{})
+	views, err := a.agendaViews(r)
 	if err != nil {
 		a.fail(w, r, "Error listing schedules", err)
 		return

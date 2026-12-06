@@ -49,6 +49,9 @@ type CalendarEntry struct {
 	Tree          NamedRef
 	MemoID        uuid.UUID
 	MemoTitle     string
+	PlanID        uuid.UUID
+	PlanWeek      int
+	PlanYear      int
 }
 
 func (e *CalendarEntry) rank() int {
@@ -67,6 +70,7 @@ type AgendaCalendar struct {
 	planned PlannedWorkRepository
 	memos   MemoRepository
 	done    DoneMemoRepository
+	plans   FeedingPlanRepository
 	tracer  trace.Tracer
 }
 
@@ -99,6 +103,11 @@ func (c *AgendaCalendar) Handle(ctx context.Context, query cqs.Query) (any, erro
 		return nil, recordError(span, err)
 	}
 	entries := names.plannedEntries(schedules, from, to, keep)
+	planEntries, err := c.planEntries(ctx, &q, names, from, to)
+	if err != nil {
+		return nil, recordError(span, err)
+	}
+	entries = append(entries, planEntries...)
 	for _, a := range applications {
 		d := a.Details()
 		if d.AppliedOn.Before(from) || d.AppliedOn.After(to) || !hasProduct(d.Products, q.ProductID) || !hasTree(a.TreeIDs(), q.TreeID) {
@@ -108,22 +117,30 @@ func (c *AgendaCalendar) Handle(ctx context.Context, query cqs.Query) (any, erro
 			On: d.AppliedOn.String(), ApplicationID: a.ID(), CaseID: a.CaseID(), Products: names.productViews(d.Products), Species: names.refs(a.SpeciesIDs(), names.species),
 		})
 	}
-	if q.ProductID == uuid.Nil {
-		workEntries, err := c.workEntries(ctx, q.OwnerID, q.TreeID, from, to)
-		if err != nil {
-			return nil, recordError(span, err)
-		}
-		entries = append(entries, workEntries...)
-		memoEntries, err := c.memoEntries(ctx, q.OwnerID, q.TreeID, from, to)
-		if err != nil {
-			return nil, recordError(span, err)
-		}
-		entries = append(entries, memoEntries...)
+	otherEntries, err := c.otherEntries(ctx, &q, from, to)
+	if err != nil {
+		return nil, recordError(span, err)
 	}
+	entries = append(entries, otherEntries...)
 	names.sortEntries(entries)
 	span.SetAttributes(attribute.Int("entries.count", len(entries)))
 	span.SetStatus(codes.Ok, "calendar built")
 	return entries, nil
+}
+
+func (c *AgendaCalendar) otherEntries(ctx context.Context, q *AgendaCalendarQuery, from, to care.Date) ([]CalendarEntry, error) {
+	if q.ProductID != uuid.Nil {
+		return nil, nil
+	}
+	works, err := c.workEntries(ctx, q.OwnerID, q.TreeID, from, to)
+	if err != nil {
+		return nil, err
+	}
+	memos, err := c.memoEntries(ctx, q.OwnerID, q.TreeID, from, to)
+	if err != nil {
+		return nil, err
+	}
+	return append(works, memos...), nil
 }
 
 func (c *AgendaCalendar) scheduleFilter(ctx context.Context, q *AgendaCalendarQuery) (func(*care.Schedule) bool, error) {
@@ -145,6 +162,34 @@ func (c *AgendaCalendar) scheduleFilter(ctx context.Context, q *AgendaCalendarQu
 	return func(s *care.Schedule) bool {
 		return byProduct(s) && slices.Contains(s.SpeciesIDs(), speciesID) && (!s.IsStep() || slices.Contains(s.TreeIDs(), q.TreeID))
 	}, nil
+}
+
+func (c *AgendaCalendar) planEntries(ctx context.Context, q *AgendaCalendarQuery, names *applicationNames, from, to care.Date) ([]CalendarEntry, error) {
+	plans, err := c.plans.FindByOwner(ctx, q.OwnerID)
+	if err != nil {
+		return nil, err
+	}
+	if q.TreeID != uuid.Nil {
+		at := slices.IndexFunc(names.all, func(t *tree.Tree) bool { return t.ID() == q.TreeID })
+		if at < 0 || !names.all[at].IsActive() {
+			return nil, nil
+		}
+	}
+	species := names.refs(names.activeSpecies(), names.species)
+	var entries []CalendarEntry
+	for _, p := range plans {
+		for _, w := range p.Occurrences(to, maxCalendarOccurrences) {
+			b, _ := p.Bottle(w.BottleID)
+			if w.On.Before(from) || !hasProduct(b.Products, q.ProductID) {
+				continue
+			}
+			entries = append(entries, CalendarEntry{
+				On: w.On.String(), Planned: true, PlanID: p.ID(), PlanWeek: w.Week, PlanYear: w.Year,
+				Products: names.productViews(b.Products), Species: species,
+			})
+		}
+	}
+	return entries, nil
 }
 
 func hasTree(treeIDs []uuid.UUID, treeID uuid.UUID) bool {
@@ -287,12 +332,12 @@ func (n *applicationNames) sortEntries(entries []CalendarEntry) {
 
 func NewAgendaCalendar(
 	speciesRepo SpeciesRepository, products ProductRepository, trees TreeRepository, applications ApplicationRepository, schedules ScheduleRepository,
-	works WorkRepository, planned PlannedWorkRepository, memos MemoRepository, done DoneMemoRepository, tracer trace.Tracer,
+	works WorkRepository, planned PlannedWorkRepository, memos MemoRepository, done DoneMemoRepository, plans FeedingPlanRepository, tracer trace.Tracer,
 ) *AgendaCalendar {
 	return &AgendaCalendar{
 		reader: scheduleReader{
 			names: applicationReader{species: speciesRepo, products: products, trees: trees, applications: applications}, schedules: schedules,
 		},
-		works: works, planned: planned, memos: memos, done: done, tracer: tracer,
+		works: works, planned: planned, memos: memos, done: done, plans: plans, tracer: tracer,
 	}
 }

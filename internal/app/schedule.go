@@ -54,6 +54,14 @@ type ScheduleView struct {
 	Paused      bool
 	Upcoming    []string
 	CaseID      uuid.UUID
+	Plan        *PlanRef
+}
+
+type PlanRef struct {
+	ID   uuid.UUID
+	Name string
+	Year int
+	Week int
 }
 
 type TreeGroup struct {
@@ -205,8 +213,15 @@ func (n *applicationNames) scheduleView(s *care.Schedule) ScheduleView {
 		}
 		return slices.DeleteFunc(slices.Clone(active), func(id uuid.UUID) bool { return !slices.Contains(s.TreeIDs(), id) })
 	}
-	treeIDs := make([]uuid.UUID, 0, len(s.SpeciesIDs()))
-	for _, id := range s.SpeciesIDs() {
+	n.setTargets(&v, s.SpeciesIDs(), targets)
+	recipe, ok := p.Recipe()
+	v.Recipe = n.recipeView(&recipe, ok)
+	return v
+}
+
+func (n *applicationNames) setTargets(v *ScheduleView, speciesIDs []uuid.UUID, targets func(speciesID uuid.UUID) []uuid.UUID) {
+	treeIDs := make([]uuid.UUID, 0, len(speciesIDs))
+	for _, id := range speciesIDs {
 		treeIDs = append(treeIDs, targets(id)...)
 	}
 	v.Trees = n.refs(treeIDs, n.trees)
@@ -215,9 +230,6 @@ func (n *applicationNames) scheduleView(s *care.Schedule) ScheduleView {
 			v.TreeGroups = append(v.TreeGroups, TreeGroup{Species: sp, Trees: trees})
 		}
 	}
-	recipe, ok := p.Recipe()
-	v.Recipe = n.recipeView(&recipe, ok)
-	return v
 }
 
 func (n *applicationNames) sortSchedules(views []ScheduleView) {

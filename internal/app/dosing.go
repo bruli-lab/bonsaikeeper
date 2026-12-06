@@ -11,6 +11,7 @@ import (
 type DosingInput struct {
 	WaterLitres string
 	MixMl       string
+	BottleMl    string
 }
 
 func (in DosingInput) dosing() (care.Dosing, error) {
@@ -26,10 +27,17 @@ func (in DosingInput) dosing() (care.Dosing, error) {
 }
 
 func (in DosingInput) forMethod(method product.Method) (care.Dosing, error) {
-	if method != care.Fertigation {
-		return care.Dosing{}, nil
+	switch method {
+	case care.Fertigation:
+		return in.dosing()
+	case care.Bottle:
+		ml, err := parseQuantity(in.BottleMl)
+		if err != nil {
+			return care.Dosing{}, err
+		}
+		return care.NewBottle(ml)
 	}
-	return in.dosing()
+	return care.Dosing{}, nil
 }
 
 func parseQuantity(value string) (float64, error) {
@@ -47,6 +55,7 @@ type RecipeItemView struct {
 }
 
 type RecipeView struct {
+	BottleMl    float64
 	WaterLitres float64
 	MixMl       float64
 	MaxRate     float64
@@ -59,7 +68,7 @@ func (n *applicationNames) recipeView(recipe *care.Recipe, ok bool) *RecipeView 
 		return nil
 	}
 	v := &RecipeView{
-		WaterLitres: recipe.Dosing.WaterLitres(), MixMl: recipe.Dosing.MixMl(), MaxRate: recipe.Dosing.MaxRate(), WaterMl: recipe.WaterMl,
+		BottleMl: recipe.Dosing.BottleMl(), WaterLitres: recipe.Dosing.WaterLitres(), MixMl: recipe.Dosing.MixMl(), MaxRate: recipe.Dosing.MaxRate(), WaterMl: recipe.WaterMl,
 		Items: make([]RecipeItemView, 0, len(recipe.Items)),
 	}
 	for _, item := range recipe.Items {

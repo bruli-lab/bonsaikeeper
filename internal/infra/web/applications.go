@@ -292,6 +292,7 @@ type productRow struct {
 type productRows struct {
 	Rows []productRow
 	Max  int
+	Hint string
 }
 
 func productDoseInputsFrom(r *http.Request) []productDoseInput {
@@ -342,28 +343,35 @@ func initialProducts(r *http.Request) []productDoseInput {
 type dosingFormInput struct {
 	WaterLitres string
 	MixMl       string
+	BottleMl    string
 }
 
 func dosingFormInputFrom(r *http.Request) dosingFormInput {
-	return dosingFormInput{WaterLitres: r.PostFormValue("water_litres"), MixMl: r.PostFormValue("mix_ml")}
+	return dosingFormInput{WaterLitres: r.PostFormValue("water_litres"), MixMl: r.PostFormValue("mix_ml"), BottleMl: r.PostFormValue("bottle_ml")}
 }
 
 func defaultDosingInput(r *http.Request) dosingFormInput {
 	u, _ := currentUser(r.Context())
 	l := localizerFrom(r.Context())
-	return dosingFormInput{WaterLitres: l.Num(u.DosingWater), MixMl: l.Num(u.DosingMix)}
+	return dosingFormInput{WaterLitres: l.Num(u.DosingWater), MixMl: l.Num(u.DosingMix), BottleMl: l.Num(care.DefaultBottleMl)}
 }
 
 func dosingInputOf(r *http.Request, recipe *app.RecipeView) dosingFormInput {
+	in := defaultDosingInput(r)
 	if recipe == nil {
-		return defaultDosingInput(r)
+		return in
 	}
 	l := localizerFrom(r.Context())
-	return dosingFormInput{WaterLitres: l.Num(recipe.WaterLitres), MixMl: l.Num(recipe.MixMl)}
+	if recipe.BottleMl > 0 {
+		in.BottleMl = l.Num(recipe.BottleMl)
+		return in
+	}
+	in.WaterLitres, in.MixMl = l.Num(recipe.WaterLitres), l.Num(recipe.MixMl)
+	return in
 }
 
 func (in dosingFormInput) appInput() app.DosingInput {
-	return app.DosingInput{WaterLitres: in.WaterLitres, MixMl: in.MixMl}
+	return app.DosingInput{WaterLitres: in.WaterLitres, MixMl: in.MixMl, BottleMl: in.BottleMl}
 }
 
 type applicationFormInput struct {

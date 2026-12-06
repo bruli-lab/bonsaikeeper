@@ -58,6 +58,7 @@ type envOptions struct {
 	templates     []app.WorkTemplateView
 	memos         []app.MemoView
 	doneMemos     []app.DoneMemoView
+	plans         []app.FeedingPlanView
 }
 
 type env struct {
@@ -337,7 +338,7 @@ func (o *envOptions) answer(query cqs.Query) (any, error) {
 		return o.answerWorks(query)
 	case app.ListAlertsQuery, app.CountAlertsQuery, app.ReadPhotoQuery, app.ListWorkTemplatesQuery, app.FindWorkTemplateQuery:
 		return o.answerOther(query)
-	case app.ListMemosQuery, app.FindMemoQuery, app.ListDoneMemosQuery:
+	case app.ListMemosQuery, app.FindMemoQuery, app.ListDoneMemosQuery, app.ListFeedingPlansQuery, app.FindFeedingPlanQuery:
 		return o.answerMemos(query)
 	}
 	return nil, cqs.NewInvalidQueryError("known", query.Name())
@@ -345,6 +346,13 @@ func (o *envOptions) answer(query cqs.Query) (any, error) {
 
 func (o *envOptions) answerMemos(query cqs.Query) (any, error) {
 	switch q := query.(type) {
+	case app.ListFeedingPlansQuery:
+		return o.plans, nil
+	case app.FindFeedingPlanQuery:
+		if q.Year != 0 && q.Year < 2000 {
+			return nil, care.ErrInvalidWeek
+		}
+		return findView(o.plans, q.ID, func(v app.FeedingPlanView) uuid.UUID { return v.ID }, care.ErrPlanNotFound)
 	case app.FindMemoQuery:
 		return findView(o.memos, q.ID, func(v app.MemoView) uuid.UUID { return v.ID }, memo.ErrNotFound)
 	case app.ListDoneMemosQuery:

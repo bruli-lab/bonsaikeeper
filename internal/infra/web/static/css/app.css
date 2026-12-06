@@ -1609,6 +1609,180 @@ div.bk-species {
     border-top: 4px solid var(--bk-moss);
 }
 
+.bk-plan-week-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.bk-plan-week {
+    display: grid;
+    grid-template-columns: 5.5rem 8.5rem 1fr auto;
+    align-items: center;
+    gap: .25rem .75rem;
+    padding: .45rem .5rem;
+    border-bottom: 1px solid var(--bk-border);
+}
+
+.bk-plan-week:last-child {
+    border-bottom: 0;
+}
+
+.bk-plan-week-number {
+    font-weight: 600;
+}
+
+.bk-plan-week time {
+    white-space: nowrap;
+    color: var(--bk-text-muted);
+    font-variant-numeric: tabular-nums;
+}
+
+.bk-plan-week-state {
+    display: inline-flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: .5rem;
+    white-space: nowrap;
+}
+
+.bk-plan-week-state form {
+    margin: 0;
+}
+
+.bk-plan-week-state .btn-link {
+    padding: 0;
+}
+
+.bk-plan-week-done .bk-plan-week-products,
+.bk-plan-week-skipped .bk-plan-week-products,
+.bk-plan-week-skipped .bk-plan-week-number {
+    color: var(--bk-text-muted);
+}
+
+.bk-plan-week-skipped .bk-plan-week-products {
+    text-decoration: line-through;
+}
+
+.bk-plan-week-current {
+    background: var(--bk-plan-soft);
+    border-radius: .5rem;
+}
+
+.bk-plan-week-now {
+    font-size: .75rem;
+    font-weight: 600;
+    padding: .1rem .5rem;
+    border-radius: 999px;
+    color: var(--bk-plan-soft);
+    background: var(--bk-plan);
+}
+
+.bk-plan-weeks-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: .5rem;
+}
+
+.bk-plan-years {
+    display: inline-flex;
+    gap: .25rem;
+}
+
+.bk-plan-pause {
+    margin: 1rem 0;
+}
+
+.bk-week-picker legend {
+    float: none;
+    width: auto;
+    margin: 0;
+}
+
+.bk-week-month + .bk-week-month {
+    margin-top: .75rem;
+}
+
+.bk-week-month-name {
+    font-size: .9rem;
+    font-weight: 600;
+    margin: 0 0 .35rem;
+    color: var(--bk-text-muted);
+}
+
+.bk-week-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr));
+    gap: .4rem;
+}
+
+.bk-week-option {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    align-items: center;
+    column-gap: .45rem;
+    min-width: 0;
+    padding: .35rem .5rem;
+    border: 1px solid var(--bk-border);
+    border-radius: .5rem;
+    cursor: pointer;
+}
+
+.bk-week-option .form-check-input {
+    grid-row: span 2;
+    margin: 0;
+}
+
+.bk-week-option:has(input:checked) {
+    border-color: var(--bk-plan);
+    background: var(--bk-plan-soft);
+}
+
+.bk-week-option:has(input:focus-visible) {
+    outline: 2px solid var(--bk-plan);
+    outline-offset: 2px;
+}
+
+.bk-week-number {
+    font-weight: 600;
+}
+
+.bk-week-dates,
+.bk-week-owner {
+    grid-column: 2;
+    font-size: .8rem;
+    color: var(--bk-text-muted);
+    font-variant-numeric: tabular-nums;
+}
+
+.bk-week-taken {
+    cursor: not-allowed;
+    opacity: .6;
+}
+
+.bk-week-owner {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+@media (max-width: 575.98px) {
+    .bk-plan-week {
+        grid-template-columns: auto 1fr;
+    }
+
+    .bk-plan-week-products {
+        grid-column: 1 / -1;
+    }
+
+    .bk-plan-week-state {
+        grid-column: 1 / -1;
+        justify-content: flex-start;
+    }
+}
+
 .bk-card-when {
     display: inline-flex;
     align-items: baseline;

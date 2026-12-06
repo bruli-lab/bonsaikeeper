@@ -5960,3 +5960,331 @@ func (mock *DoneMemoRepositoryMock) FindByOwnerCalls() []struct {
 	mock.lockFindByOwner.RUnlock()
 	return calls
 }
+
+// Ensure, that FeedingPlanRepositoryMock does implement app.FeedingPlanRepository.
+// If this is not the case, regenerate this file with moq.
+var _ app.FeedingPlanRepository = &FeedingPlanRepositoryMock{}
+
+// FeedingPlanRepositoryMock is a mock implementation of app.FeedingPlanRepository.
+//
+//	func TestSomethingThatUsesFeedingPlanRepository(t *testing.T) {
+//
+//		// make and configure a mocked app.FeedingPlanRepository
+//		mockedFeedingPlanRepository := &FeedingPlanRepositoryMock{
+//			AddFunc: func(ctx context.Context, p *care.FeedingPlan) error {
+//				panic("mock out the Add method")
+//			},
+//			CompleteFunc: func(ctx context.Context, p *care.FeedingPlan, a *care.Application) error {
+//				panic("mock out the Complete method")
+//			},
+//			DeleteFunc: func(ctx context.Context, id uuid.UUID) error {
+//				panic("mock out the Delete method")
+//			},
+//			FindByIDFunc: func(ctx context.Context, id uuid.UUID) (*care.FeedingPlan, error) {
+//				panic("mock out the FindByID method")
+//			},
+//			FindByOwnerFunc: func(ctx context.Context, ownerID uuid.UUID) ([]*care.FeedingPlan, error) {
+//				panic("mock out the FindByOwner method")
+//			},
+//			UpdateFunc: func(ctx context.Context, p *care.FeedingPlan) error {
+//				panic("mock out the Update method")
+//			},
+//		}
+//
+//		// use mockedFeedingPlanRepository in code that requires app.FeedingPlanRepository
+//		// and then make assertions.
+//
+//	}
+type FeedingPlanRepositoryMock struct {
+	// AddFunc mocks the Add method.
+	AddFunc func(ctx context.Context, p *care.FeedingPlan) error
+
+	// CompleteFunc mocks the Complete method.
+	CompleteFunc func(ctx context.Context, p *care.FeedingPlan, a *care.Application) error
+
+	// DeleteFunc mocks the Delete method.
+	DeleteFunc func(ctx context.Context, id uuid.UUID) error
+
+	// FindByIDFunc mocks the FindByID method.
+	FindByIDFunc func(ctx context.Context, id uuid.UUID) (*care.FeedingPlan, error)
+
+	// FindByOwnerFunc mocks the FindByOwner method.
+	FindByOwnerFunc func(ctx context.Context, ownerID uuid.UUID) ([]*care.FeedingPlan, error)
+
+	// UpdateFunc mocks the Update method.
+	UpdateFunc func(ctx context.Context, p *care.FeedingPlan) error
+
+	// calls tracks calls to the methods.
+	calls struct {
+		// Add holds details about calls to the Add method.
+		Add []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// P is the p argument value.
+			P *care.FeedingPlan
+		}
+		// Complete holds details about calls to the Complete method.
+		Complete []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// P is the p argument value.
+			P *care.FeedingPlan
+			// A is the a argument value.
+			A *care.Application
+		}
+		// Delete holds details about calls to the Delete method.
+		Delete []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// ID is the id argument value.
+			ID uuid.UUID
+		}
+		// FindByID holds details about calls to the FindByID method.
+		FindByID []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// ID is the id argument value.
+			ID uuid.UUID
+		}
+		// FindByOwner holds details about calls to the FindByOwner method.
+		FindByOwner []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// OwnerID is the ownerID argument value.
+			OwnerID uuid.UUID
+		}
+		// Update holds details about calls to the Update method.
+		Update []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// P is the p argument value.
+			P *care.FeedingPlan
+		}
+	}
+	lockAdd         sync.RWMutex
+	lockComplete    sync.RWMutex
+	lockDelete      sync.RWMutex
+	lockFindByID    sync.RWMutex
+	lockFindByOwner sync.RWMutex
+	lockUpdate      sync.RWMutex
+}
+
+// Add calls AddFunc.
+func (mock *FeedingPlanRepositoryMock) Add(ctx context.Context, p *care.FeedingPlan) error {
+	if mock.AddFunc == nil {
+		panic("FeedingPlanRepositoryMock.AddFunc: method is nil but FeedingPlanRepository.Add was just called")
+	}
+	callInfo := struct {
+		Ctx context.Context
+		P   *care.FeedingPlan
+	}{
+		Ctx: ctx,
+		P:   p,
+	}
+	mock.lockAdd.Lock()
+	mock.calls.Add = append(mock.calls.Add, callInfo)
+	mock.lockAdd.Unlock()
+	return mock.AddFunc(ctx, p)
+}
+
+// AddCalls gets all the calls that were made to Add.
+// Check the length with:
+//
+//	len(mockedFeedingPlanRepository.AddCalls())
+func (mock *FeedingPlanRepositoryMock) AddCalls() []struct {
+	Ctx context.Context
+	P   *care.FeedingPlan
+} {
+	var calls []struct {
+		Ctx context.Context
+		P   *care.FeedingPlan
+	}
+	mock.lockAdd.RLock()
+	calls = mock.calls.Add
+	mock.lockAdd.RUnlock()
+	return calls
+}
+
+// Complete calls CompleteFunc.
+func (mock *FeedingPlanRepositoryMock) Complete(ctx context.Context, p *care.FeedingPlan, a *care.Application) error {
+	if mock.CompleteFunc == nil {
+		panic("FeedingPlanRepositoryMock.CompleteFunc: method is nil but FeedingPlanRepository.Complete was just called")
+	}
+	callInfo := struct {
+		Ctx context.Context
+		P   *care.FeedingPlan
+		A   *care.Application
+	}{
+		Ctx: ctx,
+		P:   p,
+		A:   a,
+	}
+	mock.lockComplete.Lock()
+	mock.calls.Complete = append(mock.calls.Complete, callInfo)
+	mock.lockComplete.Unlock()
+	return mock.CompleteFunc(ctx, p, a)
+}
+
+// CompleteCalls gets all the calls that were made to Complete.
+// Check the length with:
+//
+//	len(mockedFeedingPlanRepository.CompleteCalls())
+func (mock *FeedingPlanRepositoryMock) CompleteCalls() []struct {
+	Ctx context.Context
+	P   *care.FeedingPlan
+	A   *care.Application
+} {
+	var calls []struct {
+		Ctx context.Context
+		P   *care.FeedingPlan
+		A   *care.Application
+	}
+	mock.lockComplete.RLock()
+	calls = mock.calls.Complete
+	mock.lockComplete.RUnlock()
+	return calls
+}
+
+// Delete calls DeleteFunc.
+func (mock *FeedingPlanRepositoryMock) Delete(ctx context.Context, id uuid.UUID) error {
+	if mock.DeleteFunc == nil {
+		panic("FeedingPlanRepositoryMock.DeleteFunc: method is nil but FeedingPlanRepository.Delete was just called")
+	}
+	callInfo := struct {
+		Ctx context.Context
+		ID  uuid.UUID
+	}{
+		Ctx: ctx,
+		ID:  id,
+	}
+	mock.lockDelete.Lock()
+	mock.calls.Delete = append(mock.calls.Delete, callInfo)
+	mock.lockDelete.Unlock()
+	return mock.DeleteFunc(ctx, id)
+}
+
+// DeleteCalls gets all the calls that were made to Delete.
+// Check the length with:
+//
+//	len(mockedFeedingPlanRepository.DeleteCalls())
+func (mock *FeedingPlanRepositoryMock) DeleteCalls() []struct {
+	Ctx context.Context
+	ID  uuid.UUID
+} {
+	var calls []struct {
+		Ctx context.Context
+		ID  uuid.UUID
+	}
+	mock.lockDelete.RLock()
+	calls = mock.calls.Delete
+	mock.lockDelete.RUnlock()
+	return calls
+}
+
+// FindByID calls FindByIDFunc.
+func (mock *FeedingPlanRepositoryMock) FindByID(ctx context.Context, id uuid.UUID) (*care.FeedingPlan, error) {
+	if mock.FindByIDFunc == nil {
+		panic("FeedingPlanRepositoryMock.FindByIDFunc: method is nil but FeedingPlanRepository.FindByID was just called")
+	}
+	callInfo := struct {
+		Ctx context.Context
+		ID  uuid.UUID
+	}{
+		Ctx: ctx,
+		ID:  id,
+	}
+	mock.lockFindByID.Lock()
+	mock.calls.FindByID = append(mock.calls.FindByID, callInfo)
+	mock.lockFindByID.Unlock()
+	return mock.FindByIDFunc(ctx, id)
+}
+
+// FindByIDCalls gets all the calls that were made to FindByID.
+// Check the length with:
+//
+//	len(mockedFeedingPlanRepository.FindByIDCalls())
+func (mock *FeedingPlanRepositoryMock) FindByIDCalls() []struct {
+	Ctx context.Context
+	ID  uuid.UUID
+} {
+	var calls []struct {
+		Ctx context.Context
+		ID  uuid.UUID
+	}
+	mock.lockFindByID.RLock()
+	calls = mock.calls.FindByID
+	mock.lockFindByID.RUnlock()
+	return calls
+}
+
+// FindByOwner calls FindByOwnerFunc.
+func (mock *FeedingPlanRepositoryMock) FindByOwner(ctx context.Context, ownerID uuid.UUID) ([]*care.FeedingPlan, error) {
+	if mock.FindByOwnerFunc == nil {
+		panic("FeedingPlanRepositoryMock.FindByOwnerFunc: method is nil but FeedingPlanRepository.FindByOwner was just called")
+	}
+	callInfo := struct {
+		Ctx     context.Context
+		OwnerID uuid.UUID
+	}{
+		Ctx:     ctx,
+		OwnerID: ownerID,
+	}
+	mock.lockFindByOwner.Lock()
+	mock.calls.FindByOwner = append(mock.calls.FindByOwner, callInfo)
+	mock.lockFindByOwner.Unlock()
+	return mock.FindByOwnerFunc(ctx, ownerID)
+}
+
+// FindByOwnerCalls gets all the calls that were made to FindByOwner.
+// Check the length with:
+//
+//	len(mockedFeedingPlanRepository.FindByOwnerCalls())
+func (mock *FeedingPlanRepositoryMock) FindByOwnerCalls() []struct {
+	Ctx     context.Context
+	OwnerID uuid.UUID
+} {
+	var calls []struct {
+		Ctx     context.Context
+		OwnerID uuid.UUID
+	}
+	mock.lockFindByOwner.RLock()
+	calls = mock.calls.FindByOwner
+	mock.lockFindByOwner.RUnlock()
+	return calls
+}
+
+// Update calls UpdateFunc.
+func (mock *FeedingPlanRepositoryMock) Update(ctx context.Context, p *care.FeedingPlan) error {
+	if mock.UpdateFunc == nil {
+		panic("FeedingPlanRepositoryMock.UpdateFunc: method is nil but FeedingPlanRepository.Update was just called")
+	}
+	callInfo := struct {
+		Ctx context.Context
+		P   *care.FeedingPlan
+	}{
+		Ctx: ctx,
+		P:   p,
+	}
+	mock.lockUpdate.Lock()
+	mock.calls.Update = append(mock.calls.Update, callInfo)
+	mock.lockUpdate.Unlock()
+	return mock.UpdateFunc(ctx, p)
+}
+
+// UpdateCalls gets all the calls that were made to Update.
+// Check the length with:
+//
+//	len(mockedFeedingPlanRepository.UpdateCalls())
+func (mock *FeedingPlanRepositoryMock) UpdateCalls() []struct {
+	Ctx context.Context
+	P   *care.FeedingPlan
+} {
+	var calls []struct {
+		Ctx context.Context
+		P   *care.FeedingPlan
+	}
+	mock.lockUpdate.RLock()
+	calls = mock.calls.Update
+	mock.lockUpdate.RUnlock()
+	return calls
+}

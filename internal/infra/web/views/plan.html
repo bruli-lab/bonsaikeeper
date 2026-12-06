@@ -1,0 +1,130 @@
+{{define "content"}}{{$f := .Data}}{{$in := $f.Input}}
+<div class="bk-care-page bk-care-agenda">
+<a class="bk-back" href="/plans"><i class="bi bi-arrow-left" aria-hidden="true"></i> {{.T "plans.back"}}</a>
+<section class="bk-page-header">
+    <h1>{{with $f.View}}{{.Name}}{{else}}{{$.Title}}{{end}}</h1>
+    {{with $f.View}}<p class="bk-page-intro">{{$.T "plans.prep_intro" $f.PrepDay}}</p>{{end}}
+</section>
+{{with $f.View}}{{if .Paused}}<div class="alert alert-secondary" role="status"><i class="bi bi-pause-circle" aria-hidden="true"></i> {{$.T "plans.paused_notice"}}</div>{{end}}{{end}}
+{{with $f.Saved}}<div class="alert alert-success" role="status"><i class="bi bi-check-circle" aria-hidden="true"></i> {{.}}</div>{{end}}
+{{if $f.View}}{{template "alert" $f.Error}}{{end}}
+{{with $f.Card}}
+{{template "schedule_card" (list $ .)}}
+<section class="bk-panel bk-form-panel bk-schedule-actions" aria-labelledby="actions-title">
+    <h2 id="actions-title">{{$.T "plans.week_actions" .Plan.Week}}</h2>
+    <form method="post" action="{{.Href}}/done" class="bk-inline-form">
+        <input type="hidden" name="back" value="plan">
+        <input type="hidden" name="year" value="{{.Plan.Year}}">
+        <input type="hidden" name="week" value="{{.Plan.Week}}">
+        <div>
+            <label class="form-label" for="done_on">{{$.T "plans.done_on"}}</label>
+            <input type="date" class="form-control" id="done_on" name="done_on" value="{{.Today}}" max="{{.Today}}" required>
+        </div>
+        <button type="submit" class="btn btn-success"><i class="bi bi-check2" aria-hidden="true"></i> {{$.T "schedules.do"}}</button>
+        {{if .Trees}}<details class="bk-done-trees">
+            <summary>{{$.T "schedules.done_trees" (len .Trees)}}</summary>
+            {{template "done_trees" (list $ . "done")}}
+        </details>{{end}}
+    </form>
+    <form method="post" action="{{.Href}}/postpone" class="bk-inline-form">
+        <input type="hidden" name="back" value="plan">
+        <input type="hidden" name="year" value="{{.Plan.Year}}">
+        <input type="hidden" name="week" value="{{.Plan.Week}}">
+        <div>
+            <label class="form-label" for="to">{{$.T "schedules.postpone_to"}}</label>
+            <input type="date" class="form-control" id="to" name="to" value="{{.Tomorrow}}" min="{{.Today}}" required>
+        </div>
+        <button type="submit" class="btn btn-outline-secondary"><i class="bi bi-calendar-plus" aria-hidden="true"></i> {{$.T "schedules.postpone"}}</button>
+    </form>
+</section>
+{{end}}
+{{with $f.View}}
+<section class="bk-panel bk-plan-weeks" aria-labelledby="weeks-title">
+    <div class="bk-plan-weeks-header">
+        <h2 id="weeks-title"><i class="bi bi-calendar2-range" aria-hidden="true"></i> {{$.T "plans.weeks_year" .Year}}</h2>
+        <nav class="bk-plan-years" aria-label="{{$.T "plans.year_nav"}}">
+            {{with .PrevYear}}<a class="btn btn-sm btn-outline-secondary" href="/plans/{{$f.ID}}?year={{.}}#weeks-title"><i class="bi bi-chevron-left" aria-hidden="true"></i> {{.}}</a>{{end}}
+            {{with .NextYear}}<a class="btn btn-sm btn-outline-secondary" href="/plans/{{$f.ID}}?year={{.}}#weeks-title">{{.}} <i class="bi bi-chevron-right" aria-hidden="true"></i></a>{{end}}
+        </nav>
+    </div>
+    {{if .TotalWeeks}}<p class="form-text">{{$.T "plans.progress" .DoneWeeks .TotalWeeks}}</p>{{end}}
+    {{if $f.Weeks}}<ol class="bk-plan-week-list">
+        {{range $f.Weeks}}<li class="bk-plan-week bk-plan-week-{{.State}}{{if .Current}} bk-plan-week-current{{end}}{{if .Overdue}} bk-plan-week-overdue{{end}}">
+            <span class="bk-plan-week-number">{{$.T "plans.week" .Week}}</span>
+            <time datetime="{{.On}}" title="{{.Date}}">{{.Range}}</time>
+            <span class="bk-plan-week-products">{{template "product_names" .Products}}</span>
+            <span class="bk-plan-week-state">
+                {{if eq .State "done"}}<a href="/applications/{{.ApplicationID}}"><i class="bi bi-check2-circle" aria-hidden="true"></i> {{$.T "plans.state.done"}}</a>
+                {{else if eq .State "skipped"}}<span>{{$.T "plans.state.skipped"}}</span>
+                <form method="post" action="/plans/{{$f.ID}}/weeks/{{.Year}}/{{.Week}}/restore"><button type="submit" class="btn btn-sm btn-link">{{$.T "plans.restore"}}</button></form>
+                {{else}}{{if .Current}}<span class="bk-plan-week-now">{{$.T "plans.state.current"}}</span>{{end}}
+                <form method="post" action="/plans/{{$f.ID}}/weeks/{{.Year}}/{{.Week}}/skip"><button type="submit" class="btn btn-sm btn-link">{{$.T "plans.skip"}}</button></form>{{end}}
+            </span>
+        </li>{{end}}
+    </ol>{{else}}<p class="bk-empty">{{$.T "plans.no_bottles"}}</p>{{end}}
+</section>
+<section class="bk-plan-bottles" id="bottles" aria-labelledby="bottles-title">
+    <div class="bk-page-header-row">
+        <h2 id="bottles-title" class="bk-section-title">{{$.T "plans.bottles"}}</h2>
+        <a class="btn btn-sm bk-btn-care" href="/plans/{{$f.ID}}/bottles/new"><i class="bi bi-plus-lg" aria-hidden="true"></i> {{$.T "plans.bottle_new"}}</a>
+    </div>
+    <p class="form-text">{{$.T "plans.bottles_hint"}}</p>
+    <ul class="bk-applications">
+        {{range $f.Bottles}}<li><article class="bk-panel bk-application bk-plan-bottle">
+            <header>
+                <a class="bk-application-title" href="/plans/{{$f.ID}}/bottles/{{.ID}}">{{template "product_names" .Products}}</a>
+                <span class="bk-card-when">{{$.T "plans.bottle_weeks" .WeeksText}}</span>
+            </header>
+            {{template "product_meta" (list $ .Products "bottle")}}
+            {{template "recipe" (list $ .Recipe)}}
+            <p class="bk-application-meta"><i class="bi bi-calendar3" aria-hidden="true"></i> {{range $i, $d := .Dates}}{{if $i}} · {{end}}{{$d}}{{end}}</p>
+            {{with .Notes}}<p class="bk-multiline bk-application-notes">{{.}}</p>{{end}}
+            <div class="bk-schedule-buttons">
+                <a class="btn btn-sm btn-outline-secondary" href="/plans/{{$f.ID}}/bottles/{{.ID}}"><i class="bi bi-pencil" aria-hidden="true"></i> {{$.T "plans.bottle_edit"}}</a>
+                <a class="btn btn-sm btn-outline-secondary" href="/plans/{{$f.ID}}/bottles/new?from={{.ID}}"><i class="bi bi-copy" aria-hidden="true"></i> {{$.T "plans.bottle_clone"}}</a>
+                <form method="post" action="/plans/{{$f.ID}}/bottles/{{.ID}}/delete" data-confirm="{{$.T "plans.bottle_delete_confirm"}}">
+                    <button type="submit" class="btn btn-sm btn-outline-danger"><i class="bi bi-trash" aria-hidden="true"></i> {{$.T "plans.bottle_delete"}}</button>
+                </form>
+            </div>
+        </article></li>{{end}}
+    </ul>
+</section>
+<form method="post" action="/plans/{{$f.ID}}/pause" class="bk-plan-pause">
+    <input type="hidden" name="paused" value="{{if .Paused}}false{{else}}true{{end}}">
+    {{if .Paused}}<button type="submit" class="btn btn-outline-secondary"><i class="bi bi-play-circle" aria-hidden="true"></i> {{$.T "plans.resume"}}</button>
+    {{else}}<button type="submit" class="btn btn-outline-secondary"><i class="bi bi-pause-circle" aria-hidden="true"></i> {{$.T "plans.pause"}}</button>{{end}}
+</form>
+<h2 class="bk-section-title">{{$.T "plans.edit"}}</h2>
+{{end}}
+<section class="bk-panel bk-form-panel">
+    {{if not $f.View}}{{template "alert" $f.Error}}{{end}}
+    <form method="post" action="/plans/{{with $f.ID}}{{.}}{{else}}new{{end}}" class="bk-form" novalidate>
+        <div>
+            <label class="form-label" for="name">{{.T "field.plan_name"}}</label>
+            <input type="text" class="form-control" id="name" name="name" value="{{$in.Name}}" maxlength="80" required>
+        </div>
+        <div class="bk-form-row">
+            <div>
+                <label class="form-label" for="prep_day">{{.T "field.plan_prep_day"}}</label>
+                <select class="form-select" id="prep_day" name="prep_day" required aria-describedby="prep_day-hint">
+                    {{range $f.PrepDays}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}
+                </select>
+                <div class="form-text" id="prep_day-hint">{{.T "plans.prep_day_hint"}}</div>
+            </div>
+            <div>
+                <label class="form-label" for="bottle_ml">{{.T "field.bottle_ml"}}</label>
+                <input type="text" class="form-control" id="bottle_ml" name="bottle_ml" value="{{$in.BottleMl}}" inputmode="decimal" required aria-describedby="bottle_ml-hint">
+                <div class="form-text" id="bottle_ml-hint">{{.T "dosing.bottle_hint"}}</div>
+            </div>
+        </div>
+        <p class="form-text bk-plan-trees"><i class="bi bi-tree" aria-hidden="true"></i> {{.T "plans.trees_hint" $f.Trees}}</p>
+        <button type="submit" class="btn bk-btn-care"><i class="bi bi-check2" aria-hidden="true"></i> {{if $f.ID}}{{.T "applications.save"}}{{else}}{{.T "plans.create"}}{{end}}</button>
+    </form>
+</section>
+{{if $f.ID}}
+<form method="post" action="/plans/{{$f.ID}}/delete" class="bk-danger-zone" data-confirm="{{.T "plans.delete_confirm"}}">
+    <button type="submit" class="btn btn-outline-danger"><i class="bi bi-trash" aria-hidden="true"></i> {{.T "plans.delete"}}</button>
+</form>
+{{end}}
+</div>
+{{end}}

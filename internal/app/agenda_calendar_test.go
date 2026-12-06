@@ -4,7 +4,9 @@ import (
 	"testing"
 
 	"github.com/bruli-lab/bonsaiKeeper/internal/app"
+	"github.com/bruli-lab/bonsaiKeeper/internal/domain/care"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/tree"
+	"github.com/bruli-lab/bonsaiKeeper/internal/fixtures"
 	"github.com/bruli-lab/go-core/cqs"
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
@@ -30,6 +32,7 @@ func TestAgendaCalendar_Handle(t *testing.T) {
 		query           cqs.Query
 		errs            scheduleErrs
 		workErrs        workErrs
+		planErr         error
 		expectedErr     error
 		expectedEntries []string
 	}{
@@ -42,6 +45,7 @@ func TestAgendaCalendar_Handle(t *testing.T) {
 		{name: "a failing application list", query: month, errs: scheduleErrs{careErrs: careErrs{list: errTest}}, expectedErr: errTest},
 		{name: "a failing name lookup", query: month, errs: scheduleErrs{careErrs: careErrs{species: errTest}}, expectedErr: errTest},
 		{name: "a failing work list", query: month, workErrs: workErrs{list: errTest}, expectedErr: errTest},
+		{name: "a failing plan list", query: month, planErr: errTest, expectedErr: errTest},
 		{name: "a failing tree list for the works", query: month, workErrs: workErrs{trees: errTest}, expectedErr: errTest},
 		{name: "a failing tree lookup", query: forOlive, workErrs: workErrs{trees: errTest}, expectedErr: errTest},
 		{name: "a missing tree", query: forMissing, expectedErr: tree.ErrNotFound},
@@ -50,14 +54,15 @@ func TestAgendaCalendar_Handle(t *testing.T) {
 			expectedEntries: []string{
 				"2026-11-25 done memo Look at the roots Ullastre del balcó", "2026-11-28 planned Calci", "2026-11-28 planned transplant Ullastre del balcó",
 				"2026-11-30 done Sabó potàssic + Calci", "2026-12-01 planned memo Look at the roots Ullastre del balcó", "2026-12-02 planned Sabó potàssic",
-				"2026-12-04 planned Sabó potàssic", "2026-12-12 planned Calci", "2026-12-18 planned Sabó potàssic",
+				"2026-12-04 planned Sabó potàssic", "2026-12-07 planned Calci", "2026-12-12 planned Calci", "2026-12-14 planned Sabó potàssic",
+				"2026-12-18 planned Sabó potàssic",
 			},
 		},
 		{
 			name: "a tree filter for the big juniper", query: forJuniper,
 			expectedEntries: []string{
 				"2026-11-20 done Calci", "2026-11-28 planned Calci", "2026-11-30 done Sabó potàssic + Calci", "2026-11-30 done maintenance_pruning Savina gran",
-				"2026-12-12 planned Calci",
+				"2026-12-07 planned Calci", "2026-12-12 planned Calci", "2026-12-14 planned Sabó potàssic",
 			},
 		},
 		{name: "a tree filter for a sold tree", query: forSold, expectedEntries: []string{}},
@@ -67,12 +72,15 @@ func TestAgendaCalendar_Handle(t *testing.T) {
 				"2026-11-20 done Calci", "2026-11-25 done memo Look at the roots Ullastre del balcó", "2026-11-28 planned Calci",
 				"2026-11-28 planned transplant Ullastre del balcó", "2026-11-30 done Sabó potàssic + Calci", "2026-11-30 done maintenance_pruning Savina gran",
 				"2026-12-01 planned memo Look at the roots Ullastre del balcó", "2026-12-02 planned Sabó potàssic",
-				"2026-12-04 planned Sabó potàssic", "2026-12-12 planned Calci", "2026-12-18 planned Sabó potàssic",
+				"2026-12-04 planned Sabó potàssic", "2026-12-07 planned Calci", "2026-12-12 planned Calci", "2026-12-14 planned Sabó potàssic",
+				"2026-12-18 planned Sabó potàssic",
 			},
 		},
 		{
 			name: "a product filter", query: withProduct,
-			expectedEntries: []string{"2026-11-20 done Calci", "2026-11-28 planned Calci", "2026-11-30 done Sabó potàssic + Calci", "2026-12-12 planned Calci"},
+			expectedEntries: []string{
+				"2026-11-20 done Calci", "2026-11-28 planned Calci", "2026-11-30 done Sabó potàssic + Calci", "2026-12-07 planned Calci", "2026-12-12 planned Calci",
+			},
 		},
 		{
 			name: "a range that starts after the first application", query: lateStart,
@@ -80,7 +88,7 @@ func TestAgendaCalendar_Handle(t *testing.T) {
 				"2026-11-25 done memo Look at the roots Ullastre del balcó", "2026-11-28 planned Calci", "2026-11-28 planned transplant Ullastre del balcó",
 				"2026-11-30 done Sabó potàssic + Calci", "2026-11-30 done maintenance_pruning Savina gran",
 				"2026-12-01 planned memo Look at the roots Ullastre del balcó", "2026-12-02 planned Sabó potàssic", "2026-12-04 planned Sabó potàssic",
-				"2026-12-12 planned Calci", "2026-12-18 planned Sabó potàssic",
+				"2026-12-07 planned Calci", "2026-12-12 planned Calci", "2026-12-14 planned Sabó potàssic", "2026-12-18 planned Sabó potàssic",
 			},
 		},
 	}
@@ -99,7 +107,8 @@ func TestAgendaCalendar_Handle(t *testing.T) {
 			memos := newMemoDeps(&memoErrs{list: tt.workErrs.list})
 
 			result, err := app.NewAgendaCalendar(
-				deps.species, deps.products, works.trees, deps.applications, newScheduleRepo(&tt.errs), works.works, works.planned, memos.memos, memos.done, tracer(),
+				deps.species, deps.products, works.trees, deps.applications, newScheduleRepo(&tt.errs), works.works, works.planned, memos.memos, memos.done,
+				newPlanDeps(&planErrs{list: tt.planErr, stored: calendarPlan()}).plans, tracer(),
 			).Handle(t.Context(), query)
 
 			if tt.expectedErr != nil {
@@ -125,7 +134,7 @@ func TestAgendaCalendar_Handle(t *testing.T) {
 					continue
 				}
 				if e.Planned {
-					require.NotEqual(t, uuid.Nil, e.ScheduleID)
+					require.True(t, e.ScheduleID != uuid.Nil || e.PlanID != uuid.Nil)
 				} else {
 					require.NotEqual(t, uuid.Nil, e.ApplicationID)
 				}
@@ -135,4 +144,14 @@ func TestAgendaCalendar_Handle(t *testing.T) {
 			require.Equal(t, tt.expectedEntries, got)
 		})
 	}
+}
+
+func calendarPlan() *care.FeedingPlan {
+	return fixtures.FeedingPlanBuilder{
+		ID: &planID, OwnerID: &careOwnerID, StartOn: new("2026-12-07"),
+		Bottles: new([]care.FeedingBottle{
+			{ID: calciumBottle, Products: []care.ProductDose{fixtures.ProductDose(calciumID, "43 ml")}, Weeks: []int{50}},
+			{ID: soapBottle, Products: []care.ProductDose{fixtures.ProductDose(soapID, "8 ml")}, Weeks: []int{51}},
+		}),
+	}.Build()
 }

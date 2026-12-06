@@ -1,0 +1,23 @@
+{{define "content"}}{{$d := .Data}}
+<div class="bk-care-page bk-care-agenda">
+<a class="bk-back" href="/schedules"><i class="bi bi-arrow-left" aria-hidden="true"></i> {{.T "schedules.back"}}</a>
+<section class="bk-page-header bk-page-header-row">
+    <h1><span class="bk-care-eyebrow">{{.T "nav.applications"}}</span>{{.T "plans.title"}}</h1>
+    <div class="bk-header-actions">
+        <a class="btn btn-sm bk-btn-care" href="/plans/new"><i class="bi bi-plus-lg" aria-hidden="true"></i> {{.T "plans.new"}}</a>
+    </div>
+</section>
+<p class="bk-page-intro">{{.T "plans.intro"}}</p>
+{{with $d.Saved}}<div class="alert alert-success" role="status"><i class="bi bi-check-circle" aria-hidden="true"></i> {{.}}</div>{{end}}
+{{if $d.Plans}}<ul class="bk-applications">
+    {{range $d.Plans}}<li><article class="bk-panel bk-application bk-plan{{if .Paused}} bk-plan-paused{{end}}">
+        <header>
+            <a class="bk-application-title" href="/plans/{{.ID}}">{{.Name}}</a>
+            <span class="bk-card-when">{{if .Paused}}<span class="bk-card-kind"><i class="bi bi-pause-circle" aria-hidden="true"></i> {{$.T "plans.paused"}}</span>{{else if .Next}}<span class="bk-card-kind"><i class="bi bi-calendar2-week" aria-hidden="true"></i> {{$.T "plans.next"}}</span> {{.Next}}{{end}}</span>
+        </header>
+        <p class="bk-application-meta">{{if .Bottles}}{{$.T "plans.summary" .PrepDay (len .Bottles)}}{{else}}{{$.T "plans.no_bottles"}}{{end}}</p>
+    </article></li>{{end}}
+</ul>
+{{else}}<p class="bk-empty">{{.T "plans.empty"}}</p>{{end}}
+</div>
+{{end}}

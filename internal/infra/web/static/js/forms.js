@@ -226,7 +226,7 @@ function syncApplicationProduct(form, row) {
     const option = row.querySelector("select[name=product]")?.selectedOptions[0];
     const method = form.querySelector("select[name=method]");
     const methods = (option?.dataset.methods || "").split(" ").filter(Boolean);
-    const current = method?.value === "fertigation" ? "watering" : method?.value;
+    const current = ["fertigation", "bottle"].includes(method?.value) ? "watering" : method?.value;
     if (option?.value && method && methods.length > 0 && !methods.includes(current)) {
         method.value = methods[0];
     }
@@ -416,6 +416,7 @@ document.querySelectorAll("[data-check-all]").forEach(all => {
 });
 
 const ratePattern = /^(\d+(?:[.,]\d+)?)\s*(ml|g)\s*\/\s*l$/i;
+const amountPattern = /^(\d+(?:[.,]\d+)?)\s*(ml|g)$/i;
 
 const parseQuantity = value => {
     const number = Number(String(value).trim().replace(",", "."));
@@ -427,14 +428,14 @@ const formatQuantity = (locale, value) => {
     return locale === "en" ? text : text.replace(".", ",");
 };
 
-function recipeItems(form) {
+function recipeItems(form, pattern = ratePattern) {
     const items = [];
     for (const row of form.querySelectorAll("[data-product-row]")) {
         const option = row.querySelector("select[name=product]")?.selectedOptions[0];
         if (!option?.value) {
             continue;
         }
-        const match = row.querySelector("input[name=dose]").value.trim().match(ratePattern);
+        const match = row.querySelector("input[name=dose]").value.trim().match(pattern);
         if (!match) {
             return null;
         }
@@ -492,11 +493,62 @@ function syncDosing(form) {
     showRecipe(box, items, water, mix);
 }
 
+function showBottle(box, items, bottle) {
+    const locale = box.dataset.locale;
+    const used = items.filter(item => item.unit === "ml").reduce((sum, item) => sum + item.rate, 0);
+    box.classList.remove("text-danger");
+    if (used > bottle + 1e-9) {
+        box.classList.add("text-danger");
+        box.textContent = fill(box.dataset.tooMuch, formatQuantity(locale, used), formatQuantity(locale, bottle));
+        return;
+    }
+    const title = document.createElement("p");
+    title.className = "bk-recipe-title";
+    title.textContent = fill(box.dataset.title, formatQuantity(locale, bottle));
+    const list = document.createElement("ul");
+    const line = (label, amount, unit) => {
+        const entry = document.createElement("li");
+        const strong = document.createElement("strong");
+        strong.textContent = formatQuantity(locale, amount) + " " + unit;
+        entry.append(label + ": ", strong);
+        list.append(entry);
+    };
+    items.forEach(item => line(item.name, item.rate, item.unit));
+    line(box.dataset.water, Math.max(bottle - used, 0), "ml");
+    box.replaceChildren(title, list);
+}
+
+function syncBottle(form) {
+    const fieldset = form.querySelector("[data-bottle]");
+    if (!fieldset) {
+        return;
+    }
+    const method = form.querySelector("select[name=method]");
+    fieldset.hidden = method ? method.value !== "bottle" : false;
+    const box = fieldset.querySelector("[data-recipe]");
+    if (fieldset.hidden || !box) {
+        return;
+    }
+    const bottle = parseQuantity(fieldset.querySelector("[data-bottle-ml]").value);
+    const items = recipeItems(form, amountPattern);
+    if (!bottle || !items) {
+        box.classList.remove("text-danger");
+        box.textContent = box.dataset.pending;
+        return;
+    }
+    showBottle(box, items, bottle);
+}
+
+function syncRecipes(form) {
+    syncDosing(form);
+    syncBottle(form);
+}
+
 ["input", "change"].forEach(type => {
     document.addEventListener(type, event => {
         const form = event.target.closest("form[data-application-form]");
         if (form) {
-            syncDosing(form);
+            syncRecipes(form);
         }
     });
 });
@@ -504,11 +556,11 @@ function syncDosing(form) {
 document.addEventListener("click", event => {
     const form = event.target.closest("form[data-application-form]");
     if (form && event.target.closest("[data-add-product], [data-remove-product]")) {
-        syncDosing(form);
+        syncRecipes(form);
     }
 });
 
-document.querySelectorAll("form[data-application-form]").forEach(syncDosing);
+document.querySelectorAll("form[data-application-form]").forEach(syncRecipes);
 
 document.addEventListener("change", event => {
     const select = event.target.closest("select[data-auto-submit]");

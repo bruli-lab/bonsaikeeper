@@ -190,7 +190,7 @@
         <button type="button" class="btn btn-outline-secondary bk-product-remove" data-remove-product hidden aria-label="{{$p.T "applications.remove_product"}}" title="{{$p.T "applications.remove_product"}}"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
     </div>{{end}}
     <button type="button" class="btn btn-sm btn-outline-secondary bk-product-add" data-add-product hidden><i class="bi bi-plus-lg" aria-hidden="true"></i> {{$p.T "applications.add_product"}}</button>
-    <div class="form-text">{{$p.T "applications.products_hint" $rows.Max}}</div>
+    <div class="form-text">{{with $rows.Hint}}{{$p.T .}}{{else}}{{$p.T "applications.products_hint" $rows.Max}}{{end}}</div>
 </fieldset>
 {{end}}
 
@@ -217,11 +217,25 @@
          data-pending="{{$p.T "recipe.pending"}}" data-too-much="{{$p.T "error.application.too_concentrated"}}"
          data-separately="{{$p.T "error.application.too_concentrated_separately"}}"></div>
 </fieldset>
+<fieldset class="bk-dosing" data-bottle{{if ne $in.Method "bottle"}} hidden{{end}}>
+    <legend class="form-label">{{$p.T "product.method.bottle"}}</legend>
+    <div>
+        <label class="form-label" for="bottle_ml">{{$p.T "field.bottle_ml"}}</label>
+        <input type="text" class="form-control" id="bottle_ml" name="bottle_ml" value="{{$in.Dosing.BottleMl}}" inputmode="decimal" data-bottle-ml aria-describedby="bottle_ml-hint">
+        <div class="form-text" id="bottle_ml-hint">{{$p.T "dosing.bottle_hint"}}</div>
+    </div>
+    {{template "bottle_recipe" $p}}
+</fieldset>
+{{end}}
+
+{{define "bottle_recipe"}}
+<div class="bk-recipe" data-recipe aria-live="polite" data-locale="{{.Locale}}" data-title="{{.T "recipe.bottle_title"}}" data-water="{{.T "recipe.water"}}"
+     data-pending="{{.T "recipe.bottle_pending"}}" data-too-much="{{.T "error.application.bottle_overflow"}}"></div>
 {{end}}
 
 {{define "recipe"}}{{$p := index . 0}}{{$r := index . 1}}{{with $r}}
 <div class="bk-recipe">
-    <p class="bk-recipe-title"><i class="bi bi-droplet-half" aria-hidden="true"></i> {{$p.T "recipe.title" ($p.Num .MixMl) ($p.Num .WaterLitres)}}</p>
+    <p class="bk-recipe-title"><i class="bi bi-droplet-half" aria-hidden="true"></i> {{if .BottleMl}}{{$p.T "recipe.bottle_title" ($p.Num .BottleMl)}}{{else}}{{$p.T "recipe.title" ($p.Num .MixMl) ($p.Num .WaterLitres)}}{{end}}</p>
     <ul>{{range .Items}}<li>{{.Name}}: <strong>{{$p.Num .Amount}} {{.Unit}}</strong></li>{{end}}<li>{{$p.T "recipe.water"}}: <strong>{{$p.Num .WaterMl}} ml</strong></li></ul>
 </div>
 {{end}}{{end}}
@@ -432,7 +446,7 @@
 {{define "schedule_card"}}{{$p := index . 0}}{{$s := index . 1}}
 <article class="bk-panel bk-application bk-schedule{{if $s.Overdue}} bk-schedule-overdue{{end}}{{if $s.DueToday}} bk-schedule-today{{end}}{{if $s.Paused}} bk-schedule-paused{{end}}">
     <header>
-        <a class="bk-application-title" href="/schedules/{{$s.ID}}">{{template "product_names" $s.Products}}</a>
+        <a class="bk-application-title" href="{{$s.Href}}">{{template "product_names" $s.Products}}</a>
         <span class="bk-card-when"><span class="bk-card-kind"><i class="bi bi-calendar2-week" aria-hidden="true"></i> {{$p.T "care.kind.planned"}}</span> <time datetime="{{$s.DueOn}}">{{$s.Date}}</time></span>
     </header>
     {{with $s.CaseHref}}<a class="bk-treatment-chip" href="{{.}}"><i class="bi bi-bandaid" aria-hidden="true"></i> {{$p.T "care.treatment"}}</a>{{end}}
@@ -446,22 +460,25 @@
     </details>
     {{with $s.Notes}}<p class="bk-multiline bk-application-notes">{{.}}</p>{{end}}
     {{if not $s.Paused}}<div class="bk-schedule-buttons">
-        {{if gt (len $s.Trees) 1}}<a class="btn btn-sm btn-success" href="/schedules/{{$s.ID}}#actions-title" data-dialog-open="done-dialog-{{$s.ID}}"><i class="bi bi-check2" aria-hidden="true"></i> {{$p.T "schedules.done"}}</a>
-        {{else}}<form method="post" action="/schedules/{{$s.ID}}/done">
+        {{if gt (len $s.Trees) 1}}<a class="btn btn-sm btn-success" href="{{$s.Href}}#actions-title" data-dialog-open="done-dialog-{{$s.ID}}"><i class="bi bi-check2" aria-hidden="true"></i> {{$p.T "schedules.done"}}</a>
+        {{else}}<form method="post" action="{{$s.Href}}/done">
             <input type="hidden" name="back" value="{{$s.Back}}">
+            {{with $s.Plan}}<input type="hidden" name="year" value="{{.Year}}"><input type="hidden" name="week" value="{{.Week}}">{{end}}
             <input type="hidden" name="done_on" value="{{$s.Today}}">
             {{if eq $s.Unit "once"}}<input type="hidden" name="once" value="true">{{end}}
             <button type="submit" class="btn btn-sm btn-success"><i class="bi bi-check2" aria-hidden="true"></i> {{$p.T "schedules.done"}}</button>
         </form>{{end}}
-        <form method="post" action="/schedules/{{$s.ID}}/postpone">
+        <form method="post" action="{{$s.Href}}/postpone">
             <input type="hidden" name="back" value="{{$s.Back}}">
+            {{with $s.Plan}}<input type="hidden" name="year" value="{{.Year}}"><input type="hidden" name="week" value="{{.Week}}">{{end}}
             <input type="hidden" name="to" value="{{$s.Tomorrow}}">
             <button type="submit" class="btn btn-sm btn-outline-secondary"><i class="bi bi-calendar-plus" aria-hidden="true"></i> {{$p.T "schedules.tomorrow"}}</button>
         </form>
     </div>
     {{if gt (len $s.Trees) 1}}<dialog class="bk-dialog" id="done-dialog-{{$s.ID}}" aria-labelledby="done-dialog-{{$s.ID}}-title">
-        <form method="post" action="/schedules/{{$s.ID}}/done">
+        <form method="post" action="{{$s.Href}}/done">
             <input type="hidden" name="back" value="{{$s.Back}}">
+            {{with $s.Plan}}<input type="hidden" name="year" value="{{.Year}}"><input type="hidden" name="week" value="{{.Week}}">{{end}}
             <input type="hidden" name="done_on" value="{{$s.Today}}">
             {{if eq $s.Unit "once"}}<input type="hidden" name="once" value="true">{{end}}
             <h2 id="done-dialog-{{$s.ID}}-title">{{$p.T "schedules.done_dialog_title"}}</h2>

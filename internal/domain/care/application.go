@@ -19,14 +19,14 @@ type Details struct {
 func (d *Details) clone() Details {
 	c := *d
 	c.Products = slices.Clone(d.Products)
-	if c.Method != Fertigation {
+	if !UsesDosing(c.Method) {
 		c.Dosing = Dosing{}
 	}
 	return c
 }
 
 func (d *Details) Recipe() (Recipe, bool) {
-	if d.Method != Fertigation {
+	if !UsesDosing(d.Method) {
 		return Recipe{}, false
 	}
 	r, err := d.Dosing.Recipe(d.Products)
@@ -34,8 +34,11 @@ func (d *Details) Recipe() (Recipe, bool) {
 }
 
 func validateDosing(method product.Method, dosing Dosing, products []ProductDose) error {
-	if method != Fertigation {
+	if !UsesDosing(method) {
 		return nil
+	}
+	if !dosing.fits(method) {
+		return ErrInvalidDosing
 	}
 	_, err := dosing.Recipe(products)
 	return err

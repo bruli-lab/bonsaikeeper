@@ -37,7 +37,7 @@ type homePhoto struct {
 }
 
 func (a *server) home(w http.ResponseWriter, r *http.Request) {
-	views, err := a.listSchedules(r, &app.ListSchedulesQuery{})
+	views, err := a.agendaViews(r)
 	if err != nil {
 		a.fail(w, r, "Error listing schedules", err)
 		return

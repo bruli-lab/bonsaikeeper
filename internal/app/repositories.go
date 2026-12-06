@@ -19,7 +19,7 @@ import (
 	"github.com/google/uuid"
 )
 
-//go:generate go tool moq -out repositories_mock_test.go -pkg app_test . UserRepository SessionRepository PasswordHasher SpeciesRepository ProductRepository TreeRepository PhotoRepository PhotoStorage ImageProcessor ApplicationRepository ScheduleRepository ProblemRepository CaseRepository WorkRepository PlannedWorkRepository AlertFactsReader DismissedAlertRepository WorkTemplateRepository MemoRepository DoneMemoRepository
+//go:generate go tool moq -out repositories_mock_test.go -pkg app_test . UserRepository SessionRepository PasswordHasher SpeciesRepository ProductRepository TreeRepository PhotoRepository PhotoStorage ImageProcessor ApplicationRepository ScheduleRepository ProblemRepository CaseRepository WorkRepository PlannedWorkRepository AlertFactsReader DismissedAlertRepository WorkTemplateRepository MemoRepository DoneMemoRepository FeedingPlanRepository
 
 type UserRepository interface {
 	Count(ctx context.Context) (int, error)
@@ -198,5 +198,14 @@ type MemoRepository interface {
 type DoneMemoRepository interface {
 	FindByID(ctx context.Context, id uuid.UUID) (*memo.Done, error)
 	FindByOwner(ctx context.Context, ownerID, caseID uuid.UUID, limit int) ([]*memo.Done, error)
+	Delete(ctx context.Context, id uuid.UUID) error
+}
+
+type FeedingPlanRepository interface {
+	FindByID(ctx context.Context, id uuid.UUID) (*care.FeedingPlan, error)
+	FindByOwner(ctx context.Context, ownerID uuid.UUID) ([]*care.FeedingPlan, error)
+	Add(ctx context.Context, p *care.FeedingPlan) error
+	Update(ctx context.Context, p *care.FeedingPlan) error
+	Complete(ctx context.Context, p *care.FeedingPlan, a *care.Application) error
 	Delete(ctx context.Context, id uuid.UUID) error
 }

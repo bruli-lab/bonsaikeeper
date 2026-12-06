@@ -40,6 +40,7 @@ var scheduleSavedMessages = map[string]string{
 
 type scheduleCard struct {
 	app.ScheduleView
+	Href          string
 	Date          string
 	Repeat        string
 	Overdue       bool
@@ -116,8 +117,13 @@ func (a *server) scheduleCards(r *http.Request, views []app.ScheduleView, back s
 	for i := range views {
 		v := &views[i]
 		card := scheduleCard{
-			ScheduleView: *v, Date: formatDate(localizer.Locale(), v.DueOn), Repeat: repeatLabel(localizer.Locale(), localizer.T, scheduleRepeat(v)),
+			ScheduleView: *v, Href: schedulesPath + "/" + v.ID.String(), Date: formatDate(localizer.Locale(), v.DueOn),
 			Overdue: !v.Paused && v.DueOn < today, DueToday: !v.Paused && v.DueOn == today, Today: today, Tomorrow: tomorrowOf(today), Back: back,
+		}
+		if v.Plan != nil {
+			card.Href, card.Repeat = plansPath+"/"+v.Plan.ID.String(), localizer.T("plans.card_repeat", v.Plan.Name, v.Plan.Week)
+		} else {
+			card.Repeat = repeatLabel(localizer.Locale(), localizer.T, scheduleRepeat(v))
 		}
 		for _, d := range v.Upcoming {
 			card.UpcomingDates = append(card.UpcomingDates, formatDate(localizer.Locale(), d))
@@ -191,7 +197,7 @@ func (a *server) listSchedules(r *http.Request, query *app.ListSchedulesQuery) (
 }
 
 func (a *server) schedulesPage(w http.ResponseWriter, r *http.Request) {
-	views, err := a.listSchedules(r, &app.ListSchedulesQuery{})
+	views, err := a.agendaViews(r)
 	if err != nil {
 		a.fail(w, r, "Error listing schedules", err)
 		return
@@ -691,6 +697,11 @@ func (a *server) treeSchedules(r *http.Request, t *app.TreeView) ([]scheduleCard
 	if err != nil {
 		return nil, err
 	}
+	plans, err := a.listPlans(r, &app.ListFeedingPlansQuery{})
+	if err != nil {
+		return nil, err
+	}
+	views = withPlanAgendas(views, plans)
 	active := views[:0]
 	for i := range views {
 		if !views[i].Paused {

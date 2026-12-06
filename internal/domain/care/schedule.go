@@ -234,7 +234,7 @@ func (s *Schedule) set(plan *Plan, speciesIDs []uuid.UUID, repeat Repeat, nextOn
 	}
 	s.data.Plan, s.data.SpeciesIDs, s.data.Repeat = *plan, species, repeat
 	s.data.Plan.Products = slices.Clone(plan.Products)
-	if plan.Method != Fertigation {
+	if !UsesDosing(plan.Method) {
 		s.data.Plan.Dosing = Dosing{}
 	}
 	s.data.StartOn, s.data.NextOn, s.data.PostponedTo = nextOn, nextOn, Date{}

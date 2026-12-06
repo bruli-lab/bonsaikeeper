@@ -76,6 +76,12 @@ var formErrors = []struct {
 	{err: care.ErrInvalidRepeat, key: "error.schedule.repeat"},
 	{err: care.ErrInvalidRepeatEnd, key: "error.schedule.repeat_end"},
 	{err: care.ErrInvalidNextOn, key: "error.schedule.next_on"},
+	{err: care.ErrInvalidAmount, key: "error.application.amount"},
+	{err: care.ErrInvalidPlanName, key: "error.plan.name"},
+	{err: care.ErrInvalidPrepDay, key: "error.plan.prep_day"},
+	{err: care.ErrInvalidWeek, key: "error.plan.week"},
+	{err: care.ErrNoWeeks, key: "error.plan.no_weeks"},
+	{err: care.ErrWeekNotPending, key: "error.plan.week_not_pending"},
 	{err: health.ErrInvalidTrees, key: "error.health.trees"},
 	{err: health.ErrInvalidNoticedOn, key: "error.health.noticed_on"},
 	{err: health.ErrInvalidSymptoms, key: "error.health.symptoms"},
@@ -133,6 +139,14 @@ func formErrorMessage(localizer i18n.Localizer, err error) (string, bool) {
 			key = "error.application.too_concentrated_separately"
 		}
 		return localizer.T(key, localizer.Num(tooConcentrated.MaxRate), localizer.Num(tooConcentrated.Rate)), true
+	}
+	var overflow care.BottleOverflowError
+	if errors.As(err, &overflow) {
+		return localizer.T("error.application.bottle_overflow", localizer.Num(overflow.LiquidMl), localizer.Num(overflow.BottleMl)), true
+	}
+	var taken care.WeekTakenError
+	if errors.As(err, &taken) {
+		return localizer.T("error.plan.week_taken", taken.Week), true
 	}
 	for _, known := range formErrors {
 		if errors.Is(err, known.err) {

@@ -182,7 +182,7 @@ func scanProducts(ids []uuid.UUID, doses []string) ([]care.ProductDose, error) {
 }
 
 func dosingWaterArg(d care.Dosing) any {
-	if d.IsZero() {
+	if d.IsZero() || d.IsBottle() {
 		return nil
 	}
 	return d.WaterLitres()
@@ -196,8 +196,11 @@ func dosingMixArg(d care.Dosing) any {
 }
 
 func scanDosing(water, mix *float64) (care.Dosing, error) {
-	if water == nil || mix == nil {
+	if mix == nil {
 		return care.Dosing{}, nil
+	}
+	if water == nil {
+		return care.NewBottle(*mix)
 	}
 	return care.NewDosing(*water, *mix)
 }
