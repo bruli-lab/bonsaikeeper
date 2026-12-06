@@ -27,7 +27,7 @@ func addUsers(t *testing.T, pool *pgxpool.Pool) (owner, other uuid.UUID) {
 	return pau.ID(), anna.ID()
 }
 
-const seededProducts = 10
+const seededProducts = 11
 
 func productIDs(products []*product.Product) []uuid.UUID {
 	ids := make([]uuid.UUID, 0, len(products))
@@ -57,7 +57,7 @@ func TestProductRepository(t *testing.T) {
 			names = append(names, p.Details().Name.String())
 		}
 		require.ElementsMatch(t, []string{
-			"Sulfatodyo", "Re-cobre", "Bio-Rend", "Duaxo", "Aliette", "Fosfit", "Calci", "Àcids húmics", "Microelements", "Sal d'Epsom",
+			"Sulfatodyo", "Re-cobre", "Bio-Rend", "Duaxo", "Aliette", "Fosfit", "Calci", "Àcids húmics", "Microelements", "Sal d'Epsom", "Adob",
 		}, names)
 	})
 
