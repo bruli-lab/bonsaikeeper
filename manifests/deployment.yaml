@@ -34,7 +34,7 @@ spec:
 
       containers:
         - name: bonsai-keeper
-          image: ghcr.io/bruli-lab/bonsaikeeper:v1.18.1
+          image: ghcr.io/bruli-lab/bonsaikeeper:v1.19.0
           imagePullPolicy: IfNotPresent
 
           securityContext:
