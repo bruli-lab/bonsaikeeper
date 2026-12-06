@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/bruli-lab/bonsaiKeeper/internal/app"
+	"github.com/bruli-lab/bonsaiKeeper/internal/domain/tree"
 	"github.com/bruli-lab/go-core/cqs"
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
@@ -16,6 +17,14 @@ func TestAgendaCalendar_Handle(t *testing.T) {
 	withProduct.ProductID = calciumID
 	lateStart := month
 	lateStart.From = "2026-11-25"
+	forOlive := month
+	forOlive.TreeID = balconyOlive
+	forJuniper := month
+	forJuniper.TreeID = bigJuniper
+	forSold := month
+	forSold.TreeID = soldJuniper
+	forMissing := month
+	forMissing.TreeID = uuid.New()
 	tests := []struct {
 		name            string
 		query           cqs.Query
@@ -34,6 +43,24 @@ func TestAgendaCalendar_Handle(t *testing.T) {
 		{name: "a failing name lookup", query: month, errs: scheduleErrs{careErrs: careErrs{species: errTest}}, expectedErr: errTest},
 		{name: "a failing work list", query: month, workErrs: workErrs{list: errTest}, expectedErr: errTest},
 		{name: "a failing tree list for the works", query: month, workErrs: workErrs{trees: errTest}, expectedErr: errTest},
+		{name: "a failing tree lookup", query: forOlive, workErrs: workErrs{trees: errTest}, expectedErr: errTest},
+		{name: "a missing tree", query: forMissing, expectedErr: tree.ErrNotFound},
+		{
+			name: "a tree filter for the olive", query: forOlive,
+			expectedEntries: []string{
+				"2026-11-25 done memo Look at the roots Ullastre del balcó", "2026-11-28 planned Calci", "2026-11-28 planned transplant Ullastre del balcó",
+				"2026-11-30 done Sabó potàssic + Calci", "2026-12-01 planned memo Look at the roots Ullastre del balcó", "2026-12-02 planned Sabó potàssic",
+				"2026-12-04 planned Sabó potàssic", "2026-12-12 planned Calci", "2026-12-18 planned Sabó potàssic",
+			},
+		},
+		{
+			name: "a tree filter for the big juniper", query: forJuniper,
+			expectedEntries: []string{
+				"2026-11-20 done Calci", "2026-11-28 planned Calci", "2026-11-30 done Sabó potàssic + Calci", "2026-11-30 done maintenance_pruning Savina gran",
+				"2026-12-12 planned Calci",
+			},
+		},
+		{name: "a tree filter for a sold tree", query: forSold, expectedEntries: []string{}},
 		{
 			name: "applications and schedules in the range", query: month,
 			expectedEntries: []string{

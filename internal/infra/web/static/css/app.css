@@ -1520,6 +1520,10 @@ div.bk-species {
     margin-top: 2rem;
 }
 
+.bk-tree-tabs {
+    flex-wrap: wrap;
+}
+
 .bk-tree-tabs .bk-tab,
 .bk-agenda-tabs .bk-tab {
     display: inline-flex;
@@ -1554,7 +1558,8 @@ div.bk-species {
 }
 
 .bk-care-page .bk-tab-agenda.active,
-.bk-tree-tabs .bk-tab-agenda.active {
+.bk-tree-tabs .bk-tab-agenda.active,
+.bk-tree-tabs .bk-tab-calendar.active {
     color: var(--bk-on-plan);
     background: var(--bk-plan);
     border-color: var(--bk-plan);

@@ -48,6 +48,7 @@ func TestTreeMemo(t *testing.T) {
 		require.Contains(t, agenda, "Mirar les arrels")
 		memoID := memoOf(t, agenda)
 		require.Contains(t, owner.Get(t, app.BaseURL+"/schedules/calendar").Body, "bk-calendar-memo")
+		require.Contains(t, owner.Get(t, app.BaseURL+"/trees/"+bigJuniper).Body, `bk-calendar-memo" href="/reminders/`+memoID+`"`)
 
 		page = owner.Post(t, app.BaseURL+"/reminders/"+memoID+"/done", url.Values{"done_on": {date(0)}})
 		require.Equal(t, "/schedules?show=reminders&saved=memo_done", page.Path)
@@ -60,7 +61,9 @@ func TestTreeMemo(t *testing.T) {
 		require.Equal(t, "/schedules?show=reminders&saved=memo_deleted", page.Path)
 		require.NotContains(t, page.Body, `href="/reminders/`+memoID)
 		require.Contains(t, page.Body, "Per sota del test.")
-		require.NotContains(t, owner.Get(t, app.BaseURL+"/trees/"+bigJuniper).Body, "Mirar les arrels")
+		treePage := owner.Get(t, app.BaseURL+"/trees/"+bigJuniper).Body
+		require.NotContains(t, treePage, `href="/reminders/`+memoID)
+		require.Contains(t, treePage, `bk-calendar-done bk-calendar-memo" href="/schedules?show=reminders#done-reminders"`)
 	})
 }
 

@@ -237,3 +237,45 @@ func TestHandler_DoneTreePicker(t *testing.T) {
 		require.NotContains(t, resp.Body, "data-dialog-open")
 	})
 }
+
+func TestHandler_TreeCalendar(t *testing.T) {
+	t.Parallel()
+	t.Run(`Given an active tree with a planned work in November 2027,
+	when its page is requested for that month,
+	then it shows a calendar tab with the entries of the tree and month links that come back to it`, func(t *testing.T) {
+		t.Parallel()
+		e := newEnv(t, func(o *envOptions) {
+			withTrees(o)
+			o.calendar = []app.CalendarEntry{
+				{On: "2027-11-06", Planned: true, WorkID: upcomingID, WorkKind: "transplant", Tree: app.NamedRef{ID: balconyPomegranate.ID, Name: balconyPomegranate.Name}},
+			}
+		})
+
+		resp := e.get(t, treePath("?month=2027-11"), true)
+
+		require.Equal(t, http.StatusOK, resp.StatusCode)
+		require.Contains(t, resp.Body, `<a class="bk-tab bk-tab-calendar" href="#calendar">`)
+		require.Contains(t, resp.Body, `id="calendar"`)
+		require.Contains(t, resp.Body, `<h2 id="calendar-month">Novembre de 2027</h2>`)
+		require.Contains(t, resp.Body, `href="`+treePath("?month=2027-10#calendar")+`"`)
+		require.Contains(t, resp.Body, `href="`+treePath("?month=2027-12#calendar")+`"`)
+		require.Contains(t, resp.Body, `bk-calendar-work" href="/planned-works/`+upcomingID.String()+`" title="">`)
+		require.NotContains(t, resp.Body, `· `+balconyPomegranate.Name+`</a>`)
+		query, ok := e.queriesOf(app.AgendaCalendarQueryName)[0].(app.AgendaCalendarQuery)
+		require.True(t, ok)
+		require.Equal(t, app.AgendaCalendarQuery{OwnerID: e.user.ID, Locale: "ca", From: "2027-11-01", To: "2027-12-05", TreeID: balconyPomegranate.ID}, query)
+	})
+
+	t.Run(`Given a dead tree,
+	when its page is requested,
+	then it shows no calendar`, func(t *testing.T) {
+		t.Parallel()
+		e := newEnv(t, withTrees)
+
+		resp := e.get(t, "/trees/"+deadPine.ID.String(), true)
+
+		require.Equal(t, http.StatusOK, resp.StatusCode)
+		require.NotContains(t, resp.Body, `href="#calendar"`)
+		require.Empty(t, e.queriesOf(app.AgendaCalendarQueryName))
+	})
+}

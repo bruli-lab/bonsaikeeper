@@ -804,6 +804,7 @@
   "history.product_note": "The product type and the product only filter applications: if you pick one, works are left out.",
   "history.count": "%d entries",
   "trees.upcoming": "Upcoming tasks",
+  "trees.calendar_hint": "Applications, works and reminders of this tree: planned ones in blue, overdue ones in red and the ones done in green.",
   "trees.upcoming_empty": "No application or work is planned for this tree.",
   "trees.history_empty": "There is nothing in the history of this tree yet.",
   "trees.history_all": "Show everything (%d)",

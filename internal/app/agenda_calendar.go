@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/care"
+	"github.com/bruli-lab/bonsaiKeeper/internal/domain/tree"
 	"github.com/bruli-lab/go-core/cqs"
 	"github.com/google/uuid"
 	"go.opentelemetry.io/otel/attribute"
@@ -28,6 +29,7 @@ type AgendaCalendarQuery struct {
 	From      string
 	To        string
 	ProductID uuid.UUID
+	TreeID    uuid.UUID
 }
 
 func (AgendaCalendarQuery) Name() string {
@@ -80,11 +82,15 @@ func (c *AgendaCalendar) Handle(ctx context.Context, query cqs.Query) (any, erro
 	if err != nil {
 		return nil, recordError(span, err)
 	}
+	keep, err := c.scheduleFilter(ctx, &q)
+	if err != nil {
+		return nil, recordError(span, err)
+	}
 	schedules, err := c.reader.schedules.FindByOwner(ctx, q.OwnerID)
 	if err != nil {
 		return nil, recordError(span, err)
 	}
-	applications, err := c.reader.names.applications.FindByOwner(ctx, q.OwnerID, &ApplicationFilter{From: from, To: to})
+	applications, err := c.reader.names.applications.FindByOwner(ctx, q.OwnerID, &ApplicationFilter{From: from, To: to, TreeID: q.TreeID})
 	if err != nil {
 		return nil, recordError(span, err)
 	}
@@ -92,10 +98,10 @@ func (c *AgendaCalendar) Handle(ctx context.Context, query cqs.Query) (any, erro
 	if err != nil {
 		return nil, recordError(span, err)
 	}
-	entries := names.plannedEntries(schedules, from, to, q.ProductID)
+	entries := names.plannedEntries(schedules, from, to, keep)
 	for _, a := range applications {
 		d := a.Details()
-		if d.AppliedOn.Before(from) || d.AppliedOn.After(to) || !hasProduct(d.Products, q.ProductID) {
+		if d.AppliedOn.Before(from) || d.AppliedOn.After(to) || !hasProduct(d.Products, q.ProductID) || !hasTree(a.TreeIDs(), q.TreeID) {
 			continue
 		}
 		entries = append(entries, CalendarEntry{
@@ -103,12 +109,12 @@ func (c *AgendaCalendar) Handle(ctx context.Context, query cqs.Query) (any, erro
 		})
 	}
 	if q.ProductID == uuid.Nil {
-		workEntries, err := c.workEntries(ctx, q.OwnerID, from, to)
+		workEntries, err := c.workEntries(ctx, q.OwnerID, q.TreeID, from, to)
 		if err != nil {
 			return nil, recordError(span, err)
 		}
 		entries = append(entries, workEntries...)
-		memoEntries, err := c.memoEntries(ctx, q.OwnerID, from, to)
+		memoEntries, err := c.memoEntries(ctx, q.OwnerID, q.TreeID, from, to)
 		if err != nil {
 			return nil, recordError(span, err)
 		}
@@ -120,12 +126,41 @@ func (c *AgendaCalendar) Handle(ctx context.Context, query cqs.Query) (any, erro
 	return entries, nil
 }
 
-func (c *AgendaCalendar) workEntries(ctx context.Context, ownerID uuid.UUID, from, to care.Date) ([]CalendarEntry, error) {
-	works, err := c.works.FindByOwner(ctx, ownerID, uuid.Nil)
+func (c *AgendaCalendar) scheduleFilter(ctx context.Context, q *AgendaCalendarQuery) (func(*care.Schedule) bool, error) {
+	byProduct := func(s *care.Schedule) bool { return hasProduct(s.Plan().Products, q.ProductID) }
+	if q.TreeID == uuid.Nil {
+		return byProduct, nil
+	}
+	t, err := c.reader.names.trees.FindByID(ctx, q.TreeID)
 	if err != nil {
 		return nil, err
 	}
-	planned, err := c.planned.FindByOwner(ctx, ownerID, uuid.Nil)
+	if !t.OwnedBy(q.OwnerID) {
+		return nil, tree.ErrNotFound
+	}
+	if !t.IsActive() {
+		return func(*care.Schedule) bool { return false }, nil
+	}
+	speciesID := t.Details().SpeciesID
+	return func(s *care.Schedule) bool {
+		return byProduct(s) && slices.Contains(s.SpeciesIDs(), speciesID) && (!s.IsStep() || slices.Contains(s.TreeIDs(), q.TreeID))
+	}, nil
+}
+
+func hasTree(treeIDs []uuid.UUID, treeID uuid.UUID) bool {
+	return treeID == uuid.Nil || slices.Contains(treeIDs, treeID)
+}
+
+func hasTreeRef(trees []NamedRef, treeID uuid.UUID) bool {
+	return treeID == uuid.Nil || slices.ContainsFunc(trees, func(t NamedRef) bool { return t.ID == treeID })
+}
+
+func (c *AgendaCalendar) workEntries(ctx context.Context, ownerID, treeID uuid.UUID, from, to care.Date) ([]CalendarEntry, error) {
+	works, err := c.works.FindByOwner(ctx, ownerID, treeID)
+	if err != nil {
+		return nil, err
+	}
+	planned, err := c.planned.FindByOwner(ctx, ownerID, treeID)
 	if err != nil {
 		return nil, err
 	}
@@ -143,7 +178,7 @@ func (c *AgendaCalendar) workEntries(ctx context.Context, ownerID uuid.UUID, fro
 	var entries []CalendarEntry
 	for i := range views {
 		v := &views[i]
-		if v.On < from.String() || v.On > to.String() {
+		if v.On < from.String() || v.On > to.String() || !hasTreeRef(v.Trees, treeID) {
 			continue
 		}
 		entries = append(entries, CalendarEntry{On: v.On, Planned: v.Planned, WorkID: v.ID, WorkKind: v.Kind, Tree: treesRef(v.Trees)})
@@ -151,8 +186,8 @@ func (c *AgendaCalendar) workEntries(ctx context.Context, ownerID uuid.UUID, fro
 	return entries, nil
 }
 
-func (c *AgendaCalendar) memoEntries(ctx context.Context, ownerID uuid.UUID, from, to care.Date) ([]CalendarEntry, error) {
-	memos, err := c.memos.FindByOwner(ctx, ownerID, uuid.Nil, uuid.Nil)
+func (c *AgendaCalendar) memoEntries(ctx context.Context, ownerID, treeID uuid.UUID, from, to care.Date) ([]CalendarEntry, error) {
+	memos, err := c.memos.FindByOwner(ctx, ownerID, treeID, uuid.Nil)
 	if err != nil {
 		return nil, err
 	}
@@ -166,6 +201,9 @@ func (c *AgendaCalendar) memoEntries(ctx context.Context, ownerID uuid.UUID, fro
 	}
 	var entries []CalendarEntry
 	for _, m := range memos {
+		if !hasTree(m.TreeIDs(), treeID) {
+			continue
+		}
 		v := memoViewOf(m, names)
 		for _, on := range m.Occurrences(to, maxCalendarOccurrences) {
 			if !on.Before(from) {
@@ -174,7 +212,7 @@ func (c *AgendaCalendar) memoEntries(ctx context.Context, ownerID uuid.UUID, fro
 		}
 	}
 	for _, d := range done {
-		if d.DoneOn().Before(from) || d.DoneOn().After(to) {
+		if d.DoneOn().Before(from) || d.DoneOn().After(to) || !hasTree(d.TreeIDs(), treeID) {
 			continue
 		}
 		v := doneMemoViewOf(d, names)
@@ -207,13 +245,13 @@ func hasProduct(products []care.ProductDose, productID uuid.UUID) bool {
 	return productID == uuid.Nil || slices.Contains(care.ProductIDs(products), productID)
 }
 
-func (n *applicationNames) plannedEntries(schedules []*care.Schedule, from, to care.Date, productID uuid.UUID) []CalendarEntry {
+func (n *applicationNames) plannedEntries(schedules []*care.Schedule, from, to care.Date, keep func(*care.Schedule) bool) []CalendarEntry {
 	var entries []CalendarEntry
 	for _, s := range schedules {
-		p := s.Plan()
-		if !hasProduct(p.Products, productID) {
+		if !keep(s) {
 			continue
 		}
+		p := s.Plan()
 		for _, on := range s.Occurrences(to, maxCalendarOccurrences) {
 			if on.Before(from) {
 				continue

@@ -91,6 +91,7 @@
 {{if eq $t.Status "active"}}
 <nav class="bk-tabs bk-tree-tabs" aria-label="{{.T "trees.tasks"}}" data-tabs>
     <a class="bk-tab bk-tab-agenda" href="#schedules"><i class="bi bi-calendar2-check" aria-hidden="true"></i> {{.T "trees.upcoming"}} <span class="bk-count">{{len $d.Upcoming}}</span></a>
+    <a class="bk-tab bk-tab-calendar" href="#calendar"><i class="bi bi-calendar3" aria-hidden="true"></i> {{.T "schedules.view.calendar"}}</a>
     <a class="bk-tab bk-tab-history" href="#history"><i class="bi bi-journal-text" aria-hidden="true"></i> {{.T "applications.tab"}} <span class="bk-count">{{$d.HistoryTotal}}</span></a>
 </nav>
 <section class="bk-tree-applications bk-tree-schedules" id="schedules" aria-labelledby="schedules-title">
@@ -128,6 +129,10 @@
             </li>{{end}}
         </ul>
     </section>{{end}}
+</section>
+<section class="bk-tree-applications bk-tree-calendar" id="calendar" aria-label="{{.T "schedules.view.calendar"}}">
+    <p class="form-text">{{.T "trees.calendar_hint"}}</p>
+    {{template "calendar_month" (list . $d.Calendar)}}
 </section>
 {{end}}
 <section class="bk-tree-applications" id="history" aria-labelledby="history-title">

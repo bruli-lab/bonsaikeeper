@@ -804,6 +804,7 @@
   "history.product_note": "El tipus de producte i el producte només filtren aplicacions: si en tries un, no surten els treballs.",
   "history.count": "%d registres",
   "trees.upcoming": "Properes feines",
+  "trees.calendar_hint": "Aplicacions, treballs i recordatoris d'aquest arbre: els previstos en blau, els endarrerits en vermell i els fets en verd.",
   "trees.upcoming_empty": "No hi ha cap aplicació ni cap treball previst per a aquest arbre.",
   "trees.history_empty": "Encara no hi ha res a l'historial d'aquest arbre.",
   "trees.history_all": "Mostra-ho tot (%d)",

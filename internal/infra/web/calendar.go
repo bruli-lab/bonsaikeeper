@@ -137,10 +137,16 @@ func calendarGrid(month time.Time) (start, end time.Time) {
 	return start, end
 }
 
-func (a *server) calendarEntries(r *http.Request, from, to time.Time, productID uuid.UUID) ([]app.CalendarEntry, error) {
+type calendarFilter struct {
+	ProductID uuid.UUID
+	TreeID    uuid.UUID
+}
+
+func (a *server) calendarEntries(r *http.Request, from, to time.Time, filter calendarFilter) ([]app.CalendarEntry, error) {
 	u, _ := currentUser(r.Context())
 	result, err := a.opts.Queries.Handle(r.Context(), app.AgendaCalendarQuery{
-		OwnerID: u.ID, Locale: localizerFrom(r.Context()).Locale(), From: from.Format(time.DateOnly), To: to.Format(time.DateOnly), ProductID: productID,
+		OwnerID: u.ID, Locale: localizerFrom(r.Context()).Locale(), From: from.Format(time.DateOnly), To: to.Format(time.DateOnly),
+		ProductID: filter.ProductID, TreeID: filter.TreeID,
 	})
 	if err != nil {
 		return nil, err
@@ -186,17 +192,21 @@ func calendarEntryOf(localize func(key string, args ...any) string, e *app.Calen
 	return entry
 }
 
-func (a *server) calendarMonth(r *http.Request, month time.Time, productID uuid.UUID, href func(month string) string) (*calendarMonthData, error) {
+func (a *server) calendarMonth(r *http.Request, month time.Time, filter calendarFilter, href func(month string) string) (*calendarMonthData, error) {
 	localizer := localizerFrom(r.Context())
 	today := userToday(r)
 	start, end := calendarGrid(month)
-	entries, err := a.calendarEntries(r, start, end, productID)
+	entries, err := a.calendarEntries(r, start, end, filter)
 	if err != nil {
 		return nil, err
 	}
 	byDay := map[string][]calendarEntry{}
 	for i := range entries {
-		byDay[entries[i].On] = append(byDay[entries[i].On], calendarEntryOf(localizer.T, &entries[i], today))
+		entry := calendarEntryOf(localizer.T, &entries[i], today)
+		if filter.TreeID != uuid.Nil && (entry.Work || entry.Memo) {
+			entry.Species = ""
+		}
+		byDay[entries[i].On] = append(byDay[entries[i].On], entry)
 	}
 	data := &calendarMonthData{
 		Label: localizer.T("month."+month.Format("01"), month.Format("2006")), Current: month.Format(monthLayout),
@@ -225,7 +235,7 @@ func (a *server) calendarPage(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	productID := optionalID(q.Get("product"))
 	month := calendarMonth(q.Get("month"), userToday(r))
-	cal, err := a.calendarMonth(r, month, productID, func(m string) string { return agendaHref(calendarPath, m, productID) })
+	cal, err := a.calendarMonth(r, month, calendarFilter{ProductID: productID}, func(m string) string { return agendaHref(calendarPath, m, productID) })
 	if err != nil {
 		a.fail(w, r, "Error building the calendar", err)
 		return

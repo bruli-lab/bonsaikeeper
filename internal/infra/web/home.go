@@ -67,7 +67,7 @@ func (a *server) home(w http.ResponseWriter, r *http.Request) {
 	}
 	a.homeWorks(r, data, planned, memos)
 	month := calendarMonth(r.URL.Query().Get("month"), userToday(r))
-	if data.Calendar, err = a.calendarMonth(r, month, uuid.Nil, homeCalendarHref); err != nil {
+	if data.Calendar, err = a.calendarMonth(r, month, calendarFilter{}, homeCalendarHref); err != nil {
 		a.fail(w, r, "Error building the calendar", err)
 		return
 	}
