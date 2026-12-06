@@ -35,6 +35,15 @@
     </div>
 </div>
 <nav class="bk-bottomnav" aria-label="{{.T "nav.main"}}">{{template "nav" .}}</nav>
+<dialog class="bk-dialog bk-confirm" id="confirm-dialog" aria-labelledby="confirm-dialog-title">
+    <form method="dialog">
+        <h2 id="confirm-dialog-title"></h2>
+        <div class="bk-dialog-buttons">
+            <button type="submit" value="cancel" class="btn btn-outline-secondary" autofocus>{{.T "confirm.cancel"}}</button>
+            <button type="submit" value="ok" class="btn btn-danger"><i class="bi bi-trash" aria-hidden="true"></i> {{.T "confirm.ok"}}</button>
+        </div>
+    </form>
+</dialog>
 </body>
 </html>
 {{end}}

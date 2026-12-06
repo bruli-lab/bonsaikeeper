@@ -10,10 +10,44 @@ document.addEventListener("click", event => {
     button.setAttribute("aria-pressed", String(show));
 });
 
+const confirmDialog = document.getElementById("confirm-dialog");
+let pendingConfirm = null;
+
 document.addEventListener("submit", event => {
-    const message = event.target.dataset.confirm;
-    if (message && !window.confirm(message)) {
-        event.preventDefault();
+    const form = event.target;
+    const message = form.dataset.confirm;
+    if (!message) {
+        return;
+    }
+    if (form.dataset.confirmed === "true") {
+        delete form.dataset.confirmed;
+        return;
+    }
+    event.preventDefault();
+    if (!confirmDialog?.showModal) {
+        if (window.confirm(message)) {
+            form.dataset.confirmed = "true";
+            form.requestSubmit(event.submitter ?? undefined);
+        }
+        return;
+    }
+    pendingConfirm = {form, submitter: event.submitter};
+    document.getElementById("confirm-dialog-title").textContent = message;
+    confirmDialog.returnValue = "";
+    confirmDialog.showModal();
+});
+
+confirmDialog?.addEventListener("close", () => {
+    const pending = pendingConfirm;
+    pendingConfirm = null;
+    if (!pending || confirmDialog.returnValue !== "ok") {
+        return;
+    }
+    pending.form.dataset.confirmed = "true";
+    if (pending.submitter) {
+        pending.form.requestSubmit(pending.submitter);
+    } else {
+        pending.form.requestSubmit();
     }
 });
 

@@ -1,5 +1,7 @@
 {
   "app.name": "bonsaiKeeper",
+  "confirm.cancel": "Cancel",
+  "confirm.ok": "Delete",
   "app.tagline": "Your bonsai collection, organised",
   "nav.main": "Main navigation",
   "nav.home": "Home",

@@ -233,7 +233,7 @@ func TestHandler_DoneTreePicker(t *testing.T) {
 
 		require.Equal(t, http.StatusOK, resp.StatusCode)
 		require.Contains(t, resp.Body, `<form method="post" action="`+schedulePath(upcomingID, "/done")+`">`)
-		require.NotContains(t, resp.Body, "<dialog")
+		require.NotContains(t, resp.Body, `id="done-dialog-`)
 		require.NotContains(t, resp.Body, "data-dialog-open")
 	})
 }

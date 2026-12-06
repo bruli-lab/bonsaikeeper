@@ -1,5 +1,7 @@
 {
   "app.name": "bonsaiKeeper",
+  "confirm.cancel": "Cancel·la",
+  "confirm.ok": "Esborra",
   "app.tagline": "La gestió de la teva col·lecció de bonsais",
   "nav.main": "Navegació principal",
   "nav.home": "Inici",

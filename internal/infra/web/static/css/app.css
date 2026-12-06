@@ -1866,6 +1866,14 @@ div.bk-species {
     padding: 1.25rem;
 }
 
+.bk-confirm {
+    border-top-color: var(--bs-danger);
+}
+
+.bk-confirm h2 {
+    margin-bottom: 0;
+}
+
 .bk-dialog::backdrop {
     background: rgb(0 0 0 / 45%);
 }
