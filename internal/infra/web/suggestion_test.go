@@ -161,6 +161,24 @@ func TestHandler_CaseSuggestion(t *testing.T) {
 		})
 	}
 
+	t.Run(`Given a case without photos,
+	when a suggestion is asked,
+	then the case page shows why it cannot be suggested`, func(t *testing.T) {
+		t.Parallel()
+		c := openCase
+		c.Photos = nil
+		e := newEnv(t, func(o *envOptions) {
+			withSuggestion(&c, true)(o)
+			o.commandErrs[app.SuggestDiagnosisCmdName] = health.ErrNoCasePhotos
+		})
+
+		resp := e.post(t, casePath+"/suggest", nil, true)
+
+		require.Equal(t, http.StatusUnprocessableEntity, resp.StatusCode)
+		require.Contains(t, resp.Body, "Afegeix almenys una foto al cas")
+		require.NotContains(t, resp.Body, "/suggest#suggestion")
+	})
+
 	redirectTests := []struct {
 		name           string
 		err            error

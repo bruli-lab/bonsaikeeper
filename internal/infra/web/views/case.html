@@ -75,7 +75,7 @@
     {{else}}<p class="bk-empty">{{.T "health.photos_empty"}}</p>{{end}}
 </section>
 
-{{if or $c.Suggestion (and $c.Open $d.Suggest $c.Photos)}}
+{{if or $c.Suggestion (and $c.Open $d.Suggest $c.Photos) (eq $d.Section "suggestion")}}
 <section class="bk-panel bk-form-panel bk-suggestion" id="suggestion" aria-labelledby="suggestion-title">
     <h2 id="suggestion-title" class="bk-form-section"><i class="bi bi-stars" aria-hidden="true"></i> {{.T "health.suggestion.title"}}</h2>
     {{if eq $d.Section "suggestion"}}{{template "alert" $d.Error}}{{end}}

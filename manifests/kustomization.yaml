@@ -10,6 +10,7 @@ resources:
   - externalsecret-ghrc.yaml
   - externalsecret-storage.yaml
   - externalsecret-ntfy.yaml
+  - externalsecret-anthropic.yaml
 
 labels:
   - pairs:

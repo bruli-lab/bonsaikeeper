@@ -133,6 +133,18 @@ spec:
                   name: ntfy-secret
                   key: password
 
+            - name: ANTHROPIC_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: anthropic-secret
+                  key: api-key
+
+            - name: DIAGNOSIS_MODEL
+              value: claude-opus-5-5
+
+            - name: DIAGNOSIS_DAILY_LIMIT
+              value: "10"
+
             - name: OTEL_EXPORTER_OTLP_ENDPOINT
               value: http://otel-collector.observability.svc.cluster.local:4318
 

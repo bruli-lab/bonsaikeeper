@@ -25,7 +25,8 @@ func TestDiagnosisSuggestionRepository(t *testing.T) {
 		repo := postgres.NewDiagnosisSuggestionRepository(w.pool, tracer())
 		catalogue, err := problems.FindVisible(t.Context(), w.owner)
 		require.NoError(t, err)
-		c := fixtures.CaseBuilder{ID: new(uuid.New()), OwnerID: &w.owner, Trees: &[]health.CaseTree{{TreeID: w.olive1.ID()}}}.Build()
+		free := health.Diagnosis{Kind: health.Unknown, ProblemName: "Dark spots", Certainty: health.Suspected}
+		c := fixtures.CaseBuilder{ID: new(uuid.New()), OwnerID: &w.owner, Diagnosis: &free, Trees: &[]health.CaseTree{{TreeID: w.olive1.ID()}}}.Build()
 		require.NoError(t, cases.Add(t.Context(), c))
 		known := func(uuid.UUID) bool { return true }
 
