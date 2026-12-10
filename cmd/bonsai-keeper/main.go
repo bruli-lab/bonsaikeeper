@@ -14,6 +14,7 @@ import (
 
 	"github.com/bruli-lab/bonsaiKeeper/internal/app"
 	"github.com/bruli-lab/bonsaiKeeper/internal/config"
+	"github.com/bruli-lab/bonsaiKeeper/internal/infra/claude"
 	"github.com/bruli-lab/bonsaiKeeper/internal/infra/imaging"
 	"github.com/bruli-lab/bonsaiKeeper/internal/infra/objectstorage"
 	"github.com/bruli-lab/bonsaiKeeper/internal/infra/password"
@@ -23,6 +24,7 @@ import (
 	"github.com/bruli-lab/bonsaiKeeper/internal/infra/web/i18n"
 	"github.com/bruli-lab/go-core/cqs"
 	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/trace"
 )
 
 const serviceName = "bonsai-keeper"
@@ -93,6 +95,7 @@ func run() error {
 	templateRepo := postgres.NewWorkTemplateRepository(pool, tracer)
 	alertRepo := postgres.NewAlertRepository(pool, tracer)
 	dismissedRepo := postgres.NewDismissedAlertRepository(pool, tracer)
+	suggestionRepo := postgres.NewDiagnosisSuggestionRepository(pool, tracer)
 	hasher := password.NewArgon2Hasher(tracer)
 	images := imaging.NewProcessor(conf.PhotoWorkers, tracer)
 	storage := objectstorage.New(&conf.Storage, tracer)
@@ -152,6 +155,10 @@ func run() error {
 	commandBus.Subscribe(app.OpenCaseCmdName, app.NewOpenCase(users, treeRepo, problemRepo, caseRepo, tracer))
 	commandBus.Subscribe(app.UpdateCaseCmdName, app.NewUpdateCase(users, treeRepo, problemRepo, caseRepo, tracer))
 	commandBus.Subscribe(app.DiagnoseCaseCmdName, app.NewDiagnoseCase(users, problemRepo, caseRepo, tracer))
+	commandBus.Subscribe(app.SuggestDiagnosisCmdName, app.NewSuggestDiagnosis(&app.SuggestDiagnosisDeps{
+		Users: users, Species: speciesRepo, Trees: treeRepo, Problems: problemRepo, Cases: caseRepo, Photos: photoRepo, Storage: storage,
+		Suggestions: suggestionRepo, Advisor: diagnosisAdvisor(&conf.Claude, tracer), DailyLimit: conf.Claude.DailyLimit,
+	}, tracer))
 	commandBus.Subscribe(app.CloseCaseCmdName, app.NewCloseCase(users, caseRepo, tracer))
 	commandBus.Subscribe(app.ReopenCaseCmdName, app.NewReopenCase(users, caseRepo, tracer))
 	commandBus.Subscribe(app.DeleteCaseCmdName, app.NewDeleteCase(caseRepo, tracer))
@@ -211,7 +218,7 @@ func run() error {
 	queryBus.Subscribe(app.ListProblemsQueryName, app.NewListProblems(users, problemRepo, tracer))
 	queryBus.Subscribe(app.FindProblemQueryName, app.NewFindProblem(users, problemRepo, tracer))
 	queryBus.Subscribe(app.ListCasesQueryName, app.NewListCases(users, speciesRepo, treeRepo, problemRepo, caseRepo, tracer))
-	queryBus.Subscribe(app.FindCaseQueryName, app.NewFindCase(users, speciesRepo, treeRepo, problemRepo, caseRepo, photoRepo, tracer))
+	queryBus.Subscribe(app.FindCaseQueryName, app.NewFindCase(users, speciesRepo, treeRepo, problemRepo, caseRepo, photoRepo, suggestionRepo, tracer))
 	queryBus.Subscribe(app.ProblemKnowledgeQueryName, app.NewProblemKnowledge(
 		users, speciesRepo, productRepo, treeRepo, problemRepo, caseRepo, applicationRepo, tracer,
 	))
@@ -239,6 +246,8 @@ func run() error {
 		DefaultTimezone:     conf.DefaultTimezone,
 		RegistrationEnabled: conf.Registration,
 		RemindersEnabled:    conf.Ntfy.Enabled(),
+		DiagnosisEnabled:    conf.Claude.Enabled(),
+		DiagnosisTimeout:    conf.Claude.Timeout,
 		Log:                 log,
 	})
 	if err != nil {
@@ -246,6 +255,15 @@ func run() error {
 		return err
 	}
 	return serve(ctx, log, conf, handler)
+}
+
+func diagnosisAdvisor(conf *config.Claude, tracer trace.Tracer) app.DiagnosisAdvisor {
+	if !conf.Enabled() {
+		return nil
+	}
+	return claude.NewAdvisor(&claude.Config{
+		APIKey: conf.APIKey, BaseURL: conf.BaseURL, Model: conf.Model, Effort: conf.Effort, Timeout: conf.Timeout,
+	}, tracer)
 }
 
 func serve(ctx context.Context, log *slog.Logger, conf *config.Config, handler http.Handler) error {

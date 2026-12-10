@@ -763,7 +763,7 @@ func TestListAndFindCases_Handle(t *testing.T) {
 		})
 		deps := newHealthDeps(&healthErrs{stored: closed, observation: note})
 
-		result, err := app.NewFindCase(deps.users, deps.species, deps.trees, deps.problems, deps.cases, deps.photos, tracer()).
+		result, err := app.NewFindCase(deps.users, deps.species, deps.trees, deps.problems, deps.cases, deps.photos, noSuggestions(), tracer()).
 			Handle(t.Context(), app.FindCaseQuery{ID: caseID, OwnerID: careOwnerID, Locale: "en", At: now})
 
 		require.NoError(t, err)
@@ -804,7 +804,7 @@ func TestListAndFindCases_Handle(t *testing.T) {
 			deps := newHealthDeps(&tt.errs)
 			var err error
 			if _, ok := tt.query.(app.FindCaseQuery); ok {
-				_, err = app.NewFindCase(deps.users, deps.species, deps.trees, deps.problems, deps.cases, deps.photos, tracer()).Handle(t.Context(), tt.query)
+				_, err = app.NewFindCase(deps.users, deps.species, deps.trees, deps.problems, deps.cases, deps.photos, noSuggestions(), tracer()).Handle(t.Context(), tt.query)
 			} else {
 				_, err = app.NewListCases(deps.users, deps.species, deps.trees, deps.problems, deps.cases, tracer()).Handle(t.Context(), tt.query)
 			}
@@ -819,7 +819,7 @@ func TestListAndFindCases_Handle(t *testing.T) {
 		t.Parallel()
 		deps := newHealthDeps(&healthErrs{})
 
-		_, err := app.NewFindCase(deps.users, deps.species, deps.trees, deps.problems, deps.cases, deps.photos, tracer()).Handle(t.Context(), otherQuery{})
+		_, err := app.NewFindCase(deps.users, deps.species, deps.trees, deps.problems, deps.cases, deps.photos, noSuggestions(), tracer()).Handle(t.Context(), otherQuery{})
 
 		require.IsType(t, cqs.InvalidQueryError{}, err)
 	})

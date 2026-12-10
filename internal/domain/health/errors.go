@@ -31,3 +31,13 @@ var (
 	ErrProblemNameInUse    = errors.New("problem name already in use")
 	ErrProblemInUse        = errors.New("problem in use")
 )
+
+var (
+	ErrSuggestionDisabled = errors.New("diagnosis suggestions are disabled")
+	ErrNoCasePhotos       = errors.New("the case has no photos")
+	ErrSuggestionLimit    = errors.New("daily diagnosis suggestion limit reached")
+	ErrSuggestionFailed   = errors.New("the diagnosis suggestion failed")
+	ErrSuggestionRefused  = errors.New("the diagnosis suggestion was refused")
+	ErrSuggestionNotFound = errors.New("diagnosis suggestion not found")
+	ErrInvalidConfidence  = errors.New("invalid suggestion confidence")
+)

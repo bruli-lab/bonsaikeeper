@@ -192,6 +192,24 @@ type CaseView struct {
 	Days         int
 	Observations []ObservationView
 	Photos       []PhotoView
+	Suggestion   *SuggestionView
+}
+
+type CandidateView struct {
+	ProblemID  uuid.UUID
+	Problem    string
+	Kind       string
+	Confidence string
+	Reason     string
+	Check      string
+	Current    bool
+}
+
+type SuggestionView struct {
+	On         string
+	Model      string
+	Candidates []CandidateView
+	Stale      bool
 }
 
 func (v *CaseView) Includes(treeID uuid.UUID) bool {
@@ -213,6 +231,7 @@ type caseNames struct {
 	locale   string
 	collator *collate.Collator
 	today    health.Date
+	location *time.Location
 }
 
 func (r *caseReader) names(ctx context.Context, ownerID uuid.UUID, locale string, at time.Time) (*caseNames, error) {
@@ -239,6 +258,7 @@ func (r *caseReader) names(ctx context.Context, ownerID uuid.UUID, locale string
 		locale:   locale,
 		collator: collate.New(language.Make(locale), collate.IgnoreCase),
 		today:    health.DateOf(now),
+		location: now.Location(),
 	}
 	for _, t := range trees {
 		n.trees[t.ID()] = t
@@ -376,4 +396,22 @@ func (w caseWriter) change(ctx context.Context, id, ownerID uuid.UUID, at time.T
 		return err
 	}
 	return w.cases.Update(ctx, c, o)
+}
+
+func (n *caseNames) suggestionView(c *health.Case, s *health.Suggestion, fingerprint string) *SuggestionView {
+	d := s.Data()
+	v := &SuggestionView{On: health.DateOf(d.CreatedAt.In(n.location)).String(), Model: d.Model, Stale: !s.Matches(fingerprint)}
+	current := c.Diagnosis()
+	for _, cand := range d.Candidates {
+		p, ok := n.problems[cand.ProblemID]
+		if !ok || !p.VisibleTo(c.OwnerID()) {
+			continue
+		}
+		pd := p.Details()
+		v.Candidates = append(v.Candidates, CandidateView{
+			ProblemID: cand.ProblemID, Problem: pd.Names.For(n.locale), Kind: pd.Kind.String(), Confidence: cand.Confidence.String(),
+			Reason: cand.Reason, Check: cand.Check, Current: current.ProblemID == cand.ProblemID,
+		})
+	}
+	return v
 }

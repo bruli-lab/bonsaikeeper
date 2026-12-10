@@ -36,6 +36,7 @@ type envOptions struct {
 	setupRequired bool
 	registration  bool
 	reminders     bool
+	diagnosis     bool
 	commandErrs   map[string]error
 	queryErr      error
 	admin         bool
@@ -117,6 +118,8 @@ func newEnv(t *testing.T, change func(o *envOptions)) *env {
 		DefaultTimezone:     "Europe/Madrid",
 		RegistrationEnabled: opts.registration,
 		RemindersEnabled:    opts.reminders,
+		DiagnosisEnabled:    opts.diagnosis,
+		DiagnosisTimeout:    time.Minute,
 		Log:                 slog.New(slog.DiscardHandler),
 	})
 	require.NoError(t, err)

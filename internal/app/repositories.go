@@ -19,7 +19,7 @@ import (
 	"github.com/google/uuid"
 )
 
-//go:generate go tool moq -out repositories_mock_test.go -pkg app_test . UserRepository SessionRepository PasswordHasher SpeciesRepository ProductRepository TreeRepository PhotoRepository PhotoStorage ImageProcessor ApplicationRepository ScheduleRepository ProblemRepository CaseRepository WorkRepository PlannedWorkRepository AlertFactsReader DismissedAlertRepository WorkTemplateRepository MemoRepository DoneMemoRepository FeedingPlanRepository
+//go:generate go tool moq -out repositories_mock_test.go -pkg app_test . UserRepository SessionRepository PasswordHasher SpeciesRepository ProductRepository TreeRepository PhotoRepository PhotoStorage ImageProcessor ApplicationRepository ScheduleRepository ProblemRepository CaseRepository WorkRepository PlannedWorkRepository AlertFactsReader DismissedAlertRepository WorkTemplateRepository MemoRepository DoneMemoRepository FeedingPlanRepository DiagnosisAdvisor DiagnosisSuggestionRepository
 
 type UserRepository interface {
 	Count(ctx context.Context) (int, error)
@@ -210,4 +210,47 @@ type FeedingPlanRepository interface {
 	Delete(ctx context.Context, id uuid.UUID) error
 	FindReminderCandidates(ctx context.Context) ([]*care.FeedingPlan, error)
 	MarkReminded(ctx context.Context, id uuid.UUID, at time.Time) error
+}
+
+type DiagnosisTree struct {
+	ScientificName string
+	SpeciesName    string
+}
+
+type DiagnosisProblem struct {
+	ID    uuid.UUID
+	Name  string
+	Kind  string
+	Signs string
+}
+
+type DiagnosisPhoto struct {
+	TakenOn string
+	JPEG    []byte
+}
+
+type DiagnosisRequest struct {
+	Locale    string
+	Month     time.Month
+	DaysSince int
+	Trees     []DiagnosisTree
+	Parts     []string
+	Symptoms  string
+	Problems  []DiagnosisProblem
+	Photos    []DiagnosisPhoto
+}
+
+type DiagnosisAdvice struct {
+	Model      string
+	Candidates []health.Candidate
+}
+
+type DiagnosisAdvisor interface {
+	Suggest(ctx context.Context, req *DiagnosisRequest) (*DiagnosisAdvice, error)
+}
+
+type DiagnosisSuggestionRepository interface {
+	FindByCase(ctx context.Context, caseID uuid.UUID) (*health.Suggestion, error)
+	Save(ctx context.Context, s *health.Suggestion) error
+	CountSince(ctx context.Context, ownerID uuid.UUID, since time.Time) (int, error)
 }

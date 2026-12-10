@@ -2274,6 +2274,62 @@ div.bk-species {
     margin-bottom: 1rem;
 }
 
+.bk-suggestion {
+    margin-top: 1rem;
+}
+
+.bk-suggestion-list {
+    list-style: none;
+    margin: .75rem 0;
+    padding: 0;
+    display: grid;
+    gap: .75rem;
+}
+
+.bk-suggestion-item {
+    padding: .75rem;
+    border: 1px solid var(--bk-border);
+    border-radius: .5rem;
+}
+
+.bk-suggestion-item header {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem;
+    align-items: baseline;
+}
+
+.bk-suggestion-item p {
+    margin: .35rem 0 0;
+}
+
+.bk-suggestion-label {
+    font-weight: 600;
+}
+
+.bk-suggestion-ask {
+    margin-top: .75rem;
+}
+
+.bk-confidence {
+    display: inline-block;
+    padding: 0 .45rem;
+    border-radius: 1rem;
+    font-size: .8rem;
+    background: var(--bk-border);
+    color: var(--bk-text-muted);
+}
+
+.bk-confidence-high {
+    background: var(--bk-moss-soft);
+    color: var(--bk-moss);
+}
+
+.bk-confidence-medium {
+    background: var(--bs-warning-bg-subtle);
+    color: var(--bs-warning-text-emphasis);
+}
+
 .bk-case-results {
     display: grid;
     gap: .5rem;

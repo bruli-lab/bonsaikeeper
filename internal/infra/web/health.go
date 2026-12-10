@@ -21,12 +21,15 @@ const (
 	problemsPath = "/problems"
 	treesField   = "trees"
 	resultPrefix = "result-"
+
+	suggestionGrace = 15 * time.Second
 )
 
 var caseSavedMessages = map[string]string{
 	"opened":              "health.saved.opened",
 	"updated":             "health.saved.updated",
 	"diagnosed":           "health.saved.diagnosed",
+	"suggested":           "health.saved.suggested",
 	"observed":            "health.saved.observed",
 	"observation_deleted": "health.saved.observation_deleted",
 	"closed":              "health.saved.closed",
@@ -360,6 +363,7 @@ type caseDetailData struct {
 	Memos       []memoCard
 	DoneMemos   []doneMemoCard
 	Reuse       []app.TreatmentView
+	Suggest     bool
 }
 
 func (d *caseDetailData) setError(message string) { d.Error = message }
@@ -383,6 +387,7 @@ func (a *server) renderCaseDetail(w http.ResponseWriter, r *http.Request, status
 		return
 	}
 	data.Case, data.Problems, data.Limits, data.Today = v, problems, limits, userToday(r)
+	data.Suggest = a.opts.DiagnosisEnabled
 	data.Kinds, data.Certainties, data.Trends, data.Results = health.Kinds, health.Certainties, health.Trends, health.Results
 	if data.Diagnosis.Certainty == "" {
 		data.Diagnosis = app.DiagnosisInput{
@@ -432,6 +437,34 @@ func (a *server) diagnoseCase(w http.ResponseWriter, r *http.Request) {
 			ID: id, ObservationID: uuid.New(), OwnerID: ownerID, Diagnosis: data.Diagnosis, On: r.PostFormValue("on"), At: time.Now(),
 		}
 	}, "diagnosed")
+}
+
+func (a *server) suggestDiagnosis(w http.ResponseWriter, r *http.Request) {
+	id, err := uuid.Parse(r.PathValue("id"))
+	if err != nil {
+		a.notFound(w, r)
+		return
+	}
+	if a.opts.DiagnosisTimeout > 0 {
+		_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(a.opts.DiagnosisTimeout + suggestionGrace))
+	}
+	u, _ := currentUser(r.Context())
+	cmd := app.SuggestDiagnosisCmd{CaseID: id, OwnerID: u.ID, Locale: localizerFrom(r.Context()).Locale(), At: time.Now()}
+	_, err = a.opts.Commands.Handle(r.Context(), cmd)
+	switch {
+	case errors.Is(err, health.ErrCaseNotFound):
+		a.notFound(w, r)
+	case errors.Is(err, health.ErrCaseClosed):
+		http.Redirect(w, r, casePath(id), http.StatusSeeOther)
+	case err != nil:
+		if errors.Is(err, health.ErrSuggestionFailed) || errors.Is(err, health.ErrSuggestionRefused) {
+			a.opts.Log.WarnContext(r.Context(), "Error suggesting a diagnosis", "case", id, "err", err)
+		}
+		data := &caseDetailData{Section: "suggestion"}
+		a.formError(w, r, err, data, func(status int) { a.renderCaseDetail(w, r, status, data) })
+	default:
+		http.Redirect(w, r, casePath(id)+"?saved=suggested#suggestion", http.StatusSeeOther)
+	}
 }
 
 func (a *server) addObservation(w http.ResponseWriter, r *http.Request) {

@@ -672,3 +672,29 @@ document.querySelectorAll("[data-tabs]").forEach(nav => {
     window.addEventListener("hashchange", () => show(location.hash.slice(1)));
     show(location.hash.slice(1));
 });
+
+document.addEventListener("submit", event => {
+    const form = event.target;
+    if (event.defaultPrevented || form.dataset.busy === undefined) {
+        return;
+    }
+    form.querySelectorAll("button[type=submit]").forEach(button => {
+        button.disabled = true;
+    });
+    const status = form.querySelector("[data-busy-status]");
+    if (status) {
+        status.textContent = form.dataset.busy;
+    }
+});
+
+window.addEventListener("pageshow", event => {
+    if (!event.persisted) {
+        return;
+    }
+    document.querySelectorAll("form[data-busy] button[type=submit]").forEach(button => {
+        button.disabled = false;
+    });
+    document.querySelectorAll("form[data-busy] [data-busy-status]").forEach(status => {
+        status.textContent = "";
+    });
+});

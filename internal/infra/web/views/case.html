@@ -75,6 +75,46 @@
     {{else}}<p class="bk-empty">{{.T "health.photos_empty"}}</p>{{end}}
 </section>
 
+{{if or $c.Suggestion (and $c.Open $d.Suggest $c.Photos)}}
+<section class="bk-panel bk-form-panel bk-suggestion" id="suggestion" aria-labelledby="suggestion-title">
+    <h2 id="suggestion-title" class="bk-form-section"><i class="bi bi-stars" aria-hidden="true"></i> {{.T "health.suggestion.title"}}</h2>
+    {{if eq $d.Section "suggestion"}}{{template "alert" $d.Error}}{{end}}
+    {{with $c.Suggestion}}
+    <p class="bk-product-meta">{{$.T "health.suggestion.meta" ($.FormatDate .On) .Model}}</p>
+    {{if and .Stale $c.Open}}<p class="alert alert-warning" role="status"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i> {{$.T "health.suggestion.stale"}}</p>{{end}}
+    {{if .Candidates}}
+    <ol class="bk-suggestion-list">
+        {{range .Candidates}}<li class="bk-suggestion-item">
+            <header>
+                <a href="/problems/{{.ProblemID}}"><strong>{{.Problem}}</strong></a>
+                <span class="badge bk-kind bk-kind-{{.Kind}}">{{$.T (print "health.kind." .Kind)}}</span>
+                <span class="bk-confidence bk-confidence-{{.Confidence}}">{{$.T (print "health.confidence." .Confidence)}}</span>
+            </header>
+            <p><span class="bk-suggestion-label">{{$.T "health.suggestion.reason"}}</span> {{.Reason}}</p>
+            <p><span class="bk-suggestion-label">{{$.T "health.suggestion.check"}}</span> {{.Check}}</p>
+            {{if .Current}}<p class="bk-product-meta"><i class="bi bi-check2" aria-hidden="true"></i> {{$.T "health.suggestion.current"}}</p>
+            {{else if $c.Open}}<form method="post" action="/health/{{$c.ID}}/diagnose" class="bk-inline-form">
+                <input type="hidden" name="kind" value="{{.Kind}}">
+                <input type="hidden" name="problem" value="{{.ProblemID}}">
+                <input type="hidden" name="certainty" value="suspected">
+                <input type="hidden" name="on" value="{{$d.Today}}">
+                <button type="submit" class="btn btn-sm btn-outline-success"><i class="bi bi-clipboard2-check" aria-hidden="true"></i> {{$.T "health.suggestion.apply"}}</button>
+            </form>{{end}}
+        </li>{{end}}
+    </ol>
+    <p class="form-text">{{$.T "health.suggestion.disclaimer"}}</p>
+    {{else}}<p class="bk-empty">{{$.T "health.suggestion.none"}}</p>{{end}}
+    {{end}}
+    {{if and $c.Open $d.Suggest $c.Photos}}{{if or (not $c.Suggestion) $c.Suggestion.Stale}}
+    <form method="post" action="/health/{{$c.ID}}/suggest#suggestion" class="bk-suggestion-ask" data-busy="{{.T "health.suggestion.busy"}}">
+        <p class="form-text">{{.T "health.suggestion.hint"}}</p>
+        <button type="submit" class="btn btn-success"><i class="bi bi-stars" aria-hidden="true"></i> {{if $c.Suggestion}}{{.T "health.suggestion.again"}}{{else}}{{.T "health.suggestion.ask"}}{{end}}</button>
+        <p class="bk-upload-status" data-busy-status role="status" aria-live="polite"></p>
+    </form>
+    {{end}}{{end}}
+</section>
+{{end}}
+
 <section class="bk-tree-applications bk-case-treatment" id="treatment" aria-labelledby="treatment-title">
     <div class="bk-section-header">
         <h2 id="treatment-title">{{.T "health.treatment"}}</h2>

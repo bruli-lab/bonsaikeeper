@@ -6388,3 +6388,253 @@ func (mock *FeedingPlanRepositoryMock) UpdateCalls() []struct {
 	mock.lockUpdate.RUnlock()
 	return calls
 }
+
+// Ensure, that DiagnosisAdvisorMock does implement app.DiagnosisAdvisor.
+// If this is not the case, regenerate this file with moq.
+var _ app.DiagnosisAdvisor = &DiagnosisAdvisorMock{}
+
+// DiagnosisAdvisorMock is a mock implementation of app.DiagnosisAdvisor.
+//
+//	func TestSomethingThatUsesDiagnosisAdvisor(t *testing.T) {
+//
+//		// make and configure a mocked app.DiagnosisAdvisor
+//		mockedDiagnosisAdvisor := &DiagnosisAdvisorMock{
+//			SuggestFunc: func(ctx context.Context, req *app.DiagnosisRequest) (*app.DiagnosisAdvice, error) {
+//				panic("mock out the Suggest method")
+//			},
+//		}
+//
+//		// use mockedDiagnosisAdvisor in code that requires app.DiagnosisAdvisor
+//		// and then make assertions.
+//
+//	}
+type DiagnosisAdvisorMock struct {
+	// SuggestFunc mocks the Suggest method.
+	SuggestFunc func(ctx context.Context, req *app.DiagnosisRequest) (*app.DiagnosisAdvice, error)
+
+	// calls tracks calls to the methods.
+	calls struct {
+		// Suggest holds details about calls to the Suggest method.
+		Suggest []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// Req is the req argument value.
+			Req *app.DiagnosisRequest
+		}
+	}
+	lockSuggest sync.RWMutex
+}
+
+// Suggest calls SuggestFunc.
+func (mock *DiagnosisAdvisorMock) Suggest(ctx context.Context, req *app.DiagnosisRequest) (*app.DiagnosisAdvice, error) {
+	if mock.SuggestFunc == nil {
+		panic("DiagnosisAdvisorMock.SuggestFunc: method is nil but DiagnosisAdvisor.Suggest was just called")
+	}
+	callInfo := struct {
+		Ctx context.Context
+		Req *app.DiagnosisRequest
+	}{
+		Ctx: ctx,
+		Req: req,
+	}
+	mock.lockSuggest.Lock()
+	mock.calls.Suggest = append(mock.calls.Suggest, callInfo)
+	mock.lockSuggest.Unlock()
+	return mock.SuggestFunc(ctx, req)
+}
+
+// SuggestCalls gets all the calls that were made to Suggest.
+// Check the length with:
+//
+//	len(mockedDiagnosisAdvisor.SuggestCalls())
+func (mock *DiagnosisAdvisorMock) SuggestCalls() []struct {
+	Ctx context.Context
+	Req *app.DiagnosisRequest
+} {
+	var calls []struct {
+		Ctx context.Context
+		Req *app.DiagnosisRequest
+	}
+	mock.lockSuggest.RLock()
+	calls = mock.calls.Suggest
+	mock.lockSuggest.RUnlock()
+	return calls
+}
+
+// Ensure, that DiagnosisSuggestionRepositoryMock does implement app.DiagnosisSuggestionRepository.
+// If this is not the case, regenerate this file with moq.
+var _ app.DiagnosisSuggestionRepository = &DiagnosisSuggestionRepositoryMock{}
+
+// DiagnosisSuggestionRepositoryMock is a mock implementation of app.DiagnosisSuggestionRepository.
+//
+//	func TestSomethingThatUsesDiagnosisSuggestionRepository(t *testing.T) {
+//
+//		// make and configure a mocked app.DiagnosisSuggestionRepository
+//		mockedDiagnosisSuggestionRepository := &DiagnosisSuggestionRepositoryMock{
+//			CountSinceFunc: func(ctx context.Context, ownerID uuid.UUID, since time.Time) (int, error) {
+//				panic("mock out the CountSince method")
+//			},
+//			FindByCaseFunc: func(ctx context.Context, caseID uuid.UUID) (*health.Suggestion, error) {
+//				panic("mock out the FindByCase method")
+//			},
+//			SaveFunc: func(ctx context.Context, s *health.Suggestion) error {
+//				panic("mock out the Save method")
+//			},
+//		}
+//
+//		// use mockedDiagnosisSuggestionRepository in code that requires app.DiagnosisSuggestionRepository
+//		// and then make assertions.
+//
+//	}
+type DiagnosisSuggestionRepositoryMock struct {
+	// CountSinceFunc mocks the CountSince method.
+	CountSinceFunc func(ctx context.Context, ownerID uuid.UUID, since time.Time) (int, error)
+
+	// FindByCaseFunc mocks the FindByCase method.
+	FindByCaseFunc func(ctx context.Context, caseID uuid.UUID) (*health.Suggestion, error)
+
+	// SaveFunc mocks the Save method.
+	SaveFunc func(ctx context.Context, s *health.Suggestion) error
+
+	// calls tracks calls to the methods.
+	calls struct {
+		// CountSince holds details about calls to the CountSince method.
+		CountSince []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// OwnerID is the ownerID argument value.
+			OwnerID uuid.UUID
+			// Since is the since argument value.
+			Since time.Time
+		}
+		// FindByCase holds details about calls to the FindByCase method.
+		FindByCase []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// CaseID is the caseID argument value.
+			CaseID uuid.UUID
+		}
+		// Save holds details about calls to the Save method.
+		Save []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// S is the s argument value.
+			S *health.Suggestion
+		}
+	}
+	lockCountSince sync.RWMutex
+	lockFindByCase sync.RWMutex
+	lockSave       sync.RWMutex
+}
+
+// CountSince calls CountSinceFunc.
+func (mock *DiagnosisSuggestionRepositoryMock) CountSince(ctx context.Context, ownerID uuid.UUID, since time.Time) (int, error) {
+	if mock.CountSinceFunc == nil {
+		panic("DiagnosisSuggestionRepositoryMock.CountSinceFunc: method is nil but DiagnosisSuggestionRepository.CountSince was just called")
+	}
+	callInfo := struct {
+		Ctx     context.Context
+		OwnerID uuid.UUID
+		Since   time.Time
+	}{
+		Ctx:     ctx,
+		OwnerID: ownerID,
+		Since:   since,
+	}
+	mock.lockCountSince.Lock()
+	mock.calls.CountSince = append(mock.calls.CountSince, callInfo)
+	mock.lockCountSince.Unlock()
+	return mock.CountSinceFunc(ctx, ownerID, since)
+}
+
+// CountSinceCalls gets all the calls that were made to CountSince.
+// Check the length with:
+//
+//	len(mockedDiagnosisSuggestionRepository.CountSinceCalls())
+func (mock *DiagnosisSuggestionRepositoryMock) CountSinceCalls() []struct {
+	Ctx     context.Context
+	OwnerID uuid.UUID
+	Since   time.Time
+} {
+	var calls []struct {
+		Ctx     context.Context
+		OwnerID uuid.UUID
+		Since   time.Time
+	}
+	mock.lockCountSince.RLock()
+	calls = mock.calls.CountSince
+	mock.lockCountSince.RUnlock()
+	return calls
+}
+
+// FindByCase calls FindByCaseFunc.
+func (mock *DiagnosisSuggestionRepositoryMock) FindByCase(ctx context.Context, caseID uuid.UUID) (*health.Suggestion, error) {
+	if mock.FindByCaseFunc == nil {
+		panic("DiagnosisSuggestionRepositoryMock.FindByCaseFunc: method is nil but DiagnosisSuggestionRepository.FindByCase was just called")
+	}
+	callInfo := struct {
+		Ctx    context.Context
+		CaseID uuid.UUID
+	}{
+		Ctx:    ctx,
+		CaseID: caseID,
+	}
+	mock.lockFindByCase.Lock()
+	mock.calls.FindByCase = append(mock.calls.FindByCase, callInfo)
+	mock.lockFindByCase.Unlock()
+	return mock.FindByCaseFunc(ctx, caseID)
+}
+
+// FindByCaseCalls gets all the calls that were made to FindByCase.
+// Check the length with:
+//
+//	len(mockedDiagnosisSuggestionRepository.FindByCaseCalls())
+func (mock *DiagnosisSuggestionRepositoryMock) FindByCaseCalls() []struct {
+	Ctx    context.Context
+	CaseID uuid.UUID
+} {
+	var calls []struct {
+		Ctx    context.Context
+		CaseID uuid.UUID
+	}
+	mock.lockFindByCase.RLock()
+	calls = mock.calls.FindByCase
+	mock.lockFindByCase.RUnlock()
+	return calls
+}
+
+// Save calls SaveFunc.
+func (mock *DiagnosisSuggestionRepositoryMock) Save(ctx context.Context, s *health.Suggestion) error {
+	if mock.SaveFunc == nil {
+		panic("DiagnosisSuggestionRepositoryMock.SaveFunc: method is nil but DiagnosisSuggestionRepository.Save was just called")
+	}
+	callInfo := struct {
+		Ctx context.Context
+		S   *health.Suggestion
+	}{
+		Ctx: ctx,
+		S:   s,
+	}
+	mock.lockSave.Lock()
+	mock.calls.Save = append(mock.calls.Save, callInfo)
+	mock.lockSave.Unlock()
+	return mock.SaveFunc(ctx, s)
+}
+
+// SaveCalls gets all the calls that were made to Save.
+// Check the length with:
+//
+//	len(mockedDiagnosisSuggestionRepository.SaveCalls())
+func (mock *DiagnosisSuggestionRepositoryMock) SaveCalls() []struct {
+	Ctx context.Context
+	S   *health.Suggestion
+} {
+	var calls []struct {
+		Ctx context.Context
+		S   *health.Suggestion
+	}
+	mock.lockSave.RLock()
+	calls = mock.calls.Save
+	mock.lockSave.RUnlock()
+	return calls
+}

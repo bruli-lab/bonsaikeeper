@@ -25,6 +25,9 @@ func setRequiredEnv(t *testing.T) {
 	} {
 		t.Setenv(key, value)
 	}
+	for _, key := range []string{"ANTHROPIC_API_KEY", "DIAGNOSIS_API_URL", "DIAGNOSIS_MODEL", "DIAGNOSIS_EFFORT", "DIAGNOSIS_TIMEOUT", "DIAGNOSIS_DAILY_LIMIT"} {
+		t.Setenv(key, "")
+	}
 }
 
 func TestNew(t *testing.T) {
@@ -51,6 +54,31 @@ func TestNew(t *testing.T) {
 		require.False(t, conf.Ntfy.Enabled())
 		require.Equal(t, time.Minute, conf.ReminderTick)
 		require.Equal(t, 30*time.Second, conf.ReminderTimeout)
+		require.False(t, conf.Claude.Enabled())
+		require.Equal(t, "claude-opus-5-5", conf.Claude.Model)
+		require.Equal(t, "high", conf.Claude.Effort)
+		require.Equal(t, 90*time.Second, conf.Claude.Timeout)
+		require.Equal(t, 10, conf.Claude.DailyLimit)
+	})
+
+	t.Run(`Given the Claude settings,
+	when New function is called,
+	then the diagnosis suggestion is enabled`, func(t *testing.T) {
+		setRequiredEnv(t)
+		t.Setenv("ANTHROPIC_API_KEY", "sk-test")
+		t.Setenv("DIAGNOSIS_API_URL", "http://localhost:9000")
+		t.Setenv("DIAGNOSIS_MODEL", "claude-haiku-5-5")
+		t.Setenv("DIAGNOSIS_EFFORT", "medium")
+		t.Setenv("DIAGNOSIS_DAILY_LIMIT", "0")
+
+		conf, err := config.New()
+
+		require.NoError(t, err)
+		require.True(t, conf.Claude.Enabled())
+		require.Equal(t, "http://localhost:9000", conf.Claude.BaseURL)
+		require.Equal(t, "claude-haiku-5-5", conf.Claude.Model)
+		require.Equal(t, "medium", conf.Claude.Effort)
+		require.Equal(t, 0, conf.Claude.DailyLimit)
 	})
 
 	t.Run(`Given the ntfy settings,
@@ -113,6 +141,10 @@ func TestNew(t *testing.T) {
 		{name: "a zero reminder tick", key: "REMINDER_TICK", value: "0s", expectedErr: config.ErrInvalidReminderTimers},
 		{name: "a public URL without scheme", key: "PUBLIC_URL", value: "bonsai.example.com", expectedErr: config.ErrInvalidPublicURL},
 		{name: "an ntfy URL without scheme", key: "NTFY_URL", value: "ntfy.example.com", ntfy: true, expectedErr: config.ErrInvalidNtfyURL},
+		{name: "a Claude URL without scheme", key: "DIAGNOSIS_API_URL", value: "api.example.com", expectedErr: config.ErrInvalidClaudeURL},
+		{name: "an unknown Claude effort", key: "DIAGNOSIS_EFFORT", value: "huge", expectedErr: config.ErrInvalidClaudeEffort},
+		{name: "a zero Claude timeout", key: "DIAGNOSIS_TIMEOUT", value: "0s", expectedErr: config.ErrInvalidClaudeTimeout},
+		{name: "a negative diagnosis limit", key: "DIAGNOSIS_DAILY_LIMIT", value: "-1", expectedErr: config.ErrInvalidDiagnosisLimit},
 		{name: "an ntfy URL without user", key: "NTFY_USER", value: "", ntfy: true, expectedErr: config.ErrMissingNtfySettings},
 	}
 	for _, tt := range invalid {

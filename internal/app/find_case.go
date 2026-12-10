@@ -2,8 +2,10 @@ package app
 
 import (
 	"context"
+	"errors"
 	"time"
 
+	"github.com/bruli-lab/bonsaiKeeper/internal/domain/health"
 	"github.com/bruli-lab/go-core/cqs"
 	"github.com/google/uuid"
 	"go.opentelemetry.io/otel/attribute"
@@ -25,9 +27,10 @@ func (FindCaseQuery) Name() string {
 }
 
 type FindCase struct {
-	reader caseReader
-	photos PhotoRepository
-	tracer trace.Tracer
+	reader      caseReader
+	photos      PhotoRepository
+	suggestions DiagnosisSuggestionRepository
+	tracer      trace.Tracer
 }
 
 func (f *FindCase) Handle(ctx context.Context, query cqs.Query) (any, error) {
@@ -58,8 +61,18 @@ func (f *FindCase) Handle(ctx context.Context, query cqs.Query) (any, error) {
 	for _, o := range observations {
 		v.Observations = append(v.Observations, names.observationView(o))
 	}
+	ids := make([]uuid.UUID, 0, len(photos))
 	for _, p := range photos {
 		v.Photos = append(v.Photos, newPhotoView(p, false))
+		ids = append(ids, p.ID())
+	}
+	suggestion, err := f.suggestions.FindByCase(ctx, c.ID())
+	switch {
+	case errors.Is(err, health.ErrSuggestionNotFound):
+	case err != nil:
+		return nil, recordError(span, err)
+	default:
+		v.Suggestion = names.suggestionView(c, suggestion, health.SuggestionFingerprint(c, health.SuggestionPhotos(ids)))
 	}
 	span.SetStatus(codes.Ok, "case found")
 	return v, nil
@@ -67,7 +80,10 @@ func (f *FindCase) Handle(ctx context.Context, query cqs.Query) (any, error) {
 
 func NewFindCase(
 	users UserRepository, species SpeciesRepository, trees TreeRepository, problems ProblemRepository, cases CaseRepository, photos PhotoRepository,
-	tracer trace.Tracer,
+	suggestions DiagnosisSuggestionRepository, tracer trace.Tracer,
 ) *FindCase {
-	return &FindCase{reader: caseReader{users: users, species: species, trees: trees, problems: problems, cases: cases}, photos: photos, tracer: tracer}
+	return &FindCase{
+		reader: caseReader{users: users, species: species, trees: trees, problems: problems, cases: cases}, photos: photos, suggestions: suggestions,
+		tracer: tracer,
+	}
 }

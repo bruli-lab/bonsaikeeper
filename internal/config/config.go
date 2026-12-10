@@ -23,6 +23,10 @@ var (
 	ErrMissingNtfySettings   = errors.New("NTFY_USER and NTFY_PASSWORD are required with NTFY_URL")
 	ErrInvalidReminderTimers = errors.New("REMINDER_TICK and REMINDER_TIMEOUT must be positive")
 	ErrInvalidPublicURL      = errors.New("PUBLIC_URL must be an HTTP(S) URL")
+	ErrInvalidClaudeURL      = errors.New("DIAGNOSIS_API_URL must be an HTTP(S) URL")
+	ErrInvalidClaudeEffort   = errors.New("DIAGNOSIS_EFFORT must be low, medium, high, xhigh or max")
+	ErrInvalidClaudeTimeout  = errors.New("DIAGNOSIS_TIMEOUT must be positive")
+	ErrInvalidDiagnosisLimit = errors.New("DIAGNOSIS_DAILY_LIMIT must not be negative")
 )
 
 type Config struct {
@@ -41,6 +45,35 @@ type Config struct {
 	Ntfy            Ntfy          `envPrefix:"NTFY_"`
 	ReminderTick    time.Duration `env:"REMINDER_TICK" envDefault:"1m"`
 	ReminderTimeout time.Duration `env:"REMINDER_TIMEOUT" envDefault:"30s"`
+	Claude          Claude
+}
+
+type Claude struct {
+	APIKey     string        `env:"ANTHROPIC_API_KEY"`
+	BaseURL    string        `env:"DIAGNOSIS_API_URL"`
+	Model      string        `env:"DIAGNOSIS_MODEL" envDefault:"claude-opus-5-5"`
+	Effort     string        `env:"DIAGNOSIS_EFFORT" envDefault:"high"`
+	Timeout    time.Duration `env:"DIAGNOSIS_TIMEOUT" envDefault:"90s"`
+	DailyLimit int           `env:"DIAGNOSIS_DAILY_LIMIT" envDefault:"10"`
+}
+
+func (c *Claude) Enabled() bool { return c.APIKey != "" }
+
+func (c *Claude) validate() error {
+	switch {
+	case c.BaseURL != "" && !httpURL(c.BaseURL):
+		return ErrInvalidClaudeURL
+	case c.Timeout <= 0:
+		return ErrInvalidClaudeTimeout
+	case c.DailyLimit < 0:
+		return ErrInvalidDiagnosisLimit
+	}
+	switch c.Effort {
+	case "low", "medium", "high", "xhigh", "max":
+		return nil
+	default:
+		return ErrInvalidClaudeEffort
+	}
 }
 
 type Ntfy struct {
@@ -130,6 +163,9 @@ func New() (*Config, error) {
 		return nil, err
 	}
 	if err := cfg.Ntfy.validate(); err != nil {
+		return nil, err
+	}
+	if err := cfg.Claude.validate(); err != nil {
 		return nil, err
 	}
 	if cfg.PublicURL != "" && !httpURL(cfg.PublicURL) {

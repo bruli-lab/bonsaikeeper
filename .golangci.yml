@@ -45,6 +45,7 @@ linters:
     errcheck:
       check-type-assertions: true
       check-blank: false
+      disable-default-exclusions: true
 
     revive:
       rules:

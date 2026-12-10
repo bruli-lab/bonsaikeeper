@@ -33,6 +33,8 @@ services:
       NTFY_URL: http://ntfy
       NTFY_USER: bonsai
       NTFY_PASSWORD: bonsai_dev
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      DIAGNOSIS_MODEL: ${DIAGNOSIS_MODEL:-claude-opus-5-5}
     volumes:
       - .:/app
       - go-mod-cache:/home/dev/go/pkg/mod
