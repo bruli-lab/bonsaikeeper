@@ -2311,6 +2311,19 @@ div.bk-species {
     margin-top: .75rem;
 }
 
+.bk-suggestion-context {
+    white-space: pre-line;
+}
+
+.bk-suggestion-more {
+    margin-top: .75rem;
+}
+
+.bk-suggestion-more summary {
+    cursor: pointer;
+    font-weight: 600;
+}
+
 .bk-confidence {
     display: inline-block;
     padding: 0 .45rem;

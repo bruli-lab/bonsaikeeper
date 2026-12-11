@@ -130,22 +130,33 @@ func TestAdvisor_Suggest(t *testing.T) {
 		require.Contains(t, last["text"], "Quercus suber (Alzina surera)")
 		require.Contains(t, last["text"], "Month: December")
 		require.Contains(t, last["text"], "in Catalan")
+		require.NotContains(t, last["text"], "ruled out")
+		require.NotContains(t, last["text"], "context")
 	})
 
 	t.Run(`Given a cheaper model with no server-side fallbacks,
 	when Suggest method is called,
-	then it sends neither the fallbacks nor their beta`, func(t *testing.T) {
+	then it sends neither the fallbacks nor their beta, and it lists the problems the owner ruled out and the owner's context`, func(t *testing.T) {
 		t.Parallel()
 		api := &fakeAPI{}
 		srv := api.server(t, http.StatusOK, message("end_turn", `{"candidates":[]}`), 0)
+		req := request()
+		req.RuledOut = []uuid.UUID{thripsID}
+		req.Context = "Repotted two weeks ago.\nFull sun."
 
-		advice, err := newAdvisor(srv.URL, "claude-haiku-5-5", 0).Suggest(t.Context(), request())
+		advice, err := newAdvisor(srv.URL, "claude-haiku-5-5", 0).Suggest(t.Context(), req)
 
 		require.NoError(t, err)
 		require.Empty(t, advice.Candidates)
 		require.Equal(t, "claude-haiku-5-5", api.bodies[0]["model"])
 		require.NotContains(t, api.bodies[0], "fallbacks")
 		require.Empty(t, api.header[0].Get("anthropic-beta"))
+		content, ok := api.bodies[0]["messages"].([]any)[0].(map[string]any)["content"].([]any)
+		require.True(t, ok)
+		last, ok := content[len(content)-1].(map[string]any)
+		require.True(t, ok)
+		require.Contains(t, last["text"], "ruled out these problems, do not suggest them: "+thripsID.String())
+		require.Contains(t, last["text"], "(care, place, recent work): Repotted two weeks ago. Full sun.\n")
 	})
 
 	tests := []struct {

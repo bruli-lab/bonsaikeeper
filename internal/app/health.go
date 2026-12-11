@@ -209,6 +209,8 @@ type SuggestionView struct {
 	On         string
 	Model      string
 	Candidates []CandidateView
+	Dismissed  []string
+	Context    string
 	Stale      bool
 }
 
@@ -400,11 +402,16 @@ func (w caseWriter) change(ctx context.Context, id, ownerID uuid.UUID, at time.T
 
 func (n *caseNames) suggestionView(c *health.Case, s *health.Suggestion, fingerprint string) *SuggestionView {
 	d := s.Data()
-	v := &SuggestionView{On: health.DateOf(d.CreatedAt.In(n.location)).String(), Model: d.Model, Stale: !s.Matches(fingerprint)}
+	v := &SuggestionView{On: health.DateOf(d.CreatedAt.In(n.location)).String(), Model: d.Model, Context: d.Context, Stale: !s.Matches(fingerprint)}
 	current := c.Diagnosis()
+	for _, id := range d.Dismissed {
+		if p, ok := n.problems[id]; ok && p.VisibleTo(c.OwnerID()) {
+			v.Dismissed = append(v.Dismissed, p.Details().Names.For(n.locale))
+		}
+	}
 	for _, cand := range d.Candidates {
 		p, ok := n.problems[cand.ProblemID]
-		if !ok || !p.VisibleTo(c.OwnerID()) {
+		if !ok || !p.VisibleTo(c.OwnerID()) || s.IsDismissed(cand.ProblemID) {
 			continue
 		}
 		pd := p.Details()

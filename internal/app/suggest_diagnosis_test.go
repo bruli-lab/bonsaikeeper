@@ -47,6 +47,8 @@ type suggestErrs struct {
 	storage  error
 	advisor  error
 	save     error
+	previous *health.Suggestion
+	findErr  error
 }
 
 func newSuggestDeps(errs *suggestErrs) suggestDeps {
@@ -62,6 +64,15 @@ func newSuggestDeps(errs *suggestErrs) suggestDeps {
 			return io.NopCloser(strings.NewReader(id.String() + "/" + size.String())), nil
 		}},
 		suggestions: &DiagnosisSuggestionRepositoryMock{
+			FindByCaseFunc: func(context.Context, uuid.UUID) (*health.Suggestion, error) {
+				switch {
+				case errs.findErr != nil:
+					return nil, errs.findErr
+				case errs.previous == nil:
+					return nil, health.ErrSuggestionNotFound
+				}
+				return errs.previous, nil
+			},
 			CountSinceFunc: func(context.Context, uuid.UUID, time.Time) (int, error) { return errs.count, errs.countErr },
 			SaveFunc:       func(context.Context, *health.Suggestion) error { return errs.save },
 		},
@@ -91,11 +102,26 @@ func (d suggestDeps) handler(limit int, withAdvisor bool) *app.SuggestDiagnosis 
 	return app.NewSuggestDiagnosis(deps, tracer())
 }
 
+func answeredSuggestion(t *testing.T, photos []*photo.Photo, note string) *health.Suggestion {
+	t.Helper()
+	c, err := newHealthDeps(&healthErrs{}).cases.FindByID(t.Context(), caseID)
+	require.NoError(t, err)
+	ids := make([]uuid.UUID, 0, len(photos))
+	for _, p := range photos {
+		ids = append(ids, p.ID())
+	}
+	return health.RestoreSuggestion(&health.SuggestionData{
+		CaseID: caseID, OwnerID: careOwnerID, Fingerprint: health.SuggestionFingerprint(c, ids), Model: "claude-opus-5-5", Context: note, CreatedAt: now,
+	})
+}
+
 func TestSuggestDiagnosis_Handle(t *testing.T) {
 	t.Parallel()
 	cured := []health.CaseTree{{TreeID: bigJuniper, Result: health.Cured}}
 	closed := fixtures.CaseBuilder{ID: &caseID, OwnerID: &careOwnerID, ClosedOn: new("2026-11-30"), Trees: &cured}.Build()
 	own, one := app.SuggestDiagnosisCmd{CaseID: caseID, OwnerID: careOwnerID}, casePhotos(1)
+	badContext := app.SuggestDiagnosisCmd{CaseID: caseID, OwnerID: careOwnerID, Context: "Full sun\x00"}
+	upToDate := answeredSuggestion(t, one, "")
 	tests := []struct {
 		name        string
 		cmd         cqs.Command
@@ -111,6 +137,9 @@ func TestSuggestDiagnosis_Handle(t *testing.T) {
 		{name: "failing photos", cmd: own, errs: suggestErrs{health: healthErrs{photos: errTest}}, expectedErr: errTest},
 		{name: "the daily limit reached", cmd: own, errs: suggestErrs{photos: one, count: 10}, expectedErr: health.ErrSuggestionLimit},
 		{name: "a failing count", cmd: own, errs: suggestErrs{photos: one, countErr: errTest}, expectedErr: errTest},
+		{name: "an invalid context", cmd: badContext, errs: suggestErrs{photos: one}, expectedErr: health.ErrInvalidSuggestionContext},
+		{name: "an up to date suggestion", cmd: own, errs: suggestErrs{photos: one, previous: upToDate}, expectedErr: health.ErrSuggestionUpToDate},
+		{name: "a failing previous suggestion", cmd: own, errs: suggestErrs{photos: one, findErr: errTest}, expectedErr: errTest},
 		{name: "failing problems", cmd: own, errs: suggestErrs{photos: one, health: healthErrs{problems: errTest}}, expectedErr: errTest},
 		{name: "a failing storage", cmd: own, errs: suggestErrs{photos: one, storage: errTest}, expectedErr: errTest},
 		{name: "a failing advisor", cmd: own, errs: suggestErrs{photos: one, advisor: health.ErrSuggestionFailed}, expectedErr: health.ErrSuggestionFailed},
@@ -167,6 +196,45 @@ func TestSuggestDiagnosis_Handle(t *testing.T) {
 		c, _ := stored.FindByID(t.Context(), caseID)
 		ids := []uuid.UUID{photos[0].ID(), photos[1].ID(), photos[2].ID(), photos[3].ID()}
 		require.Equal(t, health.SuggestionFingerprint(c, ids), saved.Fingerprint)
+		require.Empty(t, req.RuledOut)
+		require.Empty(t, req.Context)
+		require.Empty(t, saved.Dismissed)
+		require.Empty(t, saved.Context)
+	})
+
+	t.Run(`Given a previous suggestion with a dismissed problem,
+	when SuggestDiagnosis is handled,
+	then it tells the advisor, keeps it dismissed and drops it from the new candidates`, func(t *testing.T) {
+		t.Parallel()
+		previous := health.RestoreSuggestion(&health.SuggestionData{
+			CaseID: caseID, OwnerID: careOwnerID, Fingerprint: "old", Model: "claude-opus-5-5", CreatedAt: now,
+			Candidates: []health.Candidate{{ProblemID: thripsID, Confidence: health.LowConfidence, Reason: "x", Check: "y"}},
+			Dismissed:  []uuid.UUID{thripsID},
+		})
+		deps := newSuggestDeps(&suggestErrs{photos: casePhotos(1), previous: previous})
+
+		_, err := deps.handler(10, true).Handle(t.Context(), app.SuggestDiagnosisCmd{CaseID: caseID, OwnerID: careOwnerID, Locale: "ca", At: now})
+
+		require.NoError(t, err)
+		require.Equal(t, []uuid.UUID{thripsID}, deps.advisor.SuggestCalls()[0].Req.RuledOut)
+		saved := deps.suggestions.SaveCalls()[0].S.Data()
+		require.Empty(t, saved.Candidates)
+		require.Equal(t, []uuid.UUID{thripsID}, saved.Dismissed)
+	})
+
+	t.Run(`Given an up to date suggestion and a new context from the owner,
+	when SuggestDiagnosis is handled,
+	then it sends the context to the advisor and saves it with the suggestion`, func(t *testing.T) {
+		t.Parallel()
+		photos := casePhotos(1)
+		deps := newSuggestDeps(&suggestErrs{photos: photos, previous: answeredSuggestion(t, photos, "Full sun.")})
+		cmd := app.SuggestDiagnosisCmd{CaseID: caseID, OwnerID: careOwnerID, Locale: "ca", Context: "  Repotted two weeks ago.  ", At: now}
+
+		_, err := deps.handler(10, true).Handle(t.Context(), cmd)
+
+		require.NoError(t, err)
+		require.Equal(t, "Repotted two weeks ago.", deps.advisor.SuggestCalls()[0].Req.Context)
+		require.Equal(t, "Repotted two weeks ago.", deps.suggestions.SaveCalls()[0].S.Context())
 	})
 
 	t.Run(`Given no daily limit,
@@ -202,7 +270,7 @@ func TestFindCase_Suggestion(t *testing.T) {
 			t.Parallel()
 			deps := newHealthDeps(&healthErrs{})
 			suggestion := health.RestoreSuggestion(&health.SuggestionData{
-				CaseID: caseID, OwnerID: careOwnerID, Fingerprint: tt.fingerprint, Model: "claude-opus-5-5", CreatedAt: now,
+				CaseID: caseID, OwnerID: careOwnerID, Fingerprint: tt.fingerprint, Model: "claude-opus-5-5", Context: "Full sun.", CreatedAt: now,
 				Candidates: []health.Candidate{
 					{ProblemID: mildewID, Confidence: health.MediumConfidence, Reason: "White powder.", Check: "Rub it off."},
 					{ProblemID: strangerProb, Confidence: health.LowConfidence, Reason: "x", Check: "y"},
@@ -219,13 +287,37 @@ func TestFindCase_Suggestion(t *testing.T) {
 			v, ok := result.(app.CaseView)
 			require.True(t, ok)
 			require.Equal(t, &app.SuggestionView{
-				On: "2026-12-01", Model: "claude-opus-5-5", Stale: tt.stale,
+				On: "2026-12-01", Model: "claude-opus-5-5", Context: "Full sun.", Stale: tt.stale,
 				Candidates: []app.CandidateView{{
 					ProblemID: mildewID, Problem: "Oïdi", Kind: "fungus", Confidence: "medium", Reason: "White powder.", Check: "Rub it off.", Current: true,
 				}},
 			}, v.Suggestion)
 		})
 	}
+
+	t.Run(`Given a stored suggestion with a dismissed candidate,
+	when FindCase is handled,
+	then it hides the candidate and lists it as dismissed`, func(t *testing.T) {
+		t.Parallel()
+		deps := newHealthDeps(&healthErrs{})
+		suggestion := health.RestoreSuggestion(&health.SuggestionData{
+			CaseID: caseID, OwnerID: careOwnerID, Fingerprint: "fp", Model: "claude-opus-5-5", CreatedAt: now,
+			Candidates: []health.Candidate{{ProblemID: mildewID, Confidence: health.MediumConfidence, Reason: "White powder.", Check: "Rub it off."}},
+			Dismissed:  []uuid.UUID{mildewID, strangerProb},
+		})
+		suggestions := &DiagnosisSuggestionRepositoryMock{
+			FindByCaseFunc: func(context.Context, uuid.UUID) (*health.Suggestion, error) { return suggestion, nil },
+		}
+
+		result, err := app.NewFindCase(deps.users, deps.species, deps.trees, deps.problems, deps.cases, deps.photos, suggestions, tracer()).
+			Handle(t.Context(), app.FindCaseQuery{ID: caseID, OwnerID: careOwnerID, Locale: "ca", At: now})
+
+		require.NoError(t, err)
+		v, ok := result.(app.CaseView)
+		require.True(t, ok)
+		require.Empty(t, v.Suggestion.Candidates)
+		require.Equal(t, []string{"Oïdi"}, v.Suggestion.Dismissed)
+	})
 
 	t.Run(`Given a failing suggestion repository,
 	when FindCase is handled,

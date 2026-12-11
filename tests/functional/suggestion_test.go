@@ -61,7 +61,7 @@ func TestDiagnosisSuggestion(t *testing.T) {
 
 		page = owner.Get(t, caseURL)
 		require.Contains(t, page.Body, "Rub a shoot: the powder wipes off.")
-		require.NotContains(t, page.Body, "Torna a suggerir")
+		require.Contains(t, page.Body, `<details class="bk-suggestion-more">`)
 		require.Len(t, claude.Calls(), 1)
 
 		page = owner.PostFiles(t, app.BaseURL+"/trees/"+tree+"/photos?case="+caseID, photo, nil)
@@ -74,16 +74,24 @@ func TestDiagnosisSuggestion(t *testing.T) {
 		require.Contains(t, page.Body, "<h1>Oïdi</h1>")
 		require.Contains(t, page.Body, "És el diagnòstic actual.")
 
-		page = owner.Post(t, caseURL+"/suggest", nil)
+		page = owner.Post(t, caseURL+"/suggest", url.Values{"context": {"Repotted two weeks ago."}})
 		require.Equal(t, "/health/"+caseID+"?saved=suggested", page.Path)
 		calls = claude.Calls()
 		require.Len(t, calls, 2)
 		require.Equal(t, 2, calls[1].Images)
+		require.Contains(t, calls[1].Text, "Repotted two weeks ago.")
+		require.Contains(t, page.Body, `<span class="bk-suggestion-label">Context:</span> Repotted two weeks ago.`)
 		require.NotContains(t, page.Body, "Hi ha fotos o símptomes nous")
 
 		page = owner.Post(t, caseURL+"/suggest", nil)
 		require.Equal(t, http.StatusUnprocessableEntity, page.Status)
 		require.Contains(t, page.Body, "Ja has demanat tots els suggeriments d&#39;avui.")
 		require.Len(t, claude.Calls(), 2)
+
+		page = owner.Post(t, caseURL+"/suggestion/"+mildew+"/dismiss", nil)
+		require.Equal(t, "/health/"+caseID+"?saved=dismissed", page.Path)
+		require.Contains(t, page.Body, "Descartats: Oïdi")
+		require.NotContains(t, page.Body, "Rub a shoot: the powder wipes off.")
+		require.Equal(t, http.StatusNotFound, owner.Post(t, caseURL+"/suggestion/"+mildew+"/dismiss", nil).Status)
 	})
 }

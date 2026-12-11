@@ -159,6 +159,7 @@ func run() error {
 		Users: users, Species: speciesRepo, Trees: treeRepo, Problems: problemRepo, Cases: caseRepo, Photos: photoRepo, Storage: storage,
 		Suggestions: suggestionRepo, Advisor: diagnosisAdvisor(&conf.Claude, tracer), DailyLimit: conf.Claude.DailyLimit,
 	}, tracer))
+	commandBus.Subscribe(app.DismissCandidateCmdName, app.NewDismissCandidate(caseRepo, suggestionRepo, tracer))
 	commandBus.Subscribe(app.CloseCaseCmdName, app.NewCloseCase(users, caseRepo, tracer))
 	commandBus.Subscribe(app.ReopenCaseCmdName, app.NewReopenCase(users, caseRepo, tracer))
 	commandBus.Subscribe(app.DeleteCaseCmdName, app.NewDeleteCase(caseRepo, tracer))

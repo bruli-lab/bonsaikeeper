@@ -237,6 +237,8 @@ type DiagnosisRequest struct {
 	Parts     []string
 	Symptoms  string
 	Problems  []DiagnosisProblem
+	RuledOut  []uuid.UUID
+	Context   string
 	Photos    []DiagnosisPhoto
 }
 
@@ -252,5 +254,6 @@ type DiagnosisAdvisor interface {
 type DiagnosisSuggestionRepository interface {
 	FindByCase(ctx context.Context, caseID uuid.UUID) (*health.Suggestion, error)
 	Save(ctx context.Context, s *health.Suggestion) error
+	SaveDismissed(ctx context.Context, s *health.Suggestion) error
 	CountSince(ctx context.Context, ownerID uuid.UUID, since time.Time) (int, error)
 }

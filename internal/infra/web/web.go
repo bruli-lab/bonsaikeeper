@@ -202,6 +202,7 @@ func NewHandler(opts *Options) (http.Handler, error) {
 	mux.Handle("POST /health/{id}/edit", a.requireUser(http.HandlerFunc(a.updateCase)))
 	mux.Handle("POST /health/{id}/diagnose", a.requireUser(http.HandlerFunc(a.diagnoseCase)))
 	mux.Handle("POST /health/{id}/suggest", a.requireUser(http.HandlerFunc(a.suggestDiagnosis)))
+	mux.Handle("POST /health/{id}/suggestion/{problem}/dismiss", a.requireUser(http.HandlerFunc(a.dismissCandidate)))
 	mux.Handle("POST /health/{id}/observations", a.requireUser(http.HandlerFunc(a.addObservation)))
 	mux.Handle("POST /health/{id}/observations/{observation}/delete", a.requireUser(http.HandlerFunc(a.deleteObservation)))
 	mux.Handle("POST /health/{id}/close", a.requireUser(http.HandlerFunc(a.closeCase)))

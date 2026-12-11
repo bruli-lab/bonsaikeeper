@@ -6480,6 +6480,9 @@ var _ app.DiagnosisSuggestionRepository = &DiagnosisSuggestionRepositoryMock{}
 //			SaveFunc: func(ctx context.Context, s *health.Suggestion) error {
 //				panic("mock out the Save method")
 //			},
+//			SaveDismissedFunc: func(ctx context.Context, s *health.Suggestion) error {
+//				panic("mock out the SaveDismissed method")
+//			},
 //		}
 //
 //		// use mockedDiagnosisSuggestionRepository in code that requires app.DiagnosisSuggestionRepository
@@ -6495,6 +6498,9 @@ type DiagnosisSuggestionRepositoryMock struct {
 
 	// SaveFunc mocks the Save method.
 	SaveFunc func(ctx context.Context, s *health.Suggestion) error
+
+	// SaveDismissedFunc mocks the SaveDismissed method.
+	SaveDismissedFunc func(ctx context.Context, s *health.Suggestion) error
 
 	// calls tracks calls to the methods.
 	calls struct {
@@ -6521,10 +6527,18 @@ type DiagnosisSuggestionRepositoryMock struct {
 			// S is the s argument value.
 			S *health.Suggestion
 		}
+		// SaveDismissed holds details about calls to the SaveDismissed method.
+		SaveDismissed []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// S is the s argument value.
+			S *health.Suggestion
+		}
 	}
-	lockCountSince sync.RWMutex
-	lockFindByCase sync.RWMutex
-	lockSave       sync.RWMutex
+	lockCountSince    sync.RWMutex
+	lockFindByCase    sync.RWMutex
+	lockSave          sync.RWMutex
+	lockSaveDismissed sync.RWMutex
 }
 
 // CountSince calls CountSinceFunc.
@@ -6636,5 +6650,41 @@ func (mock *DiagnosisSuggestionRepositoryMock) SaveCalls() []struct {
 	mock.lockSave.RLock()
 	calls = mock.calls.Save
 	mock.lockSave.RUnlock()
+	return calls
+}
+
+// SaveDismissed calls SaveDismissedFunc.
+func (mock *DiagnosisSuggestionRepositoryMock) SaveDismissed(ctx context.Context, s *health.Suggestion) error {
+	if mock.SaveDismissedFunc == nil {
+		panic("DiagnosisSuggestionRepositoryMock.SaveDismissedFunc: method is nil but DiagnosisSuggestionRepository.SaveDismissed was just called")
+	}
+	callInfo := struct {
+		Ctx context.Context
+		S   *health.Suggestion
+	}{
+		Ctx: ctx,
+		S:   s,
+	}
+	mock.lockSaveDismissed.Lock()
+	mock.calls.SaveDismissed = append(mock.calls.SaveDismissed, callInfo)
+	mock.lockSaveDismissed.Unlock()
+	return mock.SaveDismissedFunc(ctx, s)
+}
+
+// SaveDismissedCalls gets all the calls that were made to SaveDismissed.
+// Check the length with:
+//
+//	len(mockedDiagnosisSuggestionRepository.SaveDismissedCalls())
+func (mock *DiagnosisSuggestionRepositoryMock) SaveDismissedCalls() []struct {
+	Ctx context.Context
+	S   *health.Suggestion
+} {
+	var calls []struct {
+		Ctx context.Context
+		S   *health.Suggestion
+	}
+	mock.lockSaveDismissed.RLock()
+	calls = mock.calls.SaveDismissed
+	mock.lockSaveDismissed.RUnlock()
 	return calls
 }

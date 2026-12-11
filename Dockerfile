@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1.29
 
-FROM --platform=$BUILDPLATFORM golang:1.27.4 AS builder
+FROM --platform=$BUILDPLATFORM golang:1.27.5 AS builder
 WORKDIR /src
 
 ENV GOPROXY=https://proxy.golang.org,direct

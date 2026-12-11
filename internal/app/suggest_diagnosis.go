@@ -3,6 +3,7 @@ package app
 import (
 	"cmp"
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"slices"
@@ -24,6 +25,7 @@ type SuggestDiagnosisCmd struct {
 	CaseID  uuid.UUID
 	OwnerID uuid.UUID
 	Locale  string
+	Context string
 	At      time.Time
 }
 
@@ -77,34 +79,74 @@ func (s *SuggestDiagnosis) Handle(ctx context.Context, cmd cqs.Command) ([]event
 	if err = s.checkLimit(ctx, co.OwnerID, now); err != nil {
 		return nil, recordError(span, err)
 	}
-	if len(photos) > health.MaxSuggestionPhotos {
-		photos = photos[:health.MaxSuggestionPhotos]
-	}
-	req, known, err := s.request(ctx, c, co.Locale, now)
+	d, err := s.prepare(ctx, c, photos, co.Locale, co.Context, now)
 	if err != nil {
 		return nil, recordError(span, err)
 	}
-	ids := make([]uuid.UUID, 0, len(photos))
-	for _, p := range photos {
-		data, err := s.readMedium(ctx, p)
-		if err != nil {
-			return nil, recordError(span, err)
-		}
-		req.Photos = append(req.Photos, DiagnosisPhoto{TakenOn: p.TakenOn().String(), JPEG: data})
-		ids = append(ids, p.ID())
-	}
+	req := d.req
 	span.SetAttributes(attribute.Int("diagnosis.photos", len(req.Photos)), attribute.Int("diagnosis.problems", len(req.Problems)))
 	advice, err := s.advisor.Suggest(ctx, req)
 	if err != nil {
 		return nil, recordError(span, err)
 	}
-	suggestion := health.NewSuggestion(c, health.SuggestionFingerprint(c, ids), advice.Model, advice.Candidates, known, co.At)
+	suggestion := health.NewSuggestion(c, d.fingerprint, advice.Model, advice.Candidates, d.known, co.At)
+	suggestion.Inherit(d.previous)
+	if err = suggestion.AddContext(d.req.Context); err != nil {
+		return nil, recordError(span, err)
+	}
 	if err = s.suggestions.Save(ctx, suggestion); err != nil {
 		return nil, recordError(span, err)
 	}
 	span.SetAttributes(attribute.Int("diagnosis.candidates", len(suggestion.Candidates())))
 	span.SetStatus(codes.Ok, "diagnosis suggested")
 	return nil, nil
+}
+
+type suggestionDraft struct {
+	req         *DiagnosisRequest
+	known       func(uuid.UUID) bool
+	fingerprint string
+	previous    *health.Suggestion
+}
+
+func (s *SuggestDiagnosis) prepare(ctx context.Context, c *health.Case, photos []*photo.Photo, locale, rawNote string, now time.Time) (*suggestionDraft, error) {
+	note, err := health.ParseSuggestionContext(rawNote)
+	if err != nil {
+		return nil, err
+	}
+	if len(photos) > health.MaxSuggestionPhotos {
+		photos = photos[:health.MaxSuggestionPhotos]
+	}
+	ids := make([]uuid.UUID, 0, len(photos))
+	for _, p := range photos {
+		ids = append(ids, p.ID())
+	}
+	d := &suggestionDraft{fingerprint: health.SuggestionFingerprint(c, ids)}
+	d.previous, err = s.suggestions.FindByCase(ctx, c.ID())
+	switch {
+	case errors.Is(err, health.ErrSuggestionNotFound):
+		d.previous = nil
+	case err != nil:
+		return nil, err
+	}
+	if d.previous != nil && d.previous.Answers(d.fingerprint, note) {
+		return nil, health.ErrSuggestionUpToDate
+	}
+	if d.req, d.known, err = s.request(ctx, c, locale, now); err != nil {
+		return nil, err
+	}
+	d.req.Context = note
+	if d.previous != nil {
+		d.req.RuledOut = d.previous.Dismissed()
+	}
+	for _, p := range photos {
+		data, err := s.readMedium(ctx, p)
+		if err != nil {
+			return nil, err
+		}
+		d.req.Photos = append(d.req.Photos, DiagnosisPhoto{TakenOn: p.TakenOn().String(), JPEG: data})
+	}
+	return d, nil
 }
 
 func (s *SuggestDiagnosis) checkLimit(ctx context.Context, ownerID uuid.UUID, now time.Time) error {

@@ -30,6 +30,7 @@ var caseSavedMessages = map[string]string{
 	"updated":             "health.saved.updated",
 	"diagnosed":           "health.saved.diagnosed",
 	"suggested":           "health.saved.suggested",
+	"dismissed":           "health.saved.dismissed",
 	"observed":            "health.saved.observed",
 	"observation_deleted": "health.saved.observation_deleted",
 	"closed":              "health.saved.closed",
@@ -364,6 +365,7 @@ type caseDetailData struct {
 	DoneMemos   []doneMemoCard
 	Reuse       []app.TreatmentView
 	Suggest     bool
+	Context     string
 }
 
 func (d *caseDetailData) setError(message string) { d.Error = message }
@@ -449,7 +451,8 @@ func (a *server) suggestDiagnosis(w http.ResponseWriter, r *http.Request) {
 		_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(a.opts.DiagnosisTimeout + suggestionGrace))
 	}
 	u, _ := currentUser(r.Context())
-	cmd := app.SuggestDiagnosisCmd{CaseID: id, OwnerID: u.ID, Locale: localizerFrom(r.Context()).Locale(), At: time.Now()}
+	note := r.PostFormValue("context")
+	cmd := app.SuggestDiagnosisCmd{CaseID: id, OwnerID: u.ID, Locale: localizerFrom(r.Context()).Locale(), Context: note, At: time.Now()}
 	_, err = a.opts.Commands.Handle(r.Context(), cmd)
 	switch {
 	case errors.Is(err, health.ErrCaseNotFound):
@@ -460,10 +463,35 @@ func (a *server) suggestDiagnosis(w http.ResponseWriter, r *http.Request) {
 		if errors.Is(err, health.ErrSuggestionFailed) || errors.Is(err, health.ErrSuggestionRefused) {
 			a.opts.Log.WarnContext(r.Context(), "Error suggesting a diagnosis", "case", id, "err", err)
 		}
-		data := &caseDetailData{Section: "suggestion"}
+		data := &caseDetailData{Section: "suggestion", Context: note}
 		a.formError(w, r, err, data, func(status int) { a.renderCaseDetail(w, r, status, data) })
 	default:
 		http.Redirect(w, r, casePath(id)+"?saved=suggested#suggestion", http.StatusSeeOther)
+	}
+}
+
+func (a *server) dismissCandidate(w http.ResponseWriter, r *http.Request) {
+	id, err := uuid.Parse(r.PathValue("id"))
+	if err != nil {
+		a.notFound(w, r)
+		return
+	}
+	problemID, err := uuid.Parse(r.PathValue("problem"))
+	if err != nil {
+		a.notFound(w, r)
+		return
+	}
+	u, _ := currentUser(r.Context())
+	_, err = a.opts.Commands.Handle(r.Context(), app.DismissCandidateCmd{CaseID: id, OwnerID: u.ID, ProblemID: problemID})
+	switch {
+	case errors.Is(err, health.ErrCaseNotFound), errors.Is(err, health.ErrSuggestionNotFound), errors.Is(err, health.ErrCandidateNotFound):
+		a.notFound(w, r)
+	case errors.Is(err, health.ErrCaseClosed):
+		http.Redirect(w, r, casePath(id), http.StatusSeeOther)
+	case err != nil:
+		a.fail(w, r, "Error dismissing a candidate", err)
+	default:
+		http.Redirect(w, r, casePath(id)+"?saved=dismissed#suggestion", http.StatusSeeOther)
 	}
 }
 

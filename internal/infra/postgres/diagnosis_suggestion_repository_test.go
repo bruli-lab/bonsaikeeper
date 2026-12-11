@@ -42,6 +42,7 @@ func TestDiagnosisSuggestionRepository(t *testing.T) {
 			{ProblemID: catalogue[1].ID(), Confidence: health.LowConfidence, Reason: "Yellow leaves.", Check: "Check the roots."},
 			{ProblemID: catalogue[2].ID(), Confidence: health.MediumConfidence, Reason: "Webs.", Check: "Use a lens."},
 		}, known, later)
+		require.NoError(t, second.AddContext("Repotted two weeks ago."))
 		require.NoError(t, repo.Save(t.Context(), second))
 
 		found, err := repo.FindByCase(t.Context(), c.ID())
@@ -51,6 +52,16 @@ func TestDiagnosisSuggestionRepository(t *testing.T) {
 		require.True(t, found.Matches("second"))
 		require.Equal(t, w.owner, found.Data().OwnerID)
 		require.True(t, later.Equal(found.Data().CreatedAt))
+		require.Empty(t, found.Dismissed())
+		require.Equal(t, "Repotted two weeks ago.", found.Context())
+
+		require.NoError(t, found.Dismiss(catalogue[2].ID()))
+		require.NoError(t, repo.SaveDismissed(t.Context(), found))
+		found, err = repo.FindByCase(t.Context(), c.ID())
+		require.NoError(t, err)
+		require.Equal(t, []uuid.UUID{catalogue[2].ID()}, found.Dismissed())
+		other := fixtures.CaseBuilder{ID: new(uuid.New()), OwnerID: &w.owner, Diagnosis: &free, Trees: &[]health.CaseTree{{TreeID: w.olive1.ID()}}}.Build()
+		require.ErrorIs(t, repo.SaveDismissed(t.Context(), health.NewSuggestion(other, "x", "m", nil, known, later)), health.ErrSuggestionNotFound)
 
 		count, err := repo.CountSince(t.Context(), w.owner, fixtures.CreatedAt)
 		require.NoError(t, err)

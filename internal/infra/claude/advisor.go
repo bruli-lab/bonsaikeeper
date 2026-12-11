@@ -225,6 +225,16 @@ func caseText(req *app.DiagnosisRequest) string {
 		_, _ = fmt.Fprintf(&b, "- What the owner sees: %s\n", req.Symptoms)
 	}
 	_, _ = fmt.Fprintf(&b, "- Noticed %d days ago\n- Month: %s\n", req.DaysSince, req.Month)
+	if req.Context != "" {
+		_, _ = fmt.Fprintf(&b, "- What the owner says about the trees' context (care, place, recent work): %s\n", oneLine(req.Context))
+	}
+	if len(req.RuledOut) > 0 {
+		ids := make([]string, 0, len(req.RuledOut))
+		for _, id := range req.RuledOut {
+			ids = append(ids, id.String())
+		}
+		_, _ = fmt.Fprintf(&b, "- The owner has already ruled out these problems, do not suggest them: %s\n", strings.Join(ids, ", "))
+	}
 	language, ok := languages[req.Locale]
 	if !ok {
 		language = "English"

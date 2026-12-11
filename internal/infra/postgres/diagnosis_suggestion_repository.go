@@ -40,8 +40,8 @@ func (r *DiagnosisSuggestionRepository) FindByCase(ctx context.Context, caseID u
 		raw []byte
 	)
 	err := r.pool.QueryRow(ctx,
-		"SELECT case_id, owner_id, fingerprint, model, candidates, created_at FROM health_case_suggestions WHERE case_id = $1", caseID,
-	).Scan(&d.CaseID, &d.OwnerID, &d.Fingerprint, &d.Model, &raw, &d.CreatedAt)
+		"SELECT case_id, owner_id, fingerprint, model, candidates, dismissed, context, created_at FROM health_case_suggestions WHERE case_id = $1", caseID,
+	).Scan(&d.CaseID, &d.OwnerID, &d.Fingerprint, &d.Model, &raw, &d.Dismissed, &d.Context, &d.CreatedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, health.ErrSuggestionNotFound
 	}
@@ -74,10 +74,11 @@ func (r *DiagnosisSuggestionRepository) Save(ctx context.Context, s *health.Sugg
 		return recordError(span, fmt.Errorf("failed to encode diagnosis suggestion: %w", err))
 	}
 	err = pgx.BeginFunc(ctx, r.pool, func(tx pgx.Tx) error {
-		if _, err := tx.Exec(ctx, `INSERT INTO health_case_suggestions (case_id, owner_id, fingerprint, model, candidates, created_at)
-VALUES ($1, $2, $3, $4, $5, $6)
+		if _, err := tx.Exec(ctx, `INSERT INTO health_case_suggestions (case_id, owner_id, fingerprint, model, candidates, dismissed, context, created_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
 ON CONFLICT (case_id) DO UPDATE SET fingerprint = EXCLUDED.fingerprint, model = EXCLUDED.model, candidates = EXCLUDED.candidates,
-created_at = EXCLUDED.created_at`, d.CaseID, d.OwnerID, d.Fingerprint, d.Model, raw, d.CreatedAt); err != nil {
+dismissed = EXCLUDED.dismissed, context = EXCLUDED.context, created_at = EXCLUDED.created_at`,
+			d.CaseID, d.OwnerID, d.Fingerprint, d.Model, raw, dismissedIDs(d.Dismissed), d.Context, d.CreatedAt); err != nil {
 			return fmt.Errorf("failed to save diagnosis suggestion: %w", err)
 		}
 		if _, err := tx.Exec(ctx, "INSERT INTO diagnosis_requests (owner_id, case_id, created_at) VALUES ($1, $2, $3)",
@@ -102,4 +103,25 @@ func (r *DiagnosisSuggestionRepository) CountSince(ctx context.Context, ownerID 
 	}
 	span.SetStatus(codes.Ok, "diagnosis requests counted")
 	return count, nil
+}
+
+func (r *DiagnosisSuggestionRepository) SaveDismissed(ctx context.Context, s *health.Suggestion) error {
+	ctx, span := r.tracer.Start(ctx, "DiagnosisSuggestionRepository.SaveDismissed", trace.WithAttributes(attribute.String("case.id", s.CaseID().String())))
+	defer span.End()
+	tag, err := r.pool.Exec(ctx, "UPDATE health_case_suggestions SET dismissed = $2 WHERE case_id = $1", s.CaseID(), dismissedIDs(s.Dismissed()))
+	if err != nil {
+		return recordError(span, fmt.Errorf("failed to save dismissed candidates: %w", err))
+	}
+	if tag.RowsAffected() == 0 {
+		return recordError(span, health.ErrSuggestionNotFound)
+	}
+	span.SetStatus(codes.Ok, "dismissed candidates saved")
+	return nil
+}
+
+func dismissedIDs(ids []uuid.UUID) []uuid.UUID {
+	if ids == nil {
+		return []uuid.UUID{}
+	}
+	return ids
 }

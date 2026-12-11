@@ -2,6 +2,7 @@ package web_test
 
 import (
 	"net/http"
+	"net/url"
 	"testing"
 
 	"github.com/bruli-lab/bonsaiKeeper/internal/app"
@@ -12,7 +13,7 @@ import (
 func suggestedCase(stale bool) *app.CaseView {
 	c := openCase
 	c.Suggestion = &app.SuggestionView{
-		On: "2026-12-01", Model: "claude-opus-5-5", Stale: stale,
+		On: "2026-12-01", Model: "claude-opus-5-5", Context: "Full sun.", Stale: stale,
 		Candidates: []app.CandidateView{
 			{
 				ProblemID: powderyMildew.ID, Problem: "Oïdi", Kind: "fungus", Confidence: "high",
@@ -46,6 +47,9 @@ func TestHandler_CaseSuggestion(t *testing.T) {
 		require.Contains(t, resp.Body, `action="`+casePath+`/suggest#suggestion"`)
 		require.Contains(t, resp.Body, "Suggereix un diagnòstic")
 		require.Contains(t, resp.Body, "Claude (Anthropic)")
+		require.Contains(t, resp.Body, "Context de l&#39;arbre (opcional)")
+		require.Contains(t, resp.Body, `name="context"`)
+		require.NotContains(t, resp.Body, `<details class="bk-suggestion-more">`)
 	})
 
 	t.Run(`Given the suggestion disabled,
@@ -73,7 +77,7 @@ func TestHandler_CaseSuggestion(t *testing.T) {
 
 	t.Run(`Given a stored suggestion that still matches the case,
 	when the case page is requested,
-	then it shows the candidates with apply only for the ones not applied and no button to ask again`, func(t *testing.T) {
+	then it shows the candidates with apply only for the ones not applied and asks again only behind the context form`, func(t *testing.T) {
 		t.Parallel()
 
 		resp := newEnv(t, withSuggestion(suggestedCase(false), true)).get(t, casePath+"?saved=suggested", true)
@@ -88,7 +92,13 @@ func TestHandler_CaseSuggestion(t *testing.T) {
 		require.Contains(t, resp.Body, `name="problem" value="`+ownProblem.ID.String()+`"`)
 		require.NotContains(t, resp.Body, `name="problem" value="`+powderyMildew.ID.String()+`"`)
 		require.Contains(t, resp.Body, `name="certainty" value="suspected"`)
-		require.NotContains(t, resp.Body, "/suggest#suggestion")
+		require.Contains(t, resp.Body, `action="`+casePath+`/suggestion/`+ownProblem.ID.String()+`/dismiss"`)
+		require.NotContains(t, resp.Body, `/suggestion/`+powderyMildew.ID.String()+`/dismiss"`)
+		require.Contains(t, resp.Body, `<span class="bk-suggestion-label">Context:</span> Full sun.`)
+		require.Contains(t, resp.Body, `<details class="bk-suggestion-more">`)
+		require.Contains(t, resp.Body, "Afegeix context i torna a suggerir")
+		require.Contains(t, resp.Body, `name="context"`)
+		require.Contains(t, resp.Body, `>Full sun.</textarea>`)
 		require.NotContains(t, resp.Body, "Hi ha fotos o símptomes nous")
 	})
 
@@ -101,6 +111,8 @@ func TestHandler_CaseSuggestion(t *testing.T) {
 
 		require.Contains(t, resp.Body, "Hi ha fotos o símptomes nous")
 		require.Contains(t, resp.Body, "Torna a suggerir")
+		require.Contains(t, resp.Body, `action="`+casePath+`/suggest#suggestion"`)
+		require.NotContains(t, resp.Body, `<details class="bk-suggestion-more">`)
 	})
 
 	t.Run(`Given a stored suggestion without candidates,
@@ -121,7 +133,7 @@ func TestHandler_CaseSuggestion(t *testing.T) {
 		t.Parallel()
 		e := newEnv(t, withSuggestion(&openCase, true))
 
-		resp := e.post(t, casePath+"/suggest", nil, true)
+		resp := e.post(t, casePath+"/suggest", url.Values{"context": {"Repotted two weeks ago."}}, true)
 
 		require.Equal(t, http.StatusSeeOther, resp.StatusCode)
 		require.Equal(t, casePath+"?saved=suggested#suggestion", resp.Header.Get("Location"))
@@ -130,6 +142,7 @@ func TestHandler_CaseSuggestion(t *testing.T) {
 		require.Equal(t, openCase.ID, cmd.CaseID)
 		require.Equal(t, e.user.ID, cmd.OwnerID)
 		require.Equal(t, "ca", cmd.Locale)
+		require.Equal(t, "Repotted two weeks ago.", cmd.Context)
 		require.False(t, cmd.At.IsZero())
 	})
 
@@ -143,6 +156,8 @@ func TestHandler_CaseSuggestion(t *testing.T) {
 		{name: "a failing service", err: health.ErrSuggestionFailed, expected: "No s&#39;ha pogut obtenir el suggeriment."},
 		{name: "a refused request", err: health.ErrSuggestionRefused, expected: "Claude no ha volgut respondre"},
 		{name: "the suggestion disabled", err: health.ErrSuggestionDisabled, expected: "El suggeriment de diagnòstic no està activat."},
+		{name: "an invalid context", err: health.ErrInvalidSuggestionContext, expected: "El context no pot passar de 1000 caràcters."},
+		{name: "an up to date suggestion", err: health.ErrSuggestionUpToDate, expected: "El suggeriment ja és al dia."},
 	}
 	for _, tt := range errorTests {
 		t.Run(`Given `+tt.name+`,
@@ -154,10 +169,11 @@ func TestHandler_CaseSuggestion(t *testing.T) {
 				o.commandErrs[app.SuggestDiagnosisCmdName] = tt.err
 			})
 
-			resp := e.post(t, casePath+"/suggest", nil, true)
+			resp := e.post(t, casePath+"/suggest", url.Values{"context": {"Full sun."}}, true)
 
 			require.Equal(t, http.StatusUnprocessableEntity, resp.StatusCode)
 			require.Contains(t, resp.Body, tt.expected)
+			require.Contains(t, resp.Body, `>Full sun.</textarea>`)
 		})
 	}
 
@@ -212,4 +228,64 @@ func TestHandler_CaseSuggestion(t *testing.T) {
 
 		require.Equal(t, http.StatusNotFound, resp.StatusCode)
 	})
+
+	t.Run(`Given a stored suggestion with dismissed problems,
+	when the case page is requested,
+	then it lists them`, func(t *testing.T) {
+		t.Parallel()
+		c := suggestedCase(false)
+		c.Suggestion.Dismissed = []string{"Trips", "Pugó"}
+
+		resp := newEnv(t, withSuggestion(c, true)).get(t, casePath, true)
+
+		require.Contains(t, resp.Body, "Descartats: Trips, Pugó")
+	})
+
+	t.Run(`Given a candidate of the stored suggestion,
+	when it is dismissed,
+	then the command is sent and it goes back to the suggestion`, func(t *testing.T) {
+		t.Parallel()
+		e := newEnv(t, withSuggestion(suggestedCase(false), true))
+
+		resp := e.post(t, casePath+"/suggestion/"+ownProblem.ID.String()+"/dismiss", nil, true)
+
+		require.Equal(t, http.StatusSeeOther, resp.StatusCode)
+		require.Equal(t, casePath+"?saved=dismissed#suggestion", resp.Header.Get("Location"))
+		cmd, ok := e.commandsOf(app.DismissCandidateCmdName)[0].(app.DismissCandidateCmd)
+		require.True(t, ok)
+		require.Equal(t, app.DismissCandidateCmd{CaseID: openCase.ID, OwnerID: e.user.ID, ProblemID: ownProblem.ID}, cmd)
+	})
+
+	dismissTests := []struct {
+		name           string
+		path           string
+		err            error
+		expectedStatus int
+	}{
+		{name: "an invalid problem id", path: casePath + "/suggestion/nope/dismiss", expectedStatus: http.StatusNotFound},
+		{name: "an invalid case id", path: "/health/nope/suggestion/" + ownProblem.ID.String() + "/dismiss", expectedStatus: http.StatusNotFound},
+		{name: "a problem that is not a candidate", err: health.ErrCandidateNotFound, expectedStatus: http.StatusNotFound},
+		{name: "a case without suggestion", err: health.ErrSuggestionNotFound, expectedStatus: http.StatusNotFound},
+		{name: "a closed case", err: health.ErrCaseClosed, expectedStatus: http.StatusSeeOther},
+		{name: "a failing command", err: errTest, expectedStatus: http.StatusInternalServerError},
+	}
+	for _, tt := range dismissTests {
+		t.Run(`Given `+tt.name+`,
+		when a candidate is dismissed,
+		then it answers like the other case actions`, func(t *testing.T) {
+			t.Parallel()
+			e := newEnv(t, func(o *envOptions) {
+				withSuggestion(suggestedCase(false), true)(o)
+				o.commandErrs[app.DismissCandidateCmdName] = tt.err
+			})
+			path := tt.path
+			if path == "" {
+				path = casePath + "/suggestion/" + ownProblem.ID.String() + "/dismiss"
+			}
+
+			resp := e.post(t, path, nil, true)
+
+			require.Equal(t, tt.expectedStatus, resp.StatusCode)
+		})
+	}
 }

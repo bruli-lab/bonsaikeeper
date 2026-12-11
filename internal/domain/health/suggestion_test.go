@@ -154,3 +154,97 @@ func TestSuggestionFingerprint(t *testing.T) {
 		})
 	}
 }
+
+func TestSuggestion_Dismiss(t *testing.T) {
+	t.Parallel()
+	mildew, mites := uuid.New(), uuid.New()
+	newOne := func() *health.Suggestion {
+		return health.NewSuggestion(fixtures.CaseBuilder{}.Build(), "fp", "claude-opus-5-5", []health.Candidate{
+			{ProblemID: mildew, Confidence: health.HighConfidence, Reason: "White powder.", Check: "Rub a leaf."},
+			{ProblemID: mites, Confidence: health.LowConfidence, Reason: "Dots.", Check: "Shake a branch."},
+		}, func(uuid.UUID) bool { return true }, now)
+	}
+
+	t.Run(`Given a suggestion,
+	when one of its candidates is dismissed,
+	then it is marked as dismissed and kept among the candidates`, func(t *testing.T) {
+		t.Parallel()
+		s := newOne()
+
+		require.NoError(t, s.Dismiss(mites))
+
+		require.True(t, s.IsDismissed(mites))
+		require.False(t, s.IsDismissed(mildew))
+		require.Equal(t, []uuid.UUID{mites}, s.Dismissed())
+		require.Len(t, s.Candidates(), 2)
+	})
+
+	for name, id := range map[string]uuid.UUID{"a problem that is not a candidate": uuid.New(), "a candidate already dismissed": mites} {
+		t.Run(`Given `+name+`,
+		when Dismiss method is called,
+		then it returns a candidate not found error`, func(t *testing.T) {
+			t.Parallel()
+			s := newOne()
+			require.NoError(t, s.Dismiss(mites))
+
+			err := s.Dismiss(id)
+
+			require.ErrorIs(t, err, health.ErrCandidateNotFound)
+			require.Equal(t, []uuid.UUID{mites}, s.Dismissed())
+		})
+	}
+
+	t.Run(`Given a previous suggestion with a dismissed candidate,
+	when a new suggestion inherits from it,
+	then the problem stays dismissed and leaves the new candidates`, func(t *testing.T) {
+		t.Parallel()
+		previous := newOne()
+		require.NoError(t, previous.Dismiss(mites))
+		s := newOne()
+
+		s.Inherit(previous)
+		s.Inherit(nil)
+
+		require.Equal(t, []uuid.UUID{mites}, s.Dismissed())
+		require.Len(t, s.Candidates(), 1)
+		require.Equal(t, mildew, s.Candidates()[0].ProblemID)
+	})
+}
+
+func TestSuggestion_AddContext(t *testing.T) {
+	t.Parallel()
+	newOne := func() *health.Suggestion {
+		return health.NewSuggestion(fixtures.CaseBuilder{}.Build(), "fp", "claude-opus-5-5", nil, func(uuid.UUID) bool { return true }, now)
+	}
+
+	t.Run(`Given a suggestion,
+	when a context is added,
+	then it is trimmed and the suggestion answers only that fingerprint and context`, func(t *testing.T) {
+		t.Parallel()
+		s := newOne()
+
+		require.NoError(t, s.AddContext("  Repotted two weeks ago.\r\nFull sun.  "))
+
+		require.Equal(t, "Repotted two weeks ago.\nFull sun.", s.Context())
+		require.True(t, s.Answers("fp", "Repotted two weeks ago.\nFull sun."))
+		require.False(t, s.Answers("fp", ""))
+		require.False(t, s.Answers("other", "Repotted two weeks ago.\nFull sun."))
+	})
+
+	for name, value := range map[string]string{
+		"a too long context":           strings.Repeat("a", health.MaxSuggestionContext+1),
+		"a context with control chars": "Full sun\x00",
+	} {
+		t.Run(`Given `+name+`,
+		when AddContext method is called,
+		then it returns an invalid suggestion context error`, func(t *testing.T) {
+			t.Parallel()
+			s := newOne()
+
+			err := s.AddContext(value)
+
+			require.ErrorIs(t, err, health.ErrInvalidSuggestionContext)
+			require.Empty(t, s.Context())
+		})
+	}
+}

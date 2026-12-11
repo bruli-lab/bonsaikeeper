@@ -105,6 +105,8 @@ var formErrors = []struct {
 	{err: health.ErrSuggestionLimit, key: "error.health.suggestion_limit"},
 	{err: health.ErrSuggestionRefused, key: "error.health.suggestion_refused"},
 	{err: health.ErrSuggestionFailed, key: "error.health.suggestion_failed"},
+	{err: health.ErrInvalidSuggestionContext, key: "error.health.suggestion_context"},
+	{err: health.ErrSuggestionUpToDate, key: "error.health.suggestion_up_to_date"},
 	{err: health.ErrInvalidSigns, key: "error.problem.signs"},
 	{err: health.ErrInvalidAdvice, key: "error.problem.advice"},
 	{err: health.ErrProblemNameInUse, key: "error.problem.name_in_use"},
