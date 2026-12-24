@@ -28,6 +28,7 @@ func (CreateRuleCmd) Name() string {
 
 type CreateRule struct {
 	products ProductRepository
+	problems ProblemRepository
 	rules    RuleRepository
 	tracer   trace.Tracer
 }
@@ -44,7 +45,7 @@ func (h *CreateRule) Handle(ctx context.Context, cmd cqs.Command) ([]event.Event
 	if err != nil {
 		return nil, recordError(span, err)
 	}
-	if err = checkVisibleProducts(ctx, h.products, co.OwnerID, details.Products); err != nil {
+	if err = checkRuleReferences(ctx, h.products, h.problems, co.OwnerID, &details); err != nil {
 		return nil, recordError(span, err)
 	}
 	r, err := rule.New(co.ID, co.OwnerID, &details, co.At)
@@ -58,6 +59,6 @@ func (h *CreateRule) Handle(ctx context.Context, cmd cqs.Command) ([]event.Event
 	return nil, nil
 }
 
-func NewCreateRule(products ProductRepository, rules RuleRepository, tracer trace.Tracer) *CreateRule {
-	return &CreateRule{products: products, rules: rules, tracer: tracer}
+func NewCreateRule(products ProductRepository, problems ProblemRepository, rules RuleRepository, tracer trace.Tracer) *CreateRule {
+	return &CreateRule{products: products, problems: problems, rules: rules, tracer: tracer}
 }

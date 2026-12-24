@@ -508,3 +508,73 @@ func TestSchedule_ReminderSlot(t *testing.T) {
 		})
 	}
 }
+
+func TestSchedule_Skip(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name             string
+		schedule         fixtures.ScheduleBuilder
+		spec             *care.RepeatSpec
+		on               string
+		expectedFinished bool
+		expectedNextOn   string
+	}{
+		{name: "a schedule due later", on: "2026-12-01", expectedNextOn: "2026-12-19"},
+		{name: "a schedule due today", on: "2026-12-05", expectedNextOn: "2026-12-19"},
+		{name: "a schedule three weeks late", on: "2026-12-26", expectedNextOn: "2027-01-02"},
+		{name: "a postponed schedule", schedule: fixtures.ScheduleBuilder{PostponedTo: new("2026-12-08")}, on: "2026-12-07", expectedNextOn: "2026-12-19"},
+		{name: "a schedule postponed to its next date", schedule: fixtures.ScheduleBuilder{PostponedTo: new("2026-12-19")}, on: "2026-12-07", expectedNextOn: "2027-01-02"},
+		{
+			name: "the last of three times", schedule: fixtures.ScheduleBuilder{StartOn: new("2026-12-05"), NextOn: new("2026-12-07")},
+			spec: &care.RepeatSpec{Unit: "day", Every: 1, Count: 3}, on: "2026-12-07", expectedFinished: true,
+		},
+		{name: "a one-off schedule", spec: &care.RepeatSpec{Unit: "once"}, on: "2026-12-01", expectedFinished: true},
+	}
+	for _, tt := range tests {
+		t.Run(`Given `+tt.name+`,
+		when Skip method is called,
+		then it moves to the next date keeping its rhythm or it is finished`, func(t *testing.T) {
+			t.Parallel()
+			if tt.spec != nil {
+				tt.schedule.Repeat = new(repeatOf(t, tt.spec))
+			}
+			s := tt.schedule.Build()
+
+			finished, err := s.Skip(date(t, tt.on), later)
+
+			require.NoError(t, err)
+			require.Equal(t, tt.expectedFinished, finished)
+			if !finished {
+				require.Equal(t, tt.expectedNextOn, s.DueOn().String())
+			}
+		})
+	}
+}
+
+func TestSchedule_ReplaceableOn(t *testing.T) {
+	t.Parallel()
+	soap := uuid.New()
+	tests := []struct {
+		name     string
+		schedule fixtures.ScheduleBuilder
+		product  uuid.UUID
+		on       string
+		expected bool
+	}{
+		{name: "seven days before", product: soap, on: "2026-11-28", expected: true},
+		{name: "seven days after", product: soap, on: "2026-12-12", expected: true},
+		{name: "eight days before", product: soap, on: "2026-11-27"},
+		{name: "eight days after", product: soap, on: "2026-12-13"},
+		{name: "another product", product: uuid.New(), on: "2026-12-05"},
+		{name: "a paused schedule", schedule: fixtures.ScheduleBuilder{Paused: new(true)}, product: soap, on: "2026-12-05"},
+	}
+	for _, tt := range tests {
+		t.Run(`Given an application `+tt.name+`,
+		when ReplaceableOn method is called,
+		then it returns the expected result`, func(t *testing.T) {
+			t.Parallel()
+			tt.schedule.ProductID = &soap
+			require.Equal(t, tt.expected, tt.schedule.Build().ReplaceableOn(tt.product, date(t, tt.on)))
+		})
+	}
+}

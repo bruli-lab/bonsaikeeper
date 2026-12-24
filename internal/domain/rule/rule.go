@@ -19,11 +19,19 @@ type Details struct {
 	Products   []care.ProductDose
 	Method     product.Method
 	Notes      care.Notes
+	ReplacesID uuid.UUID
+	ProblemID  uuid.UUID
 }
 
 func (d *Details) normalize() (Details, error) {
 	out := *d
 	if _, err := ParseTrigger(d.Trigger.String()); err != nil {
+		return Details{}, err
+	}
+	if d.Trigger != Disease {
+		out.ProblemID = uuid.Nil
+	}
+	if err := d.checkReplaced(); err != nil {
 		return Details{}, err
 	}
 	out.SpeciesIDs = nil
@@ -52,6 +60,16 @@ func (d *Details) normalize() (Details, error) {
 		return Details{}, err
 	}
 	return out, nil
+}
+
+func (d *Details) checkReplaced() error {
+	if d.ReplacesID == uuid.Nil {
+		return nil
+	}
+	if len(d.Products) == 0 || slices.ContainsFunc(d.Products, func(p care.ProductDose) bool { return p.ProductID == d.ReplacesID }) {
+		return ErrInvalidReplaced
+	}
+	return nil
 }
 
 type Data struct {

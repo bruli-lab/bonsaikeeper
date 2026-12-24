@@ -69,10 +69,20 @@ func (r *ApplicationRepository) FindByOwner(ctx context.Context, ownerID uuid.UU
 	return found, nil
 }
 
-func (r *ApplicationRepository) Add(ctx context.Context, a *care.Application) error {
+func (r *ApplicationRepository) Add(ctx context.Context, a *care.Application, skipped ...app.SkippedSchedule) error {
 	ctx, span := r.tracer.Start(ctx, "ApplicationRepository.Add", trace.WithAttributes(attribute.String("application.id", a.ID().String())))
 	defer span.End()
-	err := pgx.BeginFunc(ctx, r.pool, func(tx pgx.Tx) error { return insertApplication(ctx, tx, a) })
+	err := pgx.BeginFunc(ctx, r.pool, func(tx pgx.Tx) error {
+		if err := insertApplication(ctx, tx, a); err != nil {
+			return applicationWriteError(err)
+		}
+		for _, s := range skipped {
+			if err := moveSchedule(ctx, tx, s.Schedule, s.Finished); err != nil {
+				return scheduleWriteError(err)
+			}
+		}
+		return nil
+	})
 	if err != nil {
 		return recordError(span, applicationWriteError(err))
 	}

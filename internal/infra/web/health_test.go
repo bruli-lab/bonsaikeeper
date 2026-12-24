@@ -530,7 +530,7 @@ func TestHandler_Problems(t *testing.T) {
 		resp := e.post(t, "/problems/"+ownProblem.ID.String()+"/delete", nil, true)
 
 		require.Equal(t, http.StatusConflict, resp.StatusCode)
-		require.Contains(t, resp.Body, "No el pots esborrar: algun cas l&#39;utilitza.")
+		require.Contains(t, resp.Body, "No el pots esborrar: algun cas o alguna regla l&#39;utilitza.")
 	})
 
 	t.Run(`Given a problem of someone else,

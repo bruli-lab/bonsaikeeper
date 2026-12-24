@@ -18,6 +18,8 @@ type RuleDetailsBuilder struct {
 	Products   *[]care.ProductDose
 	Method     *product.Method
 	Notes      *string
+	ReplacesID *uuid.UUID
+	ProblemID  *uuid.UUID
 }
 
 func (b RuleDetailsBuilder) Build() rule.Details {
@@ -30,6 +32,8 @@ func (b RuleDetailsBuilder) Build() rule.Details {
 		Products:   setData([]care.ProductDose{ProductDose(uuid.MustParse("9b2c4d6e-8f0a-4b1c-9d2e-3f4a5b6c7d8e"), "3 ml/L")}, b.Products),
 		Method:     setData(product.Spray, b.Method),
 		Notes:      must(care.ParseNotes(setData("On the cuts.", b.Notes))),
+		ReplacesID: setData(uuid.Nil, b.ReplacesID),
+		ProblemID:  setData(uuid.Nil, b.ProblemID),
 	}
 }
 

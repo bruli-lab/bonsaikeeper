@@ -22,6 +22,7 @@ type ListRulesQuery struct {
 	TreeIDs  []uuid.UUID
 	WorkKind string
 	Month    time.Month
+	Problem  uuid.UUID
 }
 
 func (ListRulesQuery) Name() string {
@@ -29,7 +30,8 @@ func (ListRulesQuery) Name() string {
 }
 
 func (q *ListRulesQuery) wants(d *rule.Details) bool {
-	return (q.WorkKind == "" || d.Trigger.FollowsWork(work.Kind(q.WorkKind))) && (q.Month == 0 || d.Months.Includes(q.Month))
+	return (q.WorkKind == "" || d.Trigger.FollowsWork(work.Kind(q.WorkKind))) && (q.Month == 0 || d.Months.Includes(q.Month)) &&
+		(q.Problem == uuid.Nil || d.ProblemID == q.Problem)
 }
 
 func (q *ListRulesQuery) needsTrees() bool {
@@ -37,7 +39,7 @@ func (q *ListRulesQuery) needsTrees() bool {
 }
 
 type ListRules struct {
-	reader applicationReader
+	reader ruleReader
 	rules  RuleRepository
 	tracer trace.Tracer
 }
@@ -62,14 +64,13 @@ func (l *ListRules) Handle(ctx context.Context, query cqs.Query) (any, error) {
 		span.SetStatus(codes.Ok, "no rules")
 		return []RuleView{}, nil
 	}
-	names, err := l.reader.names(ctx, q.OwnerID, q.Locale)
+	names, err := l.reader.load(ctx, q.OwnerID, q.Locale, found...)
 	if err != nil {
 		return nil, recordError(span, err)
 	}
-	scientific := names.scientificNames()
 	views := make([]RuleView, 0, len(found))
 	for _, r := range found {
-		if v := names.ruleView(r, scientific, q.TreeIDs); len(v.Trees) > 0 || !q.needsTrees() {
+		if v := names.ruleView(r, q.TreeIDs); len(v.Trees) > 0 || !q.needsTrees() {
 			views = append(views, v)
 		}
 	}
@@ -84,6 +85,8 @@ func (l *ListRules) Handle(ctx context.Context, query cqs.Query) (any, error) {
 	return views, nil
 }
 
-func NewListRules(species SpeciesRepository, products ProductRepository, trees TreeRepository, rules RuleRepository, tracer trace.Tracer) *ListRules {
-	return &ListRules{reader: applicationReader{species: species, products: products, trees: trees}, rules: rules, tracer: tracer}
+func NewListRules(
+	species SpeciesRepository, products ProductRepository, trees TreeRepository, problems ProblemRepository, rules RuleRepository, tracer trace.Tracer,
+) *ListRules {
+	return &ListRules{reader: ruleReader{names: applicationReader{species: species, products: products, trees: trees}, problems: problems}, rules: rules, tracer: tracer}
 }

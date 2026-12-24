@@ -402,10 +402,15 @@
     </header>
     {{if $r.Products}}<p class="bk-rule-products">{{range $i, $pr := $r.Products}}{{if $i}} + {{end}}<strong>{{$pr.Name}}</strong>{{with $pr.Dose}} {{.}}{{end}}{{end}}
         <span class="bk-product-meta">· {{$p.T (print "product.method." $r.Method)}}</span></p>{{end}}
+    {{if $r.Replaces.Name}}<p class="bk-product-meta"><i class="bi bi-arrow-left-right" aria-hidden="true"></i> {{$p.T "rules.instead_of" $r.Replaces.Name}}</p>{{end}}
+    {{if $r.Problem.Name}}<p class="bk-product-meta"><i class="bi bi-bandaid" aria-hidden="true"></i> <a href="/problems/{{$r.Problem.ID}}">{{$r.Problem.Name}}</a></p>{{end}}
     {{with $r.Notes}}<p class="bk-multiline bk-application-notes">{{.}}</p>{{end}}
     {{with $r.Trees}}<p class="bk-application-species"><i class="bi bi-tree" aria-hidden="true"></i> {{range $i, $t := .}}{{if $i}}, {{end}}{{$t.Name}}{{end}}</p>
     {{else}}<p class="bk-application-species"><i class="bi bi-flower1" aria-hidden="true"></i> {{if $r.AllSpecies}}{{$p.T "rules.all_species"}}{{else}}{{range $i, $s := $r.Species}}{{if $i}}, {{end}}{{$s.Name}}{{end}}{{end}}</p>{{end}}
-    {{with $r.ApplyHref}}<div class="bk-rule-actions"><a class="btn btn-sm btn-success" href="{{.}}"><i class="bi bi-droplet" aria-hidden="true"></i> {{$p.T "rules.apply"}}</a></div>{{end}}
+    {{if or $r.ApplyHref $r.CaseHref}}<div class="bk-rule-actions">
+        {{with $r.CaseHref}}<a class="btn btn-sm btn-success" href="{{.}}"><i class="bi bi-bandaid" aria-hidden="true"></i> {{$p.T "rules.open_case"}}</a>{{end}}
+        {{with $r.ApplyHref}}<a class="btn btn-sm {{if $r.CaseHref}}btn-outline-success{{else}}btn-success{{end}}" href="{{.}}"><i class="bi bi-droplet" aria-hidden="true"></i> {{$p.T "rules.apply"}}</a>{{end}}
+    </div>{{end}}
 </article>
 {{end}}
 
@@ -490,6 +495,11 @@
             <input type="hidden" name="to" value="{{$s.Tomorrow}}">
             <button type="submit" class="btn btn-sm btn-outline-secondary"><i class="bi bi-calendar-plus" aria-hidden="true"></i> {{$p.T "schedules.tomorrow"}}</button>
         </form>
+        <form method="post" action="{{$s.Href}}{{with $s.Plan}}/weeks/{{.Year}}/{{.Week}}{{end}}/skip"{{if eq $s.Unit "once"}}{{if not $s.Plan}} data-confirm="{{$p.T "schedules.skip_confirm"}}"{{end}}{{end}}>
+            <input type="hidden" name="back" value="{{$s.Back}}">
+            <input type="hidden" name="due" value="{{$s.DueOn}}">
+            <button type="submit" class="btn btn-sm btn-outline-secondary"><i class="bi bi-skip-forward" aria-hidden="true"></i> {{$p.T "schedules.skip"}}</button>
+        </form>
     </div>
     {{if gt (len $s.Trees) 1}}<dialog class="bk-dialog" id="done-dialog-{{$s.ID}}" aria-labelledby="done-dialog-{{$s.ID}}-title">
         <form method="post" action="{{$s.Href}}/done">
@@ -518,7 +528,7 @@
             <label class="form-check-label" for="{{$prefix}}-species-{{.Species.ID}}">{{.Species.Name}}</label>
         </legend>
         {{range .Trees}}<div class="form-check">
-            <input class="form-check-input" type="checkbox" name="trees" id="{{$prefix}}-tree-{{.ID}}" value="{{.ID}}" checked>
+            <input class="form-check-input" type="checkbox" name="trees" id="{{$prefix}}-tree-{{.ID}}" value="{{.ID}}"{{if $s.Asked.Ticked .ID}} checked{{end}}>
             <label class="form-check-label" for="{{$prefix}}-tree-{{.ID}}">{{.Name}}</label>
         </div>{{end}}
     </fieldset>{{end}}

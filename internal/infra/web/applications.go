@@ -25,9 +25,10 @@ const (
 )
 
 var applicationSavedMessages = map[string]string{
-	"logged":  "applications.saved.logged",
-	"updated": "applications.saved.updated",
-	"deleted": "applications.saved.deleted",
+	"logged":         "applications.saved.logged",
+	"logged_skipped": "applications.saved.logged_skipped",
+	"updated":        "applications.saved.updated",
+	"deleted":        "applications.saved.deleted",
 }
 
 type applicationCard struct {
@@ -385,6 +386,7 @@ type applicationFormInput struct {
 	Trees     []string
 	Listed    bool
 	RuleID    string
+	Skip      []string
 }
 
 type applicationForm struct {
@@ -397,6 +399,8 @@ type applicationForm struct {
 	Rule     *app.RuleView
 	Groups   []caseTreeGroup
 	Advice   app.ApplicationAdviceView
+	Replaced []replacedSchedule
+	Posted   bool
 	Methods  []product.Method
 	Repeat   repeatFields
 	Today    string
@@ -418,6 +422,7 @@ func applicationFormInputFrom(r *http.Request) applicationFormInput {
 		Trees:     r.PostForm["trees"],
 		Listed:    r.PostFormValue("trees_listed") == "true",
 		RuleID:    r.PostFormValue("rule"),
+		Skip:      r.PostForm["skip"],
 	}
 }
 
@@ -579,7 +584,7 @@ func (a *server) newApplicationForm(w http.ResponseWriter, r *http.Request) {
 
 func (a *server) logApplication(w http.ResponseWriter, r *http.Request) {
 	u, _ := currentUser(r.Context())
-	form := &applicationForm{Input: applicationFormInputFrom(r)}
+	form := &applicationForm{Input: applicationFormInputFrom(r), Posted: true}
 	if form.Input.RuleID != "" {
 		v, ok := a.findRule(w, r, form.Input.RuleID)
 		if !ok {
@@ -595,13 +600,18 @@ func (a *server) logApplication(w http.ResponseWriter, r *http.Request) {
 	cmd := app.LogApplicationCmd{ID: uuid.New(), OwnerID: u.ID, Input: form.Input.appInput(), SpeciesIDs: form.Input.speciesIDs(), At: at}
 	if form.Rule != nil {
 		cmd.TreeIDs = chosenTrees(true, form.Input.Trees)
+		cmd.ReplacesID, cmd.SkipIDs = form.Rule.Replaces.ID, formIDs(form.Input.Skip)
 	}
 	if _, err := a.opts.Commands.Handle(r.Context(), cmd); err != nil {
 		a.applicationCommandError(w, r, err, form)
 		return
 	}
 	if !form.Input.Repeat.repeats() {
-		http.Redirect(w, r, applicationsPath+"?saved=logged", http.StatusSeeOther)
+		saved := "logged"
+		if len(cmd.SkipIDs) > 0 {
+			saved = "logged_skipped"
+		}
+		http.Redirect(w, r, applicationsPath+"?saved="+saved, http.StatusSeeOther)
 		return
 	}
 	in := form.Input

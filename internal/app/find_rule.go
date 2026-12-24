@@ -23,7 +23,7 @@ func (FindRuleQuery) Name() string {
 }
 
 type FindRule struct {
-	reader applicationReader
+	reader ruleReader
 	rules  RuleRepository
 	tracer trace.Tracer
 }
@@ -40,14 +40,16 @@ func (f *FindRule) Handle(ctx context.Context, query cqs.Query) (any, error) {
 	if err != nil {
 		return nil, recordError(span, err)
 	}
-	names, err := f.reader.names(ctx, q.OwnerID, q.Locale)
+	names, err := f.reader.load(ctx, q.OwnerID, q.Locale, r)
 	if err != nil {
 		return nil, recordError(span, err)
 	}
 	span.SetStatus(codes.Ok, "rule found")
-	return names.ruleView(r, names.scientificNames(), nil), nil
+	return names.ruleView(r, nil), nil
 }
 
-func NewFindRule(species SpeciesRepository, products ProductRepository, trees TreeRepository, rules RuleRepository, tracer trace.Tracer) *FindRule {
-	return &FindRule{reader: applicationReader{species: species, products: products, trees: trees}, rules: rules, tracer: tracer}
+func NewFindRule(
+	species SpeciesRepository, products ProductRepository, trees TreeRepository, problems ProblemRepository, rules RuleRepository, tracer trace.Tracer,
+) *FindRule {
+	return &FindRule{reader: ruleReader{names: applicationReader{species: species, products: products, trees: trees}, problems: problems}, rules: rules, tracer: tracer}
 }

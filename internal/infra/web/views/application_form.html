@@ -51,6 +51,18 @@
             {{if $f.Groups}}{{template "tree_picker" (list . $f.Groups)}}
             {{else}}<p class="bk-empty">{{.T "rules.no_trees"}}</p>{{end}}
         </fieldset>
+        {{range $f.Replaced}}<div class="bk-replaced" data-replaced data-due="{{.DueOn}}" data-href="{{.Href}}">
+            <div class="form-check" data-replaced-skip{{if not .Covered}} hidden{{end}}>
+                <input class="form-check-input" type="checkbox" name="skip" id="skip-{{.ID}}" value="{{.ID}}"{{if .Ticked}} checked{{end}}{{if not .Covered}} disabled{{end}} aria-describedby="skip-{{.ID}}-hint">
+                <label class="form-check-label" for="skip-{{.ID}}">{{$.T "rules.skip" .Products.Names .Date}}</label>
+                <div class="form-text" id="skip-{{.ID}}-hint">{{if .Once}}{{$.T "rules.skip_once"}}{{else}}{{$.T "rules.skip_hint"}}{{end}}</div>
+            </div>
+            <div class="alert alert-info" data-replaced-left{{if .Covered}} hidden{{end}}>
+                {{$.T "rules.partial" .Products.Names .Date}} <span data-replaced-names>{{range $i, $t := .Left}}{{if $i}}, {{end}}{{$t.Name}}{{end}}</span>.
+                <a href="{{.LeftHref}}" target="_blank" rel="noopener" data-replaced-link>{{$.T "rules.partial_link"}}</a>
+            </div>
+            <ul hidden>{{range .Trees}}<li data-tree="{{.ID}}">{{.Name}}</li>{{end}}</ul>
+        </div>{{end}}
         {{else}}
         <fieldset>
             <legend class="form-label">{{.T "field.species"}}</legend>

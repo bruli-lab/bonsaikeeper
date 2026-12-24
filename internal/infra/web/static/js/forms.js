@@ -707,3 +707,35 @@ document.querySelectorAll("[data-rule-species]").forEach(fieldset => {
     all.addEventListener("change", sync);
     sync();
 });
+
+document.querySelectorAll("[data-rule-problem]").forEach(field => {
+    const trigger = field.closest("form").querySelector("[name=trigger]");
+    const sync = () => {
+        field.hidden = trigger.value !== "disease";
+    };
+    trigger.addEventListener("change", sync);
+    sync();
+});
+
+document.querySelectorAll("[data-replaced]").forEach(item => {
+    const form = item.closest("form");
+    const date = form.querySelector("[name=applied_on]");
+    const skip = item.querySelector("[data-replaced-skip]");
+    const left = item.querySelector("[data-replaced-left]");
+    const trees = [...item.querySelectorAll("[data-tree]")];
+    const sync = () => {
+        const treated = new Set([...form.querySelectorAll("[name=trees]:checked")].map(box => box.value));
+        const pending = trees.filter(tree => !treated.has(tree.dataset.tree));
+        const near = Math.abs(Date.parse(date.value) - Date.parse(item.dataset.due)) <= 7 * 86400000;
+        const offered = near && pending.length < trees.length;
+        skip.hidden = !offered || pending.length > 0;
+        skip.querySelector("input").disabled = skip.hidden;
+        left.hidden = !offered || pending.length === 0;
+        item.hidden = !offered;
+        left.querySelector("[data-replaced-names]").textContent = pending.map(tree => tree.textContent).join(", ");
+        const query = new URLSearchParams(pending.map(tree => ["tree", tree.dataset.tree]));
+        left.querySelector("[data-replaced-link]").setAttribute("href", `${item.dataset.href}?${query}#actions-title`);
+    };
+    form.addEventListener("change", sync);
+    sync();
+});

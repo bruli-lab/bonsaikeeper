@@ -5,7 +5,9 @@
 </section>
 <section class="bk-panel bk-form-panel">
     {{template "alert" $f.Error}}
+    {{with $f.Rule}}<p class="bk-rule-origin"><i class="bi bi-signpost-split" aria-hidden="true"></i> {{$.T "rules.from_rule"}} <a href="/rules/{{.ID}}">{{with .Title}}{{.}}{{else}}{{$.T (print "rules.trigger." .Trigger)}}{{end}}</a></p>{{end}}
     <form method="post" action="/health/{{with $f.ID}}{{.}}/edit{{else}}new{{end}}" class="bk-form" novalidate>
+        {{with $f.Rule}}<input type="hidden" name="rule" value="{{.ID}}">{{end}}
         <fieldset>
             <legend class="form-label">{{.T "field.trees"}}</legend>
             {{if $f.Groups}}

@@ -170,6 +170,21 @@ func (s *Schedule) Do(doneOn Date, now time.Time) (bool, error) {
 	return false, nil
 }
 
+func (s *Schedule) Skip(on Date, now time.Time) (bool, error) {
+	if due := s.DueOn(); due.After(on) {
+		on = due
+	}
+	return s.Do(on, now)
+}
+
+const ReplaceDays = 7
+
+func (s *Schedule) ReplaceableOn(productID uuid.UUID, on Date) bool {
+	due := s.DueOn()
+	return !s.data.Paused && !due.After(on.AddDays(ReplaceDays)) && !on.After(due.AddDays(ReplaceDays)) &&
+		slices.ContainsFunc(s.data.Plan.Products, func(p ProductDose) bool { return p.ProductID == productID })
+}
+
 func (s *Schedule) Occurrences(until Date, limit int) []Date {
 	due := s.DueOn()
 	if s.data.Paused || limit < 1 || due.After(until) {

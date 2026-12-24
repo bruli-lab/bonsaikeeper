@@ -7,6 +7,7 @@ import (
 
 	"github.com/bruli-lab/bonsaiKeeper/internal/app"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/care"
+	"github.com/bruli-lab/bonsaiKeeper/internal/domain/health"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/rule"
 	"github.com/bruli-lab/bonsaiKeeper/internal/fixtures"
 	"github.com/bruli-lab/go-core/cqs"
@@ -19,6 +20,7 @@ var (
 	hailRule    = uuid.MustParse("a1a1a1a1-0000-4000-8000-000000000002")
 	pineRule    = uuid.MustParse("a1a1a1a1-0000-4000-8000-000000000003")
 	alienRule   = uuid.MustParse("a1a1a1a1-0000-4000-8000-000000000004")
+	ruleMildew  = uuid.MustParse("a1a1a1a1-0000-4000-8000-000000000005")
 	validRule   = app.RuleInput{
 		Trigger: "pruning", Title: " After  pruning ", SpeciesIDs: []uuid.UUID{juniperID}, Months: []int{3},
 		Products: []app.ProductDoseInput{{ProductID: calciumID, Dose: "3 ml/L"}}, Method: "spray",
@@ -64,6 +66,19 @@ func newRules(find, write error) *RuleRepositoryMock {
 	}
 }
 
+func ruleProblems(err error) *ProblemRepositoryMock {
+	mildew := fixtures.ProblemBuilder{ID: &ruleMildew}.Build()
+	return &ProblemRepositoryMock{
+		FindVisibleFunc: func(context.Context, uuid.UUID) ([]*health.Problem, error) { return []*health.Problem{mildew}, err },
+		FindByIDFunc: func(_ context.Context, id uuid.UUID) (*health.Problem, error) {
+			if err == nil && id != ruleMildew {
+				return nil, health.ErrProblemNotFound
+			}
+			return mildew, err
+		},
+	}
+}
+
 func ruleIDs(t *testing.T, result any) []uuid.UUID {
 	t.Helper()
 	views, ok := result.([]app.RuleView)
@@ -93,6 +108,18 @@ func TestSaveRule_Handle(t *testing.T) {
 			name:  "a product of someone else",
 			input: withRule(func(in *app.RuleInput) { in.Products = []app.ProductDoseInput{{ProductID: strangerProd}} }), expectedErr: care.ErrInvalidProduct,
 		},
+		{
+			name:  "someone else's product to replace",
+			input: withRule(func(in *app.RuleInput) { in.ReplacesID = strangerProd }), expectedErr: care.ErrInvalidProduct,
+		},
+		{name: "its own product to replace", input: withRule(func(in *app.RuleInput) { in.ReplacesID = calciumID }), expectedErr: rule.ErrInvalidReplaced},
+		{
+			name:  "an unknown disease",
+			input: withRule(func(in *app.RuleInput) { in.Trigger, in.ProblemID = "disease", uuid.New() }), expectedErr: health.ErrProblemNotFound,
+		},
+		{name: "a disease and a replaced product", input: withRule(func(in *app.RuleInput) {
+			in.Trigger, in.ProblemID, in.ReplacesID = "disease", ruleMildew, soapID
+		})},
 		{name: "a failing product search", input: validRule, product: errTest, expectedErr: errTest},
 		{name: "a failing write", input: validRule, write: errTest, expectedErr: errTest},
 		{name: "a valid rule", input: validRule},
@@ -104,10 +131,10 @@ func TestSaveRule_Handle(t *testing.T) {
 			t.Parallel()
 			deps, rules := newCareDeps(&careErrs{product: tt.product}), newRules(nil, tt.write)
 
-			_, err := app.NewCreateRule(deps.products, rules, tracer()).Handle(t.Context(), app.CreateRuleCmd{
+			_, err := app.NewCreateRule(deps.products, ruleProblems(nil), rules, tracer()).Handle(t.Context(), app.CreateRuleCmd{
 				ID: uuid.New(), OwnerID: careOwnerID, Input: tt.input, At: now,
 			})
-			_, updateErr := app.NewUpdateRule(deps.products, rules, tracer()).Handle(t.Context(), app.UpdateRuleCmd{
+			_, updateErr := app.NewUpdateRule(deps.products, ruleProblems(nil), rules, tracer()).Handle(t.Context(), app.UpdateRuleCmd{
 				ID: pruningRule, OwnerID: careOwnerID, Input: tt.input, At: now,
 			})
 
@@ -149,7 +176,9 @@ func TestOwnRule_Handle(t *testing.T) {
 			t.Parallel()
 			deps, rules := newCareDeps(&careErrs{}), newRules(tt.find, tt.write)
 
-			_, updateErr := app.NewUpdateRule(deps.products, rules, tracer()).Handle(t.Context(), app.UpdateRuleCmd{ID: tt.id, OwnerID: careOwnerID, Input: validRule, At: now})
+			_, updateErr := app.NewUpdateRule(deps.products, ruleProblems(nil), rules, tracer()).Handle(t.Context(), app.UpdateRuleCmd{
+				ID: tt.id, OwnerID: careOwnerID, Input: validRule, At: now,
+			})
 			_, deleteErr := app.NewDeleteRule(rules, tracer()).Handle(t.Context(), app.DeleteRuleCmd{ID: tt.id, OwnerID: careOwnerID})
 
 			if tt.expectedErr != nil {
@@ -168,15 +197,15 @@ func TestOwnRule_Handle(t *testing.T) {
 	then they return an error`, func(t *testing.T) {
 		t.Parallel()
 		deps, rules := newCareDeps(&careErrs{}), newRules(nil, nil)
-		_, err := app.NewCreateRule(deps.products, rules, tracer()).Handle(t.Context(), otherCmd{})
+		_, err := app.NewCreateRule(deps.products, ruleProblems(nil), rules, tracer()).Handle(t.Context(), otherCmd{})
 		requireError(t, cqs.InvalidCommandError{}, err)
-		_, err = app.NewUpdateRule(deps.products, rules, tracer()).Handle(t.Context(), otherCmd{})
+		_, err = app.NewUpdateRule(deps.products, ruleProblems(nil), rules, tracer()).Handle(t.Context(), otherCmd{})
 		requireError(t, cqs.InvalidCommandError{}, err)
 		_, err = app.NewDeleteRule(rules, tracer()).Handle(t.Context(), otherCmd{})
 		requireError(t, cqs.InvalidCommandError{}, err)
-		_, err = app.NewListRules(deps.species, deps.products, deps.trees, rules, tracer()).Handle(t.Context(), otherQuery{})
+		_, err = app.NewListRules(deps.species, deps.products, deps.trees, ruleProblems(nil), rules, tracer()).Handle(t.Context(), otherQuery{})
 		requireError(t, cqs.InvalidQueryError{}, err)
-		_, err = app.NewFindRule(deps.species, deps.products, deps.trees, rules, tracer()).Handle(t.Context(), otherQuery{})
+		_, err = app.NewFindRule(deps.species, deps.products, deps.trees, ruleProblems(nil), rules, tracer()).Handle(t.Context(), otherQuery{})
 		requireError(t, cqs.InvalidQueryError{}, err)
 	})
 }
@@ -213,7 +242,7 @@ func TestListRules_Handle(t *testing.T) {
 			deps := newCareDeps(&tt.errs)
 			tt.query.OwnerID, tt.query.Locale = careOwnerID, "ca"
 
-			got, err := app.NewListRules(deps.species, deps.products, deps.trees, newRules(tt.find, nil), tracer()).Handle(t.Context(), tt.query)
+			got, err := app.NewListRules(deps.species, deps.products, deps.trees, ruleProblems(nil), newRules(tt.find, nil), tracer()).Handle(t.Context(), tt.query)
 
 			if tt.expectedErr != nil {
 				requireError(t, tt.expectedErr, err)
@@ -232,7 +261,7 @@ func TestFindRule_Handle(t *testing.T) {
 	then it comes with its active trees and the other one is not found`, func(t *testing.T) {
 		t.Parallel()
 		deps := newCareDeps(&careErrs{})
-		handler := app.NewFindRule(deps.species, deps.products, deps.trees, newRules(nil, nil), tracer())
+		handler := app.NewFindRule(deps.species, deps.products, deps.trees, ruleProblems(nil), newRules(nil, nil), tracer())
 
 		got, err := handler.Handle(t.Context(), app.FindRuleQuery{ID: pruningRule, OwnerID: careOwnerID, Locale: "ca"})
 		_, alienErr := handler.Handle(t.Context(), app.FindRuleQuery{ID: alienRule, OwnerID: careOwnerID, Locale: "ca"})
@@ -266,7 +295,9 @@ func TestLogApplication_ChosenTrees(t *testing.T) {
 			t.Parallel()
 			deps := newCareDeps(&careErrs{})
 
-			_, err := app.NewLogApplication(deps.users, deps.products, deps.trees, deps.applications, tracer()).Handle(t.Context(), app.LogApplicationCmd{
+			handler := app.NewLogApplication(deps.users, deps.products, deps.trees, deps.applications, newScheduleRepo(&scheduleErrs{}), tracer())
+
+			_, err := handler.Handle(t.Context(), app.LogApplicationCmd{
 				ID: uuid.New(), OwnerID: careOwnerID, Input: validCare, TreeIDs: tt.trees, At: now,
 			})
 
@@ -349,6 +380,53 @@ func TestApplicationAdvice_Handle(t *testing.T) {
 				view.Clashes[i].StepID = uuid.Nil
 			}
 			require.Equal(t, tt.expected, view)
+		})
+	}
+}
+
+func TestFindRule_References(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name        string
+		problems    error
+		problem     uuid.UUID
+		expected    int
+		expectedErr error
+	}{
+		{name: "its problem", problem: ruleMildew, expected: 1},
+		{name: "another problem", problem: uuid.New()},
+		{name: "failing problems", problem: ruleMildew, problems: errTest, expectedErr: errTest},
+	}
+	for _, tt := range tests {
+		t.Run(`Given a disease rule that replaces a product and `+tt.name+`,
+		when the rules of the problem are listed,
+		then it comes with the names of both or it is left out`, func(t *testing.T) {
+			t.Parallel()
+			deps, rules := newCareDeps(&careErrs{}), newRules(nil, nil)
+			rules.FindByOwnerFunc = func(context.Context, uuid.UUID) ([]*rule.Rule, error) {
+				return []*rule.Rule{fixtures.RuleBuilder{OwnerID: &careOwnerID, Details: fixtures.RuleDetailsBuilder{
+					Trigger: new(rule.Disease), AllSpecies: new(true), Products: &[]care.ProductDose{fixtures.ProductDose(calciumID, "")},
+					ReplacesID: &soapID, ProblemID: &ruleMildew,
+				}}.Build()}, nil
+			}
+
+			got, err := app.NewListRules(deps.species, deps.products, deps.trees, ruleProblems(tt.problems), rules, tracer()).Handle(t.Context(), app.ListRulesQuery{
+				OwnerID: careOwnerID, Locale: "ca", Problem: tt.problem,
+			})
+
+			if tt.expectedErr != nil {
+				requireError(t, tt.expectedErr, err)
+				return
+			}
+			require.NoError(t, err)
+			views, ok := got.([]app.RuleView)
+			require.True(t, ok)
+			require.Len(t, views, tt.expected)
+			if tt.expected > 0 {
+				require.Equal(t, app.NamedRef{ID: ruleMildew, Name: fixtures.ProblemBuilder{}.Build().Details().Names.For("ca")}, views[0].Problem)
+				require.Equal(t, soapID, views[0].Replaces.ID)
+				require.NotEmpty(t, views[0].Replaces.Name)
+			}
 		})
 	}
 }

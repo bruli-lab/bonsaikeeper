@@ -110,10 +110,15 @@ type ApplicationFilter struct {
 	CaseID uuid.UUID
 }
 
+type SkippedSchedule struct {
+	Schedule *care.Schedule
+	Finished bool
+}
+
 type ApplicationRepository interface {
 	FindByID(ctx context.Context, id uuid.UUID) (*care.Application, error)
 	FindByOwner(ctx context.Context, ownerID uuid.UUID, filter *ApplicationFilter) ([]*care.Application, error)
-	Add(ctx context.Context, a *care.Application) error
+	Add(ctx context.Context, a *care.Application, skipped ...SkippedSchedule) error
 	Update(ctx context.Context, a *care.Application) error
 	Delete(ctx context.Context, id uuid.UUID) error
 }

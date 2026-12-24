@@ -64,6 +64,7 @@ type envOptions struct {
 	plans         []app.FeedingPlanView
 	rules         []app.RuleView
 	ruleAdvice    app.ApplicationAdviceView
+	replaced      []app.ReplacedScheduleView
 }
 
 type env struct {
@@ -346,7 +347,7 @@ func (o *envOptions) answer(query cqs.Query) (any, error) {
 	case app.ListWorksQuery, app.FindWorkQuery, app.ListPlannedWorksQuery, app.FindPlannedWorkQuery:
 		return o.answerWorks(query)
 	case app.ListAlertsQuery, app.CountAlertsQuery, app.ReadPhotoQuery, app.ListWorkTemplatesQuery, app.FindWorkTemplateQuery,
-		app.ListRulesQuery, app.FindRuleQuery, app.ApplicationAdviceQuery:
+		app.ListRulesQuery, app.FindRuleQuery, app.ApplicationAdviceQuery, app.ReplacedSchedulesQuery:
 		return o.answerOther(query)
 	case app.ListMemosQuery, app.FindMemoQuery, app.ListDoneMemosQuery, app.ListFeedingPlansQuery, app.FindFeedingPlanQuery:
 		return o.answerMemos(query)
@@ -386,7 +387,7 @@ func (o *envOptions) answerMemos(query cqs.Query) (any, error) {
 
 func (o *envOptions) answerOther(query cqs.Query) (any, error) {
 	switch q := query.(type) {
-	case app.ListRulesQuery, app.FindRuleQuery, app.ApplicationAdviceQuery:
+	case app.ListRulesQuery, app.FindRuleQuery, app.ApplicationAdviceQuery, app.ReplacedSchedulesQuery:
 		return o.answerRules(query)
 	case app.ListAlertsQuery:
 		return o.alerts, nil
@@ -417,11 +418,13 @@ func (o *envOptions) answerRules(query cqs.Query) (any, error) {
 			follows := q.WorkKind == "" || rule.Trigger(v.Trigger).FollowsWork(work.Kind(q.WorkKind))
 			inTrees := len(q.TreeIDs) == 0 || slices.ContainsFunc(v.Trees, func(t app.NamedRef) bool { return slices.Contains(q.TreeIDs, t.ID) })
 			inMonth := q.Month == 0 || slices.Contains(v.Months, int(q.Month))
-			if follows && inTrees && inMonth {
+			if follows && inTrees && inMonth && (q.Problem == uuid.Nil || v.Problem.ID == q.Problem) {
 				out = append(out, *v)
 			}
 		}
 		return out, nil
+	case app.ReplacedSchedulesQuery:
+		return slices.Clone(o.replaced), nil
 	}
 	return o.ruleAdvice, nil
 }

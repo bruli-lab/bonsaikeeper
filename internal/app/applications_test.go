@@ -156,7 +156,7 @@ func newCareDeps(errs *careErrs) careDeps {
 					}.Build(),
 				}, nil
 			},
-			AddFunc:    func(context.Context, *care.Application) error { return errs.write },
+			AddFunc:    func(context.Context, *care.Application, ...app.SkippedSchedule) error { return errs.write },
 			UpdateFunc: func(context.Context, *care.Application) error { return errs.write },
 			DeleteFunc: func(context.Context, uuid.UUID) error { return errs.write },
 		},
@@ -240,7 +240,7 @@ func TestLogApplication_Handle(t *testing.T) {
 			}
 			deps := newCareDeps(&tt.errs)
 
-			_, err := app.NewLogApplication(deps.users, deps.products, deps.trees, deps.applications, tracer()).Handle(t.Context(), cmd)
+			_, err := app.NewLogApplication(deps.users, deps.products, deps.trees, deps.applications, newScheduleRepo(&scheduleErrs{}), tracer()).Handle(t.Context(), cmd)
 
 			if tt.expectedErr != nil {
 				requireError(t, tt.expectedErr, err)

@@ -1525,6 +1525,10 @@ div.bk-species {
 }
 
 .bk-tree-tabs .bk-tab,
+.bk-agenda-tabs {
+    flex-wrap: wrap;
+}
+
 .bk-agenda-tabs .bk-tab {
     display: inline-flex;
     align-items: center;
@@ -2446,6 +2450,10 @@ div.bk-species {
     padding: .6rem .9rem;
 }
 
+.bk-form-panel > .bk-rule-origin {
+    margin-bottom: 1rem;
+}
+
 .bk-rule-origin ~ .bk-step-clashes {
     margin-bottom: 1rem;
 }
@@ -2737,6 +2745,17 @@ div.bk-species {
 .bk-rule p,
 .bk-rule-origin {
     margin: 0;
+}
+
+.bk-rule-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem;
+}
+
+.bk-replaced .alert {
+    margin: 0;
+    padding: .6rem .9rem;
 }
 
 .bk-rule-filter {

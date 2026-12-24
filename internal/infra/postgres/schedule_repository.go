@@ -124,20 +124,24 @@ func (r *ScheduleRepository) Complete(ctx context.Context, s *care.Schedule, a *
 		if err := insertApplication(ctx, tx, a); err != nil {
 			return applicationWriteError(err)
 		}
-		if !finished {
-			return updateSchedule(ctx, tx, s)
-		}
-		tag, err := tx.Exec(ctx, "DELETE FROM care_schedules WHERE id = $1", s.ID())
-		if err == nil && tag.RowsAffected() == 0 {
-			return care.ErrScheduleNotFound
-		}
-		return err
+		return moveSchedule(ctx, tx, s, finished)
 	})
 	if err != nil {
 		return recordError(span, scheduleWriteError(err))
 	}
 	span.SetStatus(codes.Ok, "schedule completed")
 	return nil
+}
+
+func moveSchedule(ctx context.Context, tx pgx.Tx, s *care.Schedule, finished bool) error {
+	if !finished {
+		return updateSchedule(ctx, tx, s)
+	}
+	tag, err := tx.Exec(ctx, "DELETE FROM care_schedules WHERE id = $1", s.ID())
+	if err == nil && tag.RowsAffected() == 0 {
+		return care.ErrScheduleNotFound
+	}
+	return err
 }
 
 func (r *ScheduleRepository) FindReminderCandidates(ctx context.Context, now time.Time) ([]*care.Schedule, error) {

@@ -3,6 +3,7 @@ package web
 import (
 	"errors"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -24,18 +25,22 @@ const (
 	backTree          = "tree:"
 	schedulesPath     = "/schedules"
 	treeScheduleLimit = 3
+	savedSkipped      = "skipped"
+	savedSkippedLast  = "skipped_last"
 )
 
 var scheduleSavedMessages = map[string]string{
-	"created":   "schedules.saved.created",
-	"updated":   "schedules.saved.updated",
-	"deleted":   "schedules.saved.deleted",
-	"done":      "schedules.saved.done",
-	"finished":  "schedules.saved.finished",
-	"repeats":   "schedules.saved.repeats",
-	"postponed": "schedules.saved.postponed",
-	"paused":    "schedules.saved.paused",
-	"resumed":   "schedules.saved.resumed",
+	"created":        "schedules.saved.created",
+	"updated":        "schedules.saved.updated",
+	"deleted":        "schedules.saved.deleted",
+	"done":           "schedules.saved.done",
+	"finished":       "schedules.saved.finished",
+	"repeats":        "schedules.saved.repeats",
+	"postponed":      "schedules.saved.postponed",
+	"paused":         "schedules.saved.paused",
+	"resumed":        "schedules.saved.resumed",
+	savedSkipped:     "schedules.saved.skipped",
+	savedSkippedLast: "schedules.saved.skipped_last",
 }
 
 type scheduleCard struct {
@@ -51,6 +56,13 @@ type scheduleCard struct {
 	UpcomingDates []string
 	CalendarHref  string
 	CaseHref      string
+	Asked         askedTrees
+}
+
+type askedTrees []string
+
+func (a askedTrees) Ticked(id uuid.UUID) bool {
+	return len(a) == 0 || slices.Contains(a, id.String())
 }
 
 type scheduleGroup struct {
@@ -293,6 +305,7 @@ type scheduleForm struct {
 	Saved     string
 	Error     string
 	Reused    bool
+	Rule      *app.RuleView
 	Clashes   []app.ClashView
 }
 
@@ -341,6 +354,7 @@ func (a *server) renderScheduleForm(w http.ResponseWriter, r *http.Request, stat
 	}
 	if form.View != nil {
 		card := a.scheduleCards(r, []app.ScheduleView{*form.View}, backSchedule)[0]
+		card.Asked = r.URL.Query()["tree"]
 		form.Card = &card
 		if form.View.CaseID != uuid.Nil {
 			advice, err := a.caseAdvice(r, form.View.CaseID)
@@ -455,8 +469,25 @@ func (a *server) newScheduleForm(w http.ResponseWriter, r *http.Request) {
 		if value := q.Get("from"); value != "" && !a.reuseTreatment(w, r, form, value) {
 			return
 		}
+		if value := q.Get("rule"); value != "" && !a.stepFromRule(w, r, form, value) {
+			return
+		}
 	}
 	a.renderScheduleForm(w, r, http.StatusOK, form)
+}
+
+func (a *server) stepFromRule(w http.ResponseWriter, r *http.Request, form *scheduleForm, value string) bool {
+	v, ok := a.findRule(w, r, value)
+	if !ok {
+		return false
+	}
+	form.Rule = v
+	form.Input.Products, form.Input.Method, form.Input.Notes = productDoseInputsOf(v.Products), v.Method, v.Notes
+	form.Input.Repeat = defaultRepeatInput(presetOnce)
+	if r.URL.Query().Get("saved") == "opened" {
+		form.Saved = localizerFrom(r.Context()).T("health.saved.opened")
+	}
+	return true
 }
 
 func (a *server) reuseTreatment(w http.ResponseWriter, r *http.Request, form *scheduleForm, value string) bool {
@@ -633,15 +664,20 @@ func (a *server) scheduleAction(w http.ResponseWriter, r *http.Request, command 
 	}
 	u, _ := currentUser(r.Context())
 	cmd, saved := command(v.ID, u.ID)
-	if _, err := a.opts.Commands.Handle(r.Context(), cmd); err != nil {
+	_, err := a.opts.Commands.Handle(r.Context(), cmd)
+	if errors.Is(err, care.ErrReminderOutdated) {
+		http.Redirect(w, r, backTarget(r, v), http.StatusSeeOther)
+		return
+	}
+	if err != nil {
 		form := scheduleFormOf(r, v)
 		a.scheduleCommandError(w, r, err, form)
 		return
 	}
-	if saved == "done" {
+	if saved == "done" || saved == savedSkipped {
 		_, err := a.opts.Queries.Handle(r.Context(), app.FindScheduleQuery{ID: v.ID, OwnerID: u.ID, Locale: localizerFrom(r.Context()).Locale()})
 		if errors.Is(err, care.ErrScheduleNotFound) {
-			saved = "finished"
+			saved = map[string]string{"done": "finished", savedSkipped: savedSkippedLast}[saved]
 		}
 	}
 	back := backTarget(r, v)
@@ -649,6 +685,12 @@ func (a *server) scheduleAction(w http.ResponseWriter, r *http.Request, command 
 		back = schedulesPath
 		if v.CaseID != uuid.Nil {
 			back, saved = casePath(v.CaseID)+"#treatment", "step_"+saved
+		}
+	}
+	if saved == savedSkippedLast {
+		back = schedulesPath
+		if v.CaseID != uuid.Nil {
+			back = casePath(v.CaseID) + "#treatment"
 		}
 	}
 	http.Redirect(w, r, withSaved(back, saved), http.StatusSeeOther)
@@ -670,6 +712,12 @@ func (a *server) doSchedule(w http.ResponseWriter, r *http.Request) {
 func (a *server) postponeSchedule(w http.ResponseWriter, r *http.Request) {
 	a.scheduleAction(w, r, func(id, ownerID uuid.UUID) (cqs.Command, string) {
 		return app.PostponeScheduleCmd{ID: id, OwnerID: ownerID, To: r.PostFormValue("to"), At: time.Now()}, "postponed"
+	})
+}
+
+func (a *server) skipSchedule(w http.ResponseWriter, r *http.Request) {
+	a.scheduleAction(w, r, func(id, ownerID uuid.UUID) (cqs.Command, string) {
+		return app.SkipScheduleCmd{ID: id, OwnerID: ownerID, ExpectedDueOn: r.PostFormValue("due"), At: time.Now()}, savedSkipped
 	})
 }
 

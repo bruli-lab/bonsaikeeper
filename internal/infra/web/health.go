@@ -45,6 +45,8 @@ var caseSavedMessages = map[string]string{
 	"postponed":           "schedules.saved.postponed",
 	"paused":              "schedules.saved.paused",
 	"resumed":             "schedules.saved.resumed",
+	savedSkipped:          "schedules.saved.skipped",
+	savedSkippedLast:      "schedules.saved.skipped_last",
 	savedMemoCreated:      "memos.saved.created",
 	savedMemoUpdated:      "memos.saved.updated",
 	savedMemoDeleted:      "memos.saved.deleted",
@@ -142,6 +144,7 @@ type caseForm struct {
 	Today       string
 	Error       string
 
+	Rule         *app.RuleView
 	CheckSpecies bool
 	CheckDays    int
 }
@@ -248,12 +251,26 @@ func (a *server) newCaseForm(w http.ResponseWriter, r *http.Request) {
 	if id := optionalID(r.URL.Query().Get("tree")); id != uuid.Nil {
 		form.Input.TreeIDs = []uuid.UUID{id}
 	}
+	if value := r.URL.Query().Get("rule"); value != "" {
+		v, ok := a.findRule(w, r, value)
+		if !ok {
+			return
+		}
+		form.Rule, form.Input.TreeIDs, form.Input.Diagnosis.ProblemID = v, formIDs(askedRuleTrees(r, v)), v.Problem.ID
+	}
 	a.renderCaseForm(w, r, http.StatusOK, form)
 }
 
 func (a *server) openCase(w http.ResponseWriter, r *http.Request) {
 	u, _ := currentUser(r.Context())
 	form := &caseForm{Input: caseInputFrom(r), CheckSpecies: r.PostFormValue("check_species") == "true"}
+	if value := r.PostFormValue("rule"); value != "" {
+		v, ok := a.findRule(w, r, value)
+		if !ok {
+			return
+		}
+		form.Rule = v
+	}
 	cmd := app.OpenCaseCmd{ID: uuid.New(), OwnerID: u.ID, Input: form.Input, At: time.Now()}
 	if _, err := a.opts.Commands.Handle(r.Context(), cmd); err != nil {
 		a.caseFormError(w, r, err, form)
@@ -263,6 +280,10 @@ func (a *server) openCase(w http.ResponseWriter, r *http.Request) {
 		if err := a.remindSpeciesCheck(r, cmd.ID); err != nil {
 			a.opts.Log.WarnContext(r.Context(), "Error planning the species check", "case", cmd.ID, "err", err)
 		}
+	}
+	if form.Rule != nil && len(form.Rule.Products) > 0 {
+		http.Redirect(w, r, schedulesPath+"/new?case="+cmd.ID.String()+"&rule="+form.Rule.ID.String()+"&saved=opened", http.StatusSeeOther)
+		return
 	}
 	http.Redirect(w, r, casePath(cmd.ID)+"?saved=opened", http.StatusSeeOther)
 }
@@ -435,6 +456,7 @@ type caseDetailData struct {
 	Memos       []memoCard
 	DoneMemos   []doneMemoCard
 	Reuse       []app.TreatmentView
+	Rules       []app.RuleView
 	Suggest     bool
 	Context     string
 	Advice      app.CaseAdviceView
@@ -898,6 +920,31 @@ func (a *server) caseMemos(r *http.Request, v *app.CaseView, data *caseDetailDat
 	return nil
 }
 
+func (a *server) caseRules(r *http.Request, v *app.CaseView, steps []scheduleCard) ([]app.RuleView, error) {
+	var treeIDs []uuid.UUID
+	for _, t := range v.Trees {
+		if t.Active {
+			treeIDs = append(treeIDs, t.ID)
+		}
+	}
+	if len(treeIDs) == 0 {
+		return nil, nil
+	}
+	views, err := a.listRules(r, &app.ListRulesQuery{TreeIDs: treeIDs, Problem: v.Diagnosis.ProblemID})
+	if err != nil {
+		return nil, err
+	}
+	return slices.DeleteFunc(views, func(rule app.RuleView) bool {
+		return slices.ContainsFunc(steps, func(s scheduleCard) bool { return hasProducts(s.Products, rule.Products) })
+	}), nil
+}
+
+func hasProducts(products, wanted app.ProductDoses) bool {
+	return len(wanted) > 0 && !slices.ContainsFunc(wanted, func(w app.ProductDoseView) bool {
+		return !slices.ContainsFunc(products, func(p app.ProductDoseView) bool { return p.ID == w.ID })
+	})
+}
+
 func (a *server) caseTreatment(r *http.Request, v *app.CaseView, data *caseDetailData) error {
 	if v.Open {
 		steps, err := a.listSchedules(r, &app.ListSchedulesQuery{CaseID: v.ID})
@@ -925,6 +972,9 @@ func (a *server) caseTreatment(r *http.Request, v *app.CaseView, data *caseDetai
 	}
 	if !v.Open || !v.Diagnosis.Catalog() {
 		return nil
+	}
+	if data.Rules, err = a.caseRules(r, v, data.Steps); err != nil {
+		return err
 	}
 	k, err := a.problemKnowledge(r, v.Diagnosis.ProblemID)
 	switch {

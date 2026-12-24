@@ -35,6 +35,7 @@ type ruleCard struct {
 	app.RuleView
 	MonthNames string
 	ApplyHref  string
+	CaseHref   string
 }
 
 type ruleGroup struct {
@@ -78,6 +79,8 @@ type ruleFormInput struct {
 	Products   []productDoseInput
 	Method     string
 	Notes      string
+	Replaces   string
+	Problem    string
 }
 
 type ruleForm struct {
@@ -89,6 +92,8 @@ type ruleForm struct {
 	OtherSpecies []ruleSpeciesOption
 	Products     productRows
 	Methods      []product.Method
+	Replaceable  []productChoice
+	Problems     []app.ProblemView
 	Error        string
 }
 
@@ -123,12 +128,15 @@ func ruleCards(localize func(key string, args ...any) string, views []app.RuleVi
 			names = append(names, localize("rules.month."+strconv.Itoa(m)))
 		}
 		card.MonthNames = strings.Join(names, ", ")
+		q := url.Values{"rule": {views[i].ID.String()}}
+		for _, id := range treeIDs {
+			q.Add("tree", id.String())
+		}
 		if len(views[i].Products) > 0 && len(views[i].Trees) > 0 {
-			q := url.Values{"rule": {views[i].ID.String()}}
-			for _, id := range treeIDs {
-				q.Add("tree", id.String())
-			}
 			card.ApplyHref = applicationsPath + "/new?" + q.Encode()
+		}
+		if views[i].Trigger == rule.Disease.String() && len(views[i].Trees) > 0 {
+			card.CaseHref = healthPath + "/new?" + q.Encode()
 		}
 		cards = append(cards, card)
 	}
@@ -187,6 +195,7 @@ func ruleFormInputFrom(r *http.Request) ruleFormInput {
 	in := ruleFormInput{
 		Products: productDoseInputsFrom(r), Trigger: r.PostFormValue("trigger"), Title: r.PostFormValue("title"),
 		AllSpecies: r.PostFormValue("all_species") == "true", Species: r.PostForm["species"], Method: r.PostFormValue("method"), Notes: r.PostFormValue("notes"),
+		Replaces: r.PostFormValue("replaces"), Problem: r.PostFormValue("problem"),
 	}
 	for _, value := range r.PostForm["months"] {
 		if month, err := strconv.Atoi(value); err == nil {
@@ -200,6 +209,7 @@ func (in *ruleFormInput) appInput() app.RuleInput {
 	return app.RuleInput{
 		Trigger: in.Trigger, Title: in.Title, AllSpecies: in.AllSpecies, SpeciesIDs: formIDs(in.Species), Months: in.Months,
 		Products: appProductInputs(in.Products), Method: in.Method, Notes: in.Notes,
+		ReplacesID: optionalID(in.Replaces), ProblemID: optionalID(in.Problem),
 	}
 }
 
@@ -224,6 +234,14 @@ func (a *server) renderRuleForm(w http.ResponseWriter, r *http.Request, status i
 		a.fail(w, r, "Error listing products", err)
 		return
 	}
+	if form.Replaceable, err = a.replaceableProducts(r, form.Input.Replaces); err != nil {
+		a.fail(w, r, "Error listing products", err)
+		return
+	}
+	if form.Problems, err = a.listProblemViews(r); err != nil {
+		a.fail(w, r, "Error listing problems", err)
+		return
+	}
 	form.Products.Hint = "rules.products_hint"
 	localizer := localizerFrom(r.Context())
 	for month := 1; month <= 12; month++ {
@@ -237,6 +255,19 @@ func (a *server) renderRuleForm(w http.ResponseWriter, r *http.Request, status i
 		titleKey = "rules.edit"
 	}
 	a.render(w, r, status, &view{Template: "rule_form.html", Page: pageApplications, TitleKey: titleKey, Data: form})
+}
+
+func (a *server) replaceableProducts(r *http.Request, selected string) ([]productChoice, error) {
+	products, err := a.listProductViews(r)
+	if err != nil {
+		return nil, err
+	}
+	choices := make([]productChoice, 0, len(products))
+	for i := range products {
+		id := products[i].ID.String()
+		choices = append(choices, productChoice{ID: id, Name: productLabel(&products[i]), Selected: id == selected})
+	}
+	return choices, nil
 }
 
 func (a *server) newRuleForm(w http.ResponseWriter, r *http.Request) {
@@ -284,7 +315,7 @@ func (a *server) rulePage(w http.ResponseWriter, r *http.Request) {
 	}
 	a.renderRuleForm(w, r, http.StatusOK, &ruleForm{ID: v.ID.String(), Input: ruleFormInput{
 		Trigger: v.Trigger, Title: v.Title, AllSpecies: v.AllSpecies, Species: treeIDsOf(v.Species), Months: v.Months,
-		Products: productDoseInputsOf(v.Products), Method: v.Method, Notes: v.Notes,
+		Products: productDoseInputsOf(v.Products), Method: v.Method, Notes: v.Notes, Replaces: refID(v.Replaces), Problem: refID(v.Problem),
 	}})
 }
 
@@ -327,6 +358,13 @@ func (a *server) deleteRule(w http.ResponseWriter, r *http.Request) {
 	default:
 		http.Redirect(w, r, rulesPath+"?saved=deleted", http.StatusSeeOther)
 	}
+}
+
+func refID(ref app.NamedRef) string {
+	if ref.ID == uuid.Nil {
+		return ""
+	}
+	return ref.ID.String()
 }
 
 type finishedWork struct {
@@ -387,13 +425,57 @@ func (a *server) fillFromRule(w http.ResponseWriter, r *http.Request, form *appl
 	form.Rule = v
 	form.Input.RuleID, form.Input.Listed = v.ID.String(), true
 	form.Input.Products, form.Input.Method, form.Input.Notes = productDoseInputsOf(v.Products), v.Method, v.Notes
-	asked := r.URL.Query()["tree"]
-	for _, id := range treeIDsOf(v.Trees) {
-		if len(asked) == 0 || slices.Contains(asked, id) {
-			form.Input.Trees = append(form.Input.Trees, id)
-		}
-	}
+	form.Input.Trees = askedRuleTrees(r, v)
 	return true
+}
+
+func askedRuleTrees(r *http.Request, v *app.RuleView) []string {
+	asked := r.URL.Query()["tree"]
+	return slices.DeleteFunc(treeIDsOf(v.Trees), func(id string) bool { return len(asked) > 0 && !slices.Contains(asked, id) })
+}
+
+type replacedSchedule struct {
+	app.ReplacedScheduleView
+	Date     string
+	Href     string
+	LeftHref string
+	Ticked   bool
+	Covered  bool
+}
+
+func (a *server) replacedSchedules(r *http.Request, form *applicationForm) error {
+	if _, err := care.ParseDate(form.Input.AppliedOn); err != nil || form.Rule.Replaces.ID == uuid.Nil || len(form.Input.Trees) == 0 {
+		return nil
+	}
+	u, _ := currentUser(r.Context())
+	locale := localizerFrom(r.Context()).Locale()
+	result, err := a.opts.Queries.Handle(r.Context(), app.ReplacedSchedulesQuery{
+		OwnerID: u.ID, Locale: locale, ProductID: form.Rule.Replaces.ID, TreeIDs: formIDs(form.Input.Trees), On: form.Input.AppliedOn,
+	})
+	if err != nil {
+		return err
+	}
+	views, ok := result.([]app.ReplacedScheduleView)
+	if !ok {
+		return errUnexpectedResult
+	}
+	for i := range views {
+		v := &views[i]
+		href := schedulesPath + "/" + v.ID.String()
+		form.Replaced = append(form.Replaced, replacedSchedule{
+			ReplacedScheduleView: *v, Date: formatDate(locale, v.DueOn), Href: href,
+			LeftHref: href + "?" + url.Values{"tree": treeIDsOf(v.Left)}.Encode() + "#actions-title",
+			Ticked:   !form.Posted || slices.Contains(form.Input.Skip, v.ID.String()),
+			Covered:  len(v.Left) == 0,
+		})
+	}
+	return nil
+}
+
+func (f *applicationForm) dropSkippedClashes() {
+	f.Advice.Clashes = slices.DeleteFunc(f.Advice.Clashes, func(c app.ClashView) bool {
+		return !c.Application && slices.ContainsFunc(f.Replaced, func(s replacedSchedule) bool { return s.ID == c.OtherID && s.Covered && s.Ticked })
+	})
 }
 
 func (a *server) ruleApplicationTrees(r *http.Request, form *applicationForm) error {
@@ -405,7 +487,14 @@ func (a *server) ruleApplicationTrees(r *http.Request, form *applicationForm) er
 		return !slices.ContainsFunc(form.Rule.Trees, func(ref app.NamedRef) bool { return ref.ID == t.ID })
 	})
 	form.Groups = treeGroups(trees, formIDs(form.Input.Trees), true)
-	return a.applicationAdvice(r, form)
+	if err := a.replacedSchedules(r, form); err != nil {
+		return err
+	}
+	if err := a.applicationAdvice(r, form); err != nil {
+		return err
+	}
+	form.dropSkippedClashes()
+	return nil
 }
 
 func (a *server) applicationAdvice(r *http.Request, form *applicationForm) error {

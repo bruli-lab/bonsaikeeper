@@ -63,7 +63,7 @@ func TestHandler_Home(t *testing.T) {
 		require.NotContains(t, body, "Topas")
 		require.NotContains(t, body, schedulePath(upcoming.ID, ""))
 		require.NotContains(t, body, schedulePath(paused.ID, ""))
-		require.Equal(t, 6, strings.Count(body, `<input type="hidden" name="back" value="home">`))
+		require.Equal(t, 9, strings.Count(body, `<input type="hidden" name="back" value="home">`))
 		require.Contains(t, body, "Última cura de cada arbre")
 		_, lastCare, found := strings.Cut(body, `id="last-care"`)
 		require.True(t, found)

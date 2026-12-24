@@ -20,6 +20,14 @@
                 <input type="text" class="form-control" id="title" name="title" value="{{$in.Title}}" maxlength="80">
             </div>
         </div>
+        <div data-rule-problem>
+            <label class="form-label" for="problem">{{.T "rules.field.problem"}}</label>
+            <select class="form-select" id="problem" name="problem" aria-describedby="problem-hint">
+                <option value="">{{.T "rules.no_problem"}}</option>
+                {{range $f.Problems}}<option value="{{.ID}}"{{if eq .ID.String $in.Problem}} selected{{end}}>{{.Name}}</option>{{end}}
+            </select>
+            <div class="form-text" id="problem-hint">{{.T "rules.problem_hint"}}</div>
+        </div>
         <fieldset data-rule-species>
             <legend class="form-label">{{.T "nav.species"}}</legend>
             <div class="form-check bk-species-all">
@@ -58,6 +66,14 @@
                 <option value=""{{if not $in.Method}} selected{{end}}>{{.T "applications.choose_method"}}</option>
                 {{range $f.Methods}}<option value="{{.}}"{{if eq .String $in.Method}} selected{{end}}>{{$.T (print "product.method." .)}}</option>{{end}}
             </select>
+        </div>
+        <div>
+            <label class="form-label" for="replaces">{{.T "rules.field.replaces"}}</label>
+            <select class="form-select" id="replaces" name="replaces" aria-describedby="replaces-hint">
+                <option value="">{{.T "rules.no_replaces"}}</option>
+                {{range $f.Replaceable}}<option value="{{.ID}}"{{if .Selected}} selected{{end}}>{{.Name}}</option>{{end}}
+            </select>
+            <div class="form-text" id="replaces-hint">{{.T "rules.replaces_hint"}}</div>
         </div>
         <div>
             <label class="form-label" for="notes">{{.T "field.notes"}}</label>

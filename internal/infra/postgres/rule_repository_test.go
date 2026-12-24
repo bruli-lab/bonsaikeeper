@@ -6,7 +6,9 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/bruli-lab/bonsaiKeeper/internal/app"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/care"
+	"github.com/bruli-lab/bonsaiKeeper/internal/domain/health"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/product"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/rule"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/species"
@@ -95,6 +97,77 @@ func TestRuleRepository(t *testing.T) {
 	})
 }
 
+func TestRuleRepository_References(t *testing.T) {
+	t.Parallel()
+	t.Run(`Given a disease rule that replaces a product,
+	when it is saved and its product and problem are deleted,
+	then it keeps both and they are in use until the rule goes`, func(t *testing.T) {
+		t.Parallel()
+		w := newCareWorld(t)
+		rules, products := postgres.NewRuleRepository(w.pool, tracer()), postgres.NewProductRepository(w.pool, tracer())
+		problems := postgres.NewProblemRepository(w.pool, tracer())
+		problem := fixtures.ProblemBuilder{ID: new(uuid.New()), OwnerID: &w.owner, Catalan: new("Prova de regla"), English: new("Rule test")}.Build()
+		require.NoError(t, problems.Add(t.Context(), problem))
+		disease := fixtures.RuleBuilder{ID: new(uuid.New()), OwnerID: &w.owner, Details: fixtures.RuleDetailsBuilder{
+			Trigger: new(rule.Disease), SpeciesIDs: &[]uuid.UUID{w.olive}, Products: &[]care.ProductDose{fixtures.ProductDose(w.calcium.ID(), "")},
+			ReplacesID: new(w.soap.ID()), ProblemID: new(problem.ID()),
+		}}.Build()
+
+		require.NoError(t, rules.Add(t.Context(), disease))
+
+		found, err := rules.FindByID(t.Context(), disease.ID())
+		require.NoError(t, err)
+		require.Equal(t, disease.Details(), found.Details())
+		require.ErrorIs(t, products.Delete(t.Context(), w.soap.ID()), product.ErrInUse)
+		require.ErrorIs(t, problems.Delete(t.Context(), problem.ID()), health.ErrProblemInUse)
+		details := disease.Details()
+		details.ProblemID = uuid.New()
+		require.NoError(t, disease.Update(&details, fixtures.CreatedAt))
+		require.ErrorIs(t, rules.Update(t.Context(), disease), health.ErrProblemNotFound)
+		details.ProblemID, details.ReplacesID = uuid.Nil, uuid.New()
+		require.NoError(t, disease.Update(&details, fixtures.CreatedAt))
+		require.ErrorIs(t, rules.Update(t.Context(), disease), care.ErrInvalidProduct)
+		require.NoError(t, rules.Delete(t.Context(), disease.ID()))
+		require.NoError(t, products.Delete(t.Context(), w.soap.ID()))
+		require.NoError(t, problems.Delete(t.Context(), problem.ID()))
+	})
+	t.Run(`Given two schedules and an application that replaces them,
+	when it is added with both skipped,
+	then one moves, the finished one goes and nothing changes when one of them is gone`, func(t *testing.T) {
+		t.Parallel()
+		w := newCareWorld(t)
+		schedules, applications := postgres.NewScheduleRepository(w.pool, tracer()), postgres.NewApplicationRepository(w.pool, tracer())
+		plan := func(repeat care.Repeat) *care.Schedule {
+			s := fixtures.ScheduleBuilder{
+				ID: new(uuid.New()), OwnerID: &w.owner, ProductID: new(w.soap.ID()), SpeciesIDs: &[]uuid.UUID{w.olive}, Repeat: &repeat,
+			}.Build()
+			require.NoError(t, schedules.Add(t.Context(), s))
+			return s
+		}
+		weekly, once := plan(fixtures.MustRepeat("week", 1)), plan(fixtures.MustRepeat("once", 0))
+		skip := func(s *care.Schedule) app.SkippedSchedule {
+			finished, err := s.Skip(s.DueOn(), fixtures.CreatedAt)
+			require.NoError(t, err)
+			return app.SkippedSchedule{Schedule: s, Finished: finished}
+		}
+		first := w.application(t, w.owner, w.calcium.ID(), "2026-12-04", []uuid.UUID{w.olive}, []uuid.UUID{w.olive1.ID()})
+		second := w.application(t, w.owner, w.calcium.ID(), "2026-12-04", []uuid.UUID{w.olive}, []uuid.UUID{w.olive1.ID()})
+
+		require.NoError(t, applications.Add(t.Context(), first, skip(weekly), skip(once)))
+		require.ErrorIs(t, applications.Add(t.Context(), second, skip(weekly), app.SkippedSchedule{Schedule: once, Finished: true}), care.ErrScheduleNotFound)
+
+		_, err := applications.FindByID(t.Context(), first.ID())
+		require.NoError(t, err)
+		_, err = applications.FindByID(t.Context(), second.ID())
+		require.ErrorIs(t, err, care.ErrNotFound)
+		found, err := schedules.FindByID(t.Context(), weekly.ID())
+		require.NoError(t, err)
+		require.Equal(t, "2026-12-12", found.DueOn().String())
+		_, err = schedules.FindByID(t.Context(), once.ID())
+		require.ErrorIs(t, err, care.ErrScheduleNotFound)
+	})
+}
+
 func countRows(t *testing.T, pool *pgxpool.Pool, table string) int {
 	t.Helper()
 	var count int
@@ -104,7 +177,7 @@ func countRows(t *testing.T, pool *pgxpool.Pool, table string) int {
 
 func TestRulesMigration(t *testing.T) {
 	t.Parallel()
-	const before, after = 20261231130000, 20261231140000
+	const before, after = 20261231130000, 20261231150000
 	start := func(t *testing.T) (*migrate.Migrate, *pgxpool.Pool) {
 		t.Helper()
 		databaseURL := newDatabaseURL(t)
@@ -153,6 +226,10 @@ func TestRulesMigration(t *testing.T) {
 		require.Equal(t, "Duaxo 5 ml/L", mildew.Notes.String())
 		heat := byTitle["Més de 30 °C un dia de Sulfatodyo"]
 		require.Len(t, heat.Products, 1)
+		require.NotEqual(t, uuid.Nil, heat.ReplacesID)
+		require.NotEqual(t, heat.Products[0].ProductID, heat.ReplacesID)
+		require.NotEqual(t, uuid.Nil, mildew.ProblemID)
+		require.Equal(t, uuid.Nil, pruning.ReplacesID)
 		require.Equal(t, "5 g/L", heat.Products[0].Dose.String())
 
 		require.NoError(t, runner.Migrate(before))

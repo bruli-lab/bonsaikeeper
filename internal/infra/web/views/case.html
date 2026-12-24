@@ -142,6 +142,19 @@
         <h2 id="treatment-title">{{.T "health.treatment"}}</h2>
         {{if $c.Open}}<a class="btn btn-sm btn-success" href="/schedules/new?case={{$c.ID}}"><i class="bi bi-plus-lg" aria-hidden="true"></i> {{.T "health.add_step"}}</a>{{end}}
     </div>
+    {{if $d.Rules}}<div class="bk-panel bk-reuse" id="case-rules">
+        <h3 class="bk-form-section"><i class="bi bi-signpost-split" aria-hidden="true"></i> {{.T "rules.case_title"}}</h3>
+        <ul class="bk-reuse-list">
+            {{range $d.Rules}}<li>
+                <div>
+                    <a href="/rules/{{.ID}}">{{with .Title}}{{.}}{{else}}{{$.T (print "rules.trigger." .Trigger)}}{{end}}</a>
+                    {{if .Products}}<div>{{range $i, $pr := .Products}}{{if $i}} + {{end}}<strong>{{$pr.Name}}</strong>{{with $pr.Dose}} {{.}}{{end}}{{end}} <span class="bk-product-meta">· {{$.T (print "product.method." .Method)}}</span></div>{{end}}
+                    {{with .Notes}}<p class="bk-multiline bk-application-notes">{{.}}</p>{{end}}
+                </div>
+                {{if .Products}}<a class="btn btn-sm btn-outline-success" href="/schedules/new?case={{$c.ID}}&amp;rule={{.ID}}"><i class="bi bi-plus-lg" aria-hidden="true"></i> {{$.T "rules.add_step"}}</a>{{end}}
+            </li>{{end}}
+        </ul>
+    </div>{{end}}
     {{if $d.Reuse}}<div class="bk-panel bk-reuse" id="reuse">
         <h3 class="bk-form-section"><i class="bi bi-lightbulb" aria-hidden="true"></i> {{.T "knowledge.reuse_title"}}</h3>
         <ul class="bk-reuse-list">

@@ -2624,7 +2624,7 @@ var _ app.ApplicationRepository = &ApplicationRepositoryMock{}
 //
 //		// make and configure a mocked app.ApplicationRepository
 //		mockedApplicationRepository := &ApplicationRepositoryMock{
-//			AddFunc: func(ctx context.Context, a *care.Application) error {
+//			AddFunc: func(ctx context.Context, a *care.Application, skipped ...app.SkippedSchedule) error {
 //				panic("mock out the Add method")
 //			},
 //			DeleteFunc: func(ctx context.Context, id uuid.UUID) error {
@@ -2647,7 +2647,7 @@ var _ app.ApplicationRepository = &ApplicationRepositoryMock{}
 //	}
 type ApplicationRepositoryMock struct {
 	// AddFunc mocks the Add method.
-	AddFunc func(ctx context.Context, a *care.Application) error
+	AddFunc func(ctx context.Context, a *care.Application, skipped ...app.SkippedSchedule) error
 
 	// DeleteFunc mocks the Delete method.
 	DeleteFunc func(ctx context.Context, id uuid.UUID) error
@@ -2669,6 +2669,8 @@ type ApplicationRepositoryMock struct {
 			Ctx context.Context
 			// A is the a argument value.
 			A *care.Application
+			// Skipped is the skipped argument value.
+			Skipped []app.SkippedSchedule
 		}
 		// Delete holds details about calls to the Delete method.
 		Delete []struct {
@@ -2709,21 +2711,23 @@ type ApplicationRepositoryMock struct {
 }
 
 // Add calls AddFunc.
-func (mock *ApplicationRepositoryMock) Add(ctx context.Context, a *care.Application) error {
+func (mock *ApplicationRepositoryMock) Add(ctx context.Context, a *care.Application, skipped ...app.SkippedSchedule) error {
 	if mock.AddFunc == nil {
 		panic("ApplicationRepositoryMock.AddFunc: method is nil but ApplicationRepository.Add was just called")
 	}
 	callInfo := struct {
-		Ctx context.Context
-		A   *care.Application
+		Ctx     context.Context
+		A       *care.Application
+		Skipped []app.SkippedSchedule
 	}{
-		Ctx: ctx,
-		A:   a,
+		Ctx:     ctx,
+		A:       a,
+		Skipped: skipped,
 	}
 	mock.lockAdd.Lock()
 	mock.calls.Add = append(mock.calls.Add, callInfo)
 	mock.lockAdd.Unlock()
-	return mock.AddFunc(ctx, a)
+	return mock.AddFunc(ctx, a, skipped...)
 }
 
 // AddCalls gets all the calls that were made to Add.
@@ -2731,12 +2735,14 @@ func (mock *ApplicationRepositoryMock) Add(ctx context.Context, a *care.Applicat
 //
 //	len(mockedApplicationRepository.AddCalls())
 func (mock *ApplicationRepositoryMock) AddCalls() []struct {
-	Ctx context.Context
-	A   *care.Application
+	Ctx     context.Context
+	A       *care.Application
+	Skipped []app.SkippedSchedule
 } {
 	var calls []struct {
-		Ctx context.Context
-		A   *care.Application
+		Ctx     context.Context
+		A       *care.Application
+		Skipped []app.SkippedSchedule
 	}
 	mock.lockAdd.RLock()
 	calls = mock.calls.Add

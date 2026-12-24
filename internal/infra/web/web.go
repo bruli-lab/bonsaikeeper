@@ -148,6 +148,7 @@ func NewHandler(opts *Options) (http.Handler, error) {
 	mux.Handle("POST /schedules/{id}", a.requireUser(http.HandlerFunc(a.updateSchedule)))
 	mux.Handle("POST /schedules/{id}/done", a.requireUser(http.HandlerFunc(a.doSchedule)))
 	mux.Handle("POST /schedules/{id}/postpone", a.requireUser(http.HandlerFunc(a.postponeSchedule)))
+	mux.Handle("POST /schedules/{id}/skip", a.requireUser(http.HandlerFunc(a.skipSchedule)))
 	mux.Handle("POST /schedules/{id}/pause", a.requireUser(http.HandlerFunc(a.pauseSchedule)))
 	mux.Handle("POST /schedules/{id}/resume", a.requireUser(http.HandlerFunc(a.resumeSchedule)))
 	mux.Handle("POST /schedules/{id}/delete", a.requireUser(http.HandlerFunc(a.deleteSchedule)))

@@ -27,6 +27,7 @@ func (UpdateRuleCmd) Name() string {
 
 type UpdateRule struct {
 	products ProductRepository
+	problems ProblemRepository
 	rules    RuleRepository
 	tracer   trace.Tracer
 }
@@ -47,7 +48,7 @@ func (h *UpdateRule) Handle(ctx context.Context, cmd cqs.Command) ([]event.Event
 	if err != nil {
 		return nil, recordError(span, err)
 	}
-	if err = checkVisibleProducts(ctx, h.products, co.OwnerID, details.Products); err != nil {
+	if err = checkRuleReferences(ctx, h.products, h.problems, co.OwnerID, &details); err != nil {
 		return nil, recordError(span, err)
 	}
 	if err = r.Update(&details, co.At); err != nil {
@@ -60,6 +61,6 @@ func (h *UpdateRule) Handle(ctx context.Context, cmd cqs.Command) ([]event.Event
 	return nil, nil
 }
 
-func NewUpdateRule(products ProductRepository, rules RuleRepository, tracer trace.Tracer) *UpdateRule {
-	return &UpdateRule{products: products, rules: rules, tracer: tracer}
+func NewUpdateRule(products ProductRepository, problems ProblemRepository, rules RuleRepository, tracer trace.Tracer) *UpdateRule {
+	return &UpdateRule{products: products, problems: problems, rules: rules, tracer: tracer}
 }

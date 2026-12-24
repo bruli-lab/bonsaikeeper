@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"time"
 
@@ -23,6 +24,8 @@ type LogApplicationCmd struct {
 	Input      ApplicationInput
 	SpeciesIDs []uuid.UUID
 	TreeIDs    []uuid.UUID
+	ReplacesID uuid.UUID
+	SkipIDs    []uuid.UUID
 	At         time.Time
 }
 
@@ -31,9 +34,10 @@ func (LogApplicationCmd) Name() string {
 }
 
 type LogApplication struct {
-	writer applicationWriter
-	trees  TreeRepository
-	tracer trace.Tracer
+	writer    applicationWriter
+	trees     TreeRepository
+	schedules ScheduleRepository
+	tracer    trace.Tracer
 }
 
 func (l *LogApplication) Handle(ctx context.Context, cmd cqs.Command) ([]event.Event, error) {
@@ -63,12 +67,43 @@ func (l *LogApplication) Handle(ctx context.Context, cmd cqs.Command) ([]event.E
 	if err != nil {
 		return nil, recordError(span, err)
 	}
-	if err = l.writer.applications.Add(ctx, a); err != nil {
+	skipped, err := l.skip(ctx, &co, a, trees, now)
+	if err != nil {
 		return nil, recordError(span, err)
 	}
-	span.SetAttributes(attribute.Int("trees.count", len(treeIDs)))
+	if err = l.writer.applications.Add(ctx, a, skipped...); err != nil {
+		return nil, recordError(span, err)
+	}
+	span.SetAttributes(attribute.Int("trees.count", len(treeIDs)), attribute.Int("schedules.skipped", len(skipped)))
 	span.SetStatus(codes.Ok, "application logged")
 	return nil, nil
+}
+
+func (l *LogApplication) skip(ctx context.Context, co *LogApplicationCmd, a *care.Application, trees []*tree.Tree, now time.Time) ([]SkippedSchedule, error) {
+	skipped := make([]SkippedSchedule, 0, len(co.SkipIDs))
+	for _, id := range co.SkipIDs {
+		if slices.ContainsFunc(skipped, func(s SkippedSchedule) bool { return s.Schedule.ID() == id }) {
+			continue
+		}
+		s, err := findOwnSchedule(ctx, l.schedules, id, co.OwnerID)
+		if errors.Is(err, care.ErrScheduleNotFound) {
+			return nil, care.ErrCannotSkip
+		}
+		if err != nil {
+			return nil, err
+		}
+		on := a.Details().AppliedOn
+		shared, left := replacedTrees(trees, s, a.TreeIDs())
+		if !s.ReplaceableOn(co.ReplacesID, on) || len(shared) == 0 || len(left) > 0 {
+			return nil, care.ErrCannotSkip
+		}
+		finished, err := s.Skip(on, now)
+		if err != nil {
+			return nil, err
+		}
+		skipped = append(skipped, SkippedSchedule{Schedule: s, Finished: finished})
+	}
+	return skipped, nil
 }
 
 func (c *LogApplicationCmd) targets(trees []*tree.Tree) (treeIDs, speciesIDs []uuid.UUID, err error) {
@@ -92,6 +127,8 @@ func (c *LogApplicationCmd) targets(trees []*tree.Tree) (treeIDs, speciesIDs []u
 	return treeIDs, speciesIDs, nil
 }
 
-func NewLogApplication(users UserRepository, products ProductRepository, trees TreeRepository, applications ApplicationRepository, tracer trace.Tracer) *LogApplication {
-	return &LogApplication{writer: applicationWriter{users: users, products: products, applications: applications}, trees: trees, tracer: tracer}
+func NewLogApplication(
+	users UserRepository, products ProductRepository, trees TreeRepository, applications ApplicationRepository, schedules ScheduleRepository, tracer trace.Tracer,
+) *LogApplication {
+	return &LogApplication{writer: applicationWriter{users: users, products: products, applications: applications}, trees: trees, schedules: schedules, tracer: tracer}
 }

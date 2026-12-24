@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/care"
+	"github.com/bruli-lab/bonsaiKeeper/internal/domain/health"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/product"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/rule"
 	"github.com/google/uuid"
@@ -19,6 +20,7 @@ import (
 )
 
 const ruleSelect = `SELECT r.id, r.owner_id, r.trigger_kind, r.title, r.all_species, r.months, r.method, r.notes, r.created_at, r.updated_at,
+	r.replaces_product_id, r.problem_id,
 	ARRAY(SELECT s.species_id FROM care_rule_species s WHERE s.rule_id = r.id ORDER BY s.species_id),
 	ARRAY(SELECT p.product_id FROM care_rule_products p WHERE p.rule_id = r.id ORDER BY p.position),
 	ARRAY(SELECT p.dose FROM care_rule_products p WHERE p.rule_id = r.id ORDER BY p.position)
@@ -66,10 +68,10 @@ func (r *RuleRepository) Add(ctx context.Context, added *rule.Rule) error {
 	d := added.Details()
 	err := pgx.BeginFunc(ctx, r.pool, func(tx pgx.Tx) error {
 		_, err := tx.Exec(ctx,
-			`INSERT INTO care_rules (id, owner_id, trigger_kind, title, all_species, months, method, notes, created_at, updated_at)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+			`INSERT INTO care_rules (id, owner_id, trigger_kind, title, all_species, months, method, notes, created_at, updated_at, replaces_product_id, problem_id)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
 			added.ID(), added.OwnerID(), d.Trigger.String(), d.Title.String(), d.AllSpecies, monthsArg(d.Months), d.Method.String(), d.Notes.String(),
-			added.CreatedAt(), added.UpdatedAt(),
+			added.CreatedAt(), added.UpdatedAt(), nullableID(d.ReplacesID), nullableID(d.ProblemID),
 		)
 		if err != nil {
 			return err
@@ -89,8 +91,10 @@ func (r *RuleRepository) Update(ctx context.Context, updated *rule.Rule) error {
 	d := updated.Details()
 	err := pgx.BeginFunc(ctx, r.pool, func(tx pgx.Tx) error {
 		tag, err := tx.Exec(ctx,
-			`UPDATE care_rules SET trigger_kind = $2, title = $3, all_species = $4, months = $5, method = $6, notes = $7, updated_at = $8 WHERE id = $1`,
+			`UPDATE care_rules SET trigger_kind = $2, title = $3, all_species = $4, months = $5, method = $6, notes = $7, updated_at = $8,
+				replaces_product_id = $9, problem_id = $10 WHERE id = $1`,
 			updated.ID(), d.Trigger.String(), d.Title.String(), d.AllSpecies, monthsArg(d.Months), d.Method.String(), d.Notes.String(), updated.UpdatedAt(),
+			nullableID(d.ReplacesID), nullableID(d.ProblemID),
 		)
 		if err != nil {
 			return err
@@ -141,7 +145,9 @@ func ruleWriteError(err error) error {
 	var pgErr *pgconn.PgError
 	if errors.As(err, &pgErr) && pgErr.Code == foreignKeyViolation {
 		switch pgErr.ConstraintName {
-		case "care_rule_products_product_id_fkey":
+		case "care_rules_problem_id_fkey":
+			return health.ErrProblemNotFound
+		case "care_rule_products_product_id_fkey", "care_rules_replaces_product_id_fkey":
 			return care.ErrInvalidProduct
 		case "care_rule_species_species_id_fkey":
 			return care.ErrInvalidSpecies
@@ -167,9 +173,13 @@ func scanRule(row pgx.Row) (*rule.Rule, error) {
 		productIDs                    []uuid.UUID
 		doses                         []string
 		createdAt, updatedAt          time.Time
+		replaces, problem             *uuid.UUID
 	)
 	d := &data.Details
-	err := row.Scan(&data.ID, &data.OwnerID, &trigger, &title, &d.AllSpecies, &months, &method, &notes, &createdAt, &updatedAt, &d.SpeciesIDs, &productIDs, &doses)
+	err := row.Scan(
+		&data.ID, &data.OwnerID, &trigger, &title, &d.AllSpecies, &months, &method, &notes, &createdAt, &updatedAt, &replaces, &problem,
+		&d.SpeciesIDs, &productIDs, &doses,
+	)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, rule.ErrNotFound
 	}
@@ -177,6 +187,12 @@ func scanRule(row pgx.Row) (*rule.Rule, error) {
 		return nil, fmt.Errorf("failed to read rule: %w", err)
 	}
 	invalid := func(err error) error { return fmt.Errorf("invalid stored rule %s: %w", data.ID, err) }
+	if replaces != nil {
+		d.ReplacesID = *replaces
+	}
+	if problem != nil {
+		d.ProblemID = *problem
+	}
 	if d.Trigger, err = rule.ParseTrigger(trigger); err != nil {
 		return nil, invalid(err)
 	}

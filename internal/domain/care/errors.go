@@ -23,6 +23,7 @@ var (
 	ErrReminderOutdated = errors.New("the reminder is for an occurrence that is no longer due")
 	ErrInvalidNextOn    = errors.New("invalid schedule date")
 	ErrScheduleNotFound = errors.New("schedule not found")
+	ErrCannotSkip       = errors.New("the replaced schedule cannot be skipped by this application")
 	ErrInvalidCase      = errors.New("the treatment step has no case")
 	ErrInvalidAmount    = errors.New("the dose is not a single amount in millilitres or grams")
 	ErrBottleOverflow   = errors.New("the liquid products do not fit in the bottle")

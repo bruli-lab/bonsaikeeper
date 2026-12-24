@@ -128,6 +128,8 @@ var formErrors = []struct {
 	{err: rule.ErrInvalidTitle, key: "error.rule.title"},
 	{err: rule.ErrInvalidMonths, key: "error.rule.months"},
 	{err: rule.ErrNoSpecies, key: "error.application.species"},
+	{err: rule.ErrInvalidReplaced, key: "error.rule.replaces"},
+	{err: care.ErrCannotSkip, key: "error.rule.cannot_skip"},
 	{err: rule.ErrMissingNotes, key: "error.rule.missing_notes"},
 	{err: memo.ErrInvalidTitle, key: "error.memo.title"},
 	{err: memo.ErrInvalidNotes, key: "error.memo.notes"},

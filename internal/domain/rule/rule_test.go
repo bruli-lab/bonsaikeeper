@@ -137,3 +137,42 @@ func TestValues(t *testing.T) {
 		}
 	})
 }
+
+func TestRule_References(t *testing.T) {
+	t.Parallel()
+	applied, replaced, problem := uuid.New(), uuid.New(), uuid.New()
+	doses := []care.ProductDose{fixtures.ProductDose(applied, "")}
+	tests := []struct {
+		name            string
+		details         fixtures.RuleDetailsBuilder
+		expectedProblem uuid.UUID
+		expectedErr     error
+	}{
+		{name: "a disease", details: fixtures.RuleDetailsBuilder{Trigger: new(rule.Disease), Products: &doses, ReplacesID: &replaced}, expectedProblem: problem},
+		{name: "the heat, which has no problem", details: fixtures.RuleDetailsBuilder{Trigger: new(rule.Heat), Products: &doses, ReplacesID: &replaced}},
+		{name: "a product replacing itself", details: fixtures.RuleDetailsBuilder{Products: &doses, ReplacesID: &applied}, expectedErr: rule.ErrInvalidReplaced},
+		{
+			name: "nothing to apply instead", details: fixtures.RuleDetailsBuilder{Products: &[]care.ProductDose{}, ReplacesID: &replaced},
+			expectedErr: rule.ErrInvalidReplaced,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(`Given a rule for `+tt.name+`,
+		when it is created,
+		then it keeps the references that make sense or returns the error`, func(t *testing.T) {
+			t.Parallel()
+			tt.details.ProblemID = &problem
+			d := tt.details.Build()
+
+			r, err := rule.New(uuid.New(), uuid.New(), &d, fixtures.CreatedAt)
+
+			if tt.expectedErr != nil {
+				require.ErrorIs(t, err, tt.expectedErr)
+				return
+			}
+			require.NoError(t, err)
+			require.Equal(t, replaced, r.Details().ReplacesID)
+			require.Equal(t, tt.expectedProblem, r.Details().ProblemID)
+		})
+	}
+}

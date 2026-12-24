@@ -131,7 +131,7 @@ func TestHealthCases(t *testing.T) {
 		require.Contains(t, page.Body, "No biòtic")
 		page = owner.Post(t, problemURL+"/delete", url.Values{})
 		require.Equal(t, http.StatusConflict, page.Status)
-		require.Contains(t, page.Body, "No el pots esborrar: algun cas l&#39;utilitza.")
+		require.Contains(t, page.Body, "No el pots esborrar: algun cas o alguna regla l&#39;utilitza.")
 	})
 
 	t.Run(`Given an open case of two junipers,
