@@ -148,50 +148,18 @@ func (a *CaseAdvice) speciesCheck(ctx context.Context, c *health.Case, names *ap
 }
 
 func (a *CaseAdvice) treatments(ctx context.Context, c *health.Case, names *applicationNames, today care.Date, v *CaseAdviceView) error {
-	schedules, err := a.deps.Schedules.FindByOwner(ctx, c.OwnerID())
+	treatments, schedules, err := loadTreatments(ctx, a.deps.Schedules, a.deps.Applications, names, c.OwnerID(), today, firstRelevantDay(today))
 	if err != nil {
 		return err
-	}
-	applications, err := a.deps.Applications.FindByOwner(ctx, c.OwnerID(), &ApplicationFilter{From: firstRelevantDay(today)})
-	if err != nil {
-		return err
-	}
-	var steps []care.Treatment
-	all := make([]care.Treatment, 0, len(schedules)+len(applications))
-	labels := make(map[uuid.UUID]string, len(schedules)+len(applications))
-	for _, app := range applications {
-		t := care.AppliedTreatment(app)
-		all = append(all, t)
-		labels[t.ID] = names.productViews(app.Details().Products).Names()
 	}
 	for _, s := range schedules {
-		treeIDs, _ := targetTrees(names.all, s)
-		t := care.ScheduledTreatment(s, treeIDs, today, endOfNextYear(today))
-		all = append(all, t)
-		labels[t.ID] = names.productViews(s.Plan().Products).Names()
-		if s.CaseID() == c.ID() {
-			steps = append(steps, t)
+		if s.CaseID() != c.ID() {
+			continue
 		}
+		at := slices.IndexFunc(treatments.all, func(t care.Treatment) bool { return t.ID == s.ID() })
+		v.Clashes = append(v.Clashes, treatments.clashes(&treatments.all[at])...)
 	}
-	rotations, limits := productRules(names.products)
-	for i := range steps {
-		clashes := care.FindClashes(&steps[i], all, rotations, today)
-		for j := range clashes {
-			clash := &clashes[j]
-			v.Clashes = append(v.Clashes, ClashView{
-				StepID: steps[i].ID, On: clash.On.String(), Rotation: clash.Rotation.String(), OtherID: clash.OtherID, Application: clash.Application,
-				Mixed: clash.OtherID == steps[i].ID, OtherOn: clash.OtherOn.String(), OtherRotation: clash.OtherRotation.String(),
-				OtherProducts: labels[clash.OtherID], Trees: names.refs(clash.TreeIDs, names.trees), MarginDays: clash.MarginDays,
-			})
-		}
-	}
-	for _, count := range care.CountYears(activeCaseTrees(names.all, c), all, limits, today) {
-		v.Years = append(v.Years, YearCountView{
-			Tree:    NamedRef{ID: count.TreeID, Name: names.trees[count.TreeID]},
-			Product: NamedRef{ID: count.ProductID, Name: names.products[count.ProductID].Details().Name.String()},
-			Year:    count.Year, Done: count.Done, Planned: count.Planned, Limit: count.Limit, Over: count.Over(),
-		})
-	}
+	v.Years = treatments.years(activeCaseTrees(names.all, c), nil)
 	return nil
 }
 

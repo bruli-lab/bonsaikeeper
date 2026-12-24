@@ -9,6 +9,7 @@ import (
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/memo"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/photo"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/product"
+	"github.com/bruli-lab/bonsaiKeeper/internal/domain/rule"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/species"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/tree"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/user"
@@ -123,6 +124,11 @@ var formErrors = []struct {
 	{err: work.ErrInvalidNotes, key: "error.work.notes"},
 	{err: work.ErrMissingNotes, key: "error.work.missing_notes"},
 	{err: work.ErrTemplateNotForTree, key: "error.work.template_species"},
+	{err: rule.ErrInvalidTrigger, key: "error.rule.trigger"},
+	{err: rule.ErrInvalidTitle, key: "error.rule.title"},
+	{err: rule.ErrInvalidMonths, key: "error.rule.months"},
+	{err: rule.ErrNoSpecies, key: "error.application.species"},
+	{err: rule.ErrMissingNotes, key: "error.rule.missing_notes"},
 	{err: memo.ErrInvalidTitle, key: "error.memo.title"},
 	{err: memo.ErrInvalidNotes, key: "error.memo.notes"},
 	{err: memo.ErrInvalidTree, key: "error.work.tree"},

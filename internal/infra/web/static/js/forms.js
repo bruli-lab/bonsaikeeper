@@ -698,3 +698,12 @@ window.addEventListener("pageshow", event => {
         status.textContent = "";
     });
 });
+
+document.querySelectorAll("[data-rule-species]").forEach(fieldset => {
+    const all = fieldset.querySelector("[data-all-species]");
+    const sync = () => {
+        fieldset.querySelector("[data-species-list]").hidden = all.checked;
+    };
+    all.addEventListener("change", sync);
+    sync();
+});

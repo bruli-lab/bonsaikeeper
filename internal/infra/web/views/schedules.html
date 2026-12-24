@@ -13,6 +13,10 @@
 {{template "care_mode" (list . "agenda")}}
 <p class="bk-page-intro">{{.T "schedules.intro"}}</p>
 {{with $d.Saved}}<div class="alert alert-success" role="status"><i class="bi bi-check-circle" aria-hidden="true"></i> {{.}}</div>{{end}}
+{{with $d.MonthRules.Rules}}<details class="bk-panel bk-month-rules"{{if $d.MonthRules.Open}} open{{end}}>
+    <summary><i class="bi bi-signpost-split" aria-hidden="true"></i> {{$.T "rules.month_title"}} <span class="bk-count">{{len .}}</span></summary>
+    <ul>{{range .}}<li><a href="/rules/{{.ID}}">{{with .Title}}{{.}}{{else}}{{$.T (print "rules.trigger." .Trigger)}}{{end}}</a>{{with .Products}}: {{.Names}}{{end}}{{with .ApplyHref}} · <a href="{{.}}">{{$.T "rules.apply"}}</a>{{end}}</li>{{end}}</ul>
+</details>{{end}}
 {{template "agenda_views" (list . "list" $d.CalendarHref)}}
 {{template "agenda_filter" (list . $d.Filter)}}
 {{if $d.Tabs}}

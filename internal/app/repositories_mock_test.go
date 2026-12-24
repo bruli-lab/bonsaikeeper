@@ -12,6 +12,7 @@ import (
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/memo"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/photo"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/product"
+	"github.com/bruli-lab/bonsaiKeeper/internal/domain/rule"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/session"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/species"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/tree"
@@ -6826,5 +6827,277 @@ func (mock *DiagnosisSuggestionRepositoryMock) SaveDismissedCalls() []struct {
 	mock.lockSaveDismissed.RLock()
 	calls = mock.calls.SaveDismissed
 	mock.lockSaveDismissed.RUnlock()
+	return calls
+}
+
+// Ensure, that RuleRepositoryMock does implement app.RuleRepository.
+// If this is not the case, regenerate this file with moq.
+var _ app.RuleRepository = &RuleRepositoryMock{}
+
+// RuleRepositoryMock is a mock implementation of app.RuleRepository.
+//
+//	func TestSomethingThatUsesRuleRepository(t *testing.T) {
+//
+//		// make and configure a mocked app.RuleRepository
+//		mockedRuleRepository := &RuleRepositoryMock{
+//			AddFunc: func(ctx context.Context, r *rule.Rule) error {
+//				panic("mock out the Add method")
+//			},
+//			DeleteFunc: func(ctx context.Context, id uuid.UUID) error {
+//				panic("mock out the Delete method")
+//			},
+//			FindByIDFunc: func(ctx context.Context, id uuid.UUID) (*rule.Rule, error) {
+//				panic("mock out the FindByID method")
+//			},
+//			FindByOwnerFunc: func(ctx context.Context, ownerID uuid.UUID) ([]*rule.Rule, error) {
+//				panic("mock out the FindByOwner method")
+//			},
+//			UpdateFunc: func(ctx context.Context, r *rule.Rule) error {
+//				panic("mock out the Update method")
+//			},
+//		}
+//
+//		// use mockedRuleRepository in code that requires app.RuleRepository
+//		// and then make assertions.
+//
+//	}
+type RuleRepositoryMock struct {
+	// AddFunc mocks the Add method.
+	AddFunc func(ctx context.Context, r *rule.Rule) error
+
+	// DeleteFunc mocks the Delete method.
+	DeleteFunc func(ctx context.Context, id uuid.UUID) error
+
+	// FindByIDFunc mocks the FindByID method.
+	FindByIDFunc func(ctx context.Context, id uuid.UUID) (*rule.Rule, error)
+
+	// FindByOwnerFunc mocks the FindByOwner method.
+	FindByOwnerFunc func(ctx context.Context, ownerID uuid.UUID) ([]*rule.Rule, error)
+
+	// UpdateFunc mocks the Update method.
+	UpdateFunc func(ctx context.Context, r *rule.Rule) error
+
+	// calls tracks calls to the methods.
+	calls struct {
+		// Add holds details about calls to the Add method.
+		Add []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// R is the r argument value.
+			R *rule.Rule
+		}
+		// Delete holds details about calls to the Delete method.
+		Delete []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// ID is the id argument value.
+			ID uuid.UUID
+		}
+		// FindByID holds details about calls to the FindByID method.
+		FindByID []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// ID is the id argument value.
+			ID uuid.UUID
+		}
+		// FindByOwner holds details about calls to the FindByOwner method.
+		FindByOwner []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// OwnerID is the ownerID argument value.
+			OwnerID uuid.UUID
+		}
+		// Update holds details about calls to the Update method.
+		Update []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// R is the r argument value.
+			R *rule.Rule
+		}
+	}
+	lockAdd         sync.RWMutex
+	lockDelete      sync.RWMutex
+	lockFindByID    sync.RWMutex
+	lockFindByOwner sync.RWMutex
+	lockUpdate      sync.RWMutex
+}
+
+// Add calls AddFunc.
+func (mock *RuleRepositoryMock) Add(ctx context.Context, r *rule.Rule) error {
+	if mock.AddFunc == nil {
+		panic("RuleRepositoryMock.AddFunc: method is nil but RuleRepository.Add was just called")
+	}
+	callInfo := struct {
+		Ctx context.Context
+		R   *rule.Rule
+	}{
+		Ctx: ctx,
+		R:   r,
+	}
+	mock.lockAdd.Lock()
+	mock.calls.Add = append(mock.calls.Add, callInfo)
+	mock.lockAdd.Unlock()
+	return mock.AddFunc(ctx, r)
+}
+
+// AddCalls gets all the calls that were made to Add.
+// Check the length with:
+//
+//	len(mockedRuleRepository.AddCalls())
+func (mock *RuleRepositoryMock) AddCalls() []struct {
+	Ctx context.Context
+	R   *rule.Rule
+} {
+	var calls []struct {
+		Ctx context.Context
+		R   *rule.Rule
+	}
+	mock.lockAdd.RLock()
+	calls = mock.calls.Add
+	mock.lockAdd.RUnlock()
+	return calls
+}
+
+// Delete calls DeleteFunc.
+func (mock *RuleRepositoryMock) Delete(ctx context.Context, id uuid.UUID) error {
+	if mock.DeleteFunc == nil {
+		panic("RuleRepositoryMock.DeleteFunc: method is nil but RuleRepository.Delete was just called")
+	}
+	callInfo := struct {
+		Ctx context.Context
+		ID  uuid.UUID
+	}{
+		Ctx: ctx,
+		ID:  id,
+	}
+	mock.lockDelete.Lock()
+	mock.calls.Delete = append(mock.calls.Delete, callInfo)
+	mock.lockDelete.Unlock()
+	return mock.DeleteFunc(ctx, id)
+}
+
+// DeleteCalls gets all the calls that were made to Delete.
+// Check the length with:
+//
+//	len(mockedRuleRepository.DeleteCalls())
+func (mock *RuleRepositoryMock) DeleteCalls() []struct {
+	Ctx context.Context
+	ID  uuid.UUID
+} {
+	var calls []struct {
+		Ctx context.Context
+		ID  uuid.UUID
+	}
+	mock.lockDelete.RLock()
+	calls = mock.calls.Delete
+	mock.lockDelete.RUnlock()
+	return calls
+}
+
+// FindByID calls FindByIDFunc.
+func (mock *RuleRepositoryMock) FindByID(ctx context.Context, id uuid.UUID) (*rule.Rule, error) {
+	if mock.FindByIDFunc == nil {
+		panic("RuleRepositoryMock.FindByIDFunc: method is nil but RuleRepository.FindByID was just called")
+	}
+	callInfo := struct {
+		Ctx context.Context
+		ID  uuid.UUID
+	}{
+		Ctx: ctx,
+		ID:  id,
+	}
+	mock.lockFindByID.Lock()
+	mock.calls.FindByID = append(mock.calls.FindByID, callInfo)
+	mock.lockFindByID.Unlock()
+	return mock.FindByIDFunc(ctx, id)
+}
+
+// FindByIDCalls gets all the calls that were made to FindByID.
+// Check the length with:
+//
+//	len(mockedRuleRepository.FindByIDCalls())
+func (mock *RuleRepositoryMock) FindByIDCalls() []struct {
+	Ctx context.Context
+	ID  uuid.UUID
+} {
+	var calls []struct {
+		Ctx context.Context
+		ID  uuid.UUID
+	}
+	mock.lockFindByID.RLock()
+	calls = mock.calls.FindByID
+	mock.lockFindByID.RUnlock()
+	return calls
+}
+
+// FindByOwner calls FindByOwnerFunc.
+func (mock *RuleRepositoryMock) FindByOwner(ctx context.Context, ownerID uuid.UUID) ([]*rule.Rule, error) {
+	if mock.FindByOwnerFunc == nil {
+		panic("RuleRepositoryMock.FindByOwnerFunc: method is nil but RuleRepository.FindByOwner was just called")
+	}
+	callInfo := struct {
+		Ctx     context.Context
+		OwnerID uuid.UUID
+	}{
+		Ctx:     ctx,
+		OwnerID: ownerID,
+	}
+	mock.lockFindByOwner.Lock()
+	mock.calls.FindByOwner = append(mock.calls.FindByOwner, callInfo)
+	mock.lockFindByOwner.Unlock()
+	return mock.FindByOwnerFunc(ctx, ownerID)
+}
+
+// FindByOwnerCalls gets all the calls that were made to FindByOwner.
+// Check the length with:
+//
+//	len(mockedRuleRepository.FindByOwnerCalls())
+func (mock *RuleRepositoryMock) FindByOwnerCalls() []struct {
+	Ctx     context.Context
+	OwnerID uuid.UUID
+} {
+	var calls []struct {
+		Ctx     context.Context
+		OwnerID uuid.UUID
+	}
+	mock.lockFindByOwner.RLock()
+	calls = mock.calls.FindByOwner
+	mock.lockFindByOwner.RUnlock()
+	return calls
+}
+
+// Update calls UpdateFunc.
+func (mock *RuleRepositoryMock) Update(ctx context.Context, r *rule.Rule) error {
+	if mock.UpdateFunc == nil {
+		panic("RuleRepositoryMock.UpdateFunc: method is nil but RuleRepository.Update was just called")
+	}
+	callInfo := struct {
+		Ctx context.Context
+		R   *rule.Rule
+	}{
+		Ctx: ctx,
+		R:   r,
+	}
+	mock.lockUpdate.Lock()
+	mock.calls.Update = append(mock.calls.Update, callInfo)
+	mock.lockUpdate.Unlock()
+	return mock.UpdateFunc(ctx, r)
+}
+
+// UpdateCalls gets all the calls that were made to Update.
+// Check the length with:
+//
+//	len(mockedRuleRepository.UpdateCalls())
+func (mock *RuleRepositoryMock) UpdateCalls() []struct {
+	Ctx context.Context
+	R   *rule.Rule
+} {
+	var calls []struct {
+		Ctx context.Context
+		R   *rule.Rule
+	}
+	mock.lockUpdate.RLock()
+	calls = mock.calls.Update
+	mock.lockUpdate.RUnlock()
 	return calls
 }

@@ -70,9 +70,9 @@ func careProducts() []*product.Product {
 
 func careSpecies() []*species.Species {
 	return []*species.Species{
-		fixtures.SpeciesBuilder{ID: &juniperID, Catalan: new("Savina"), English: new("Juniper")}.Build(),
-		fixtures.SpeciesBuilder{ID: &oliveID, Catalan: new("Ullastre"), English: new("Wild olive")}.Build(),
-		fixtures.SpeciesBuilder{ID: &pineID, Catalan: new("Pi negre"), English: new("Black pine")}.Build(),
+		fixtures.SpeciesBuilder{ID: &juniperID, ScientificName: new("Juniperus sabina"), Catalan: new("Savina"), English: new("Juniper")}.Build(),
+		fixtures.SpeciesBuilder{ID: &oliveID, ScientificName: new("Olea europaea var. sylvestris"), Catalan: new("Ullastre"), English: new("Wild olive")}.Build(),
+		fixtures.SpeciesBuilder{ID: &pineID, ScientificName: new("Pinus thunbergii"), Catalan: new("Pi negre"), English: new("Black pine")}.Build(),
 	}
 }
 

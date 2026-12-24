@@ -1,0 +1,75 @@
+{{define "content"}}{{$f := .Data}}{{$in := $f.Input}}
+<div class="bk-care-page bk-care-rules">
+<a class="bk-back" href="/rules"><i class="bi bi-arrow-left" aria-hidden="true"></i> {{.T "rules.back"}}</a>
+<section class="bk-page-header">
+    <h1>{{.Title}}</h1>
+</section>
+<section class="bk-panel bk-form-panel">
+    {{template "alert" $f.Error}}
+    <form method="post" action="/rules/{{with $f.ID}}{{.}}{{else}}new{{end}}" class="bk-form" novalidate data-application-form>
+        <div class="bk-form-row">
+            <div>
+                <label class="form-label" for="trigger">{{.T "rules.field.trigger"}}</label>
+                <select class="form-select" id="trigger" name="trigger" required>
+                    <option value=""{{if not $in.Trigger}} selected{{end}} disabled>{{.T "rules.choose_trigger"}}</option>
+                    {{range $f.Triggers}}<option value="{{.}}"{{if eq .String $in.Trigger}} selected{{end}}>{{$.T (print "rules.trigger." .)}}</option>{{end}}
+                </select>
+            </div>
+            <div>
+                <label class="form-label" for="title">{{.T "rules.field.title"}}</label>
+                <input type="text" class="form-control" id="title" name="title" value="{{$in.Title}}" maxlength="80">
+            </div>
+        </div>
+        <fieldset data-rule-species>
+            <legend class="form-label">{{.T "nav.species"}}</legend>
+            <div class="form-check bk-species-all">
+                <input class="form-check-input" type="checkbox" id="all-species" name="all_species" value="true"{{if $in.AllSpecies}} checked{{end}} data-all-species>
+                <label class="form-check-label" for="all-species">{{.T "rules.all_species"}}</label>
+            </div>
+            <div data-species-list>
+            <div class="bk-species-checks">
+                {{range $f.MySpecies}}<div class="form-check bk-species-check">
+                    <input class="form-check-input" type="checkbox" name="species" id="species-{{.ID}}" value="{{.ID}}"{{if .Checked}} checked{{end}}>
+                    <label class="form-check-label" for="species-{{.ID}}"><span class="bk-species-name">{{.Name}}</span> <em class="bk-product-meta">{{.ScientificName}}</em></label>
+                </div>{{end}}
+            </div>
+            {{if $f.OtherSpecies}}<details class="bk-rule-other-species"{{if not $f.MySpecies}} open{{end}}>
+                <summary>{{.T "rules.other_species"}}</summary>
+                <div class="bk-species-checks">{{range $f.OtherSpecies}}<div class="form-check bk-species-check">
+                    <input class="form-check-input" type="checkbox" name="species" id="species-{{.ID}}" value="{{.ID}}"{{if .Checked}} checked{{end}}>
+                    <label class="form-check-label" for="species-{{.ID}}"><span class="bk-species-name">{{.Name}}</span> <em class="bk-product-meta">{{.ScientificName}}</em></label>
+                </div>{{end}}</div>
+            </details>{{end}}
+            <div class="form-text">{{.T "rules.species_hint"}}</div>
+            </div>
+        </fieldset>
+        <fieldset>
+            <legend class="form-label">{{.T "rules.field.months"}}</legend>
+            <div class="bk-rule-months">
+                {{range $f.Months}}<input type="checkbox" class="btn-check" id="month-{{.Value}}" name="months" value="{{.Value}}"{{if .Checked}} checked{{end}} autocomplete="off">
+                <label class="btn btn-sm btn-outline-success" for="month-{{.Value}}">{{.Name}}</label>{{end}}
+            </div>
+            <div class="form-text">{{.T "rules.months_hint"}}</div>
+        </fieldset>
+        {{template "product_rows" (list . $f.Products)}}
+        <div>
+            <label class="form-label" for="method">{{.T "field.method"}}</label>
+            <select class="form-select" id="method" name="method">
+                <option value=""{{if not $in.Method}} selected{{end}}>{{.T "applications.choose_method"}}</option>
+                {{range $f.Methods}}<option value="{{.}}"{{if eq .String $in.Method}} selected{{end}}>{{$.T (print "product.method." .)}}</option>{{end}}
+            </select>
+        </div>
+        <div>
+            <label class="form-label" for="notes">{{.T "field.notes"}}</label>
+            <textarea class="form-control" id="notes" name="notes" rows="3" maxlength="1000">{{$in.Notes}}</textarea>
+        </div>
+        <button type="submit" class="btn btn-success"><i class="bi bi-check2" aria-hidden="true"></i> {{.T "rules.save"}}</button>
+    </form>
+</section>
+{{if $f.ID}}
+<form method="post" action="/rules/{{$f.ID}}/delete" class="bk-danger-zone" data-confirm="{{.T "rules.delete_confirm"}}">
+    <button type="submit" class="btn btn-outline-danger"><i class="bi bi-trash" aria-hidden="true"></i> {{.T "rules.delete"}}</button>
+</form>
+{{end}}
+</div>
+{{end}}

@@ -21,6 +21,10 @@ func ProductIDs(products []ProductDose) []uuid.UUID {
 	return ids
 }
 
+func ValidateProducts(products []ProductDose) error {
+	return validateProducts(products)
+}
+
 func validateProducts(products []ProductDose) error {
 	if len(products) == 0 {
 		return ErrInvalidProduct

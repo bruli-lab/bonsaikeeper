@@ -116,6 +116,7 @@ type treeDetailData struct {
 	Upcoming     []upcomingEntry
 	Calendar     *calendarMonthData
 	UsualWorks   []usualWork
+	Rules        []ruleCard
 	plannedWorks []workCard
 	OpenCases    []app.CaseView
 	ClosedCases  []app.CaseView
@@ -211,6 +212,10 @@ func (a *server) renderTreePage(w http.ResponseWriter, r *http.Request, status i
 	if v.Status == "active" {
 		if data.UsualWorks, err = a.usualWorks(r, v.ID); err != nil {
 			a.fail(w, r, "Error listing usual works", err)
+			return
+		}
+		if data.Rules, err = a.treeRules(r, v.ID); err != nil {
+			a.fail(w, r, "Error listing rules", err)
 			return
 		}
 		month := calendarMonth(r.URL.Query().Get("month"), userToday(r))

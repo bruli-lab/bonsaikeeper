@@ -1,0 +1,12 @@
+{{define "content"}}{{$d := .Data}}
+<div class="bk-care-page bk-care-history">
+<section class="bk-page-header">
+    <h1>{{.T "rules.after_title"}}</h1>
+</section>
+<div class="alert alert-success" role="status"><i class="bi bi-check-circle" aria-hidden="true"></i> {{.T "rules.after_saved" (.T (print "works.kind." $d.Kind))}}</div>
+{{if $d.Rules}}<p class="bk-page-intro">{{.T "rules.after_intro"}}</p>
+<ul class="bk-applications">{{range $d.Rules}}<li>{{template "rule_card" (list $ .)}}</li>{{end}}</ul>
+{{else}}<p class="bk-empty">{{.T "rules.none_found"}}</p>{{end}}
+<a class="btn btn-outline-secondary bk-rule-later" href="{{$d.Back}}">{{.T "rules.not_now"}}</a>
+</div>
+{{end}}

@@ -85,6 +85,7 @@ type schedulesPageData struct {
 	Filter       agendaFilter
 	CalendarHref string
 	Filtered     bool
+	MonthRules   ruleOffer
 }
 
 func agendaSavedMessage(r *http.Request) string {
@@ -213,6 +214,10 @@ func (a *server) schedulesPage(w http.ResponseWriter, r *http.Request) {
 	if !data.Filtered {
 		if err := a.agendaTasks(r, data); err != nil {
 			a.fail(w, r, "Error listing the agenda", err)
+			return
+		}
+		if data.MonthRules, err = a.monthRules(r); err != nil {
+			a.fail(w, r, "Error listing the rules of the month", err)
 			return
 		}
 	}

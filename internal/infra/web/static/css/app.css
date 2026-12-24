@@ -2446,6 +2446,10 @@ div.bk-species {
     padding: .6rem .9rem;
 }
 
+.bk-rule-origin ~ .bk-step-clashes {
+    margin-bottom: 1rem;
+}
+
 .bk-step-clashes-title {
     margin: 0 0 .25rem;
     font-weight: 600;
@@ -2715,4 +2719,80 @@ div.bk-species {
     display: flex;
     flex-wrap: wrap;
     gap: .5rem;
+}
+
+.bk-rule {
+    display: flex;
+    flex-direction: column;
+    gap: .5rem;
+}
+
+.bk-rule > header {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: .25rem .75rem;
+}
+
+.bk-rule p,
+.bk-rule-origin {
+    margin: 0;
+}
+
+.bk-rule-filter {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .5rem;
+    margin-bottom: 1rem;
+}
+
+.bk-rule-filter .form-label {
+    margin: 0;
+}
+
+.bk-rule-filter .form-select {
+    width: auto;
+}
+
+.bk-rule-months {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .25rem;
+}
+
+.bk-rules-unused,
+.bk-tree-rules,
+.bk-rule-later {
+    margin-top: 1.25rem;
+}
+
+.bk-rules-unused > summary,
+.bk-tree-rules > summary,
+.bk-month-rules > summary,
+.bk-rule-other-species > summary {
+    cursor: pointer;
+    font-weight: 600;
+}
+
+.bk-rules-unused > ul,
+.bk-tree-rules > ul {
+    margin-top: .75rem;
+}
+
+.bk-rule-other-species {
+    margin: .75rem 0;
+}
+
+.bk-rule-other-species .bk-species-checks {
+    margin-top: .5rem;
+}
+
+.bk-month-rules {
+    margin-bottom: 1rem;
+}
+
+.bk-month-rules ul {
+    margin: .5rem 0 0;
+    padding-left: 1.25rem;
 }

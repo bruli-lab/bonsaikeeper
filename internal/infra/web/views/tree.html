@@ -129,6 +129,10 @@
             </li>{{end}}
         </ul>
     </section>{{end}}
+    {{if $d.Rules}}<details class="bk-tree-rules" id="rules">
+        <summary><i class="bi bi-signpost-split" aria-hidden="true"></i> {{.T "rules.title"}} <span class="bk-count">{{len $d.Rules}}</span></summary>
+        <ul class="bk-applications">{{range $d.Rules}}<li>{{template "rule_card" (list $ .)}}</li>{{end}}</ul>
+    </details>{{end}}
 </section>
 <section class="bk-tree-applications bk-tree-calendar" id="calendar" aria-label="{{.T "schedules.view.calendar"}}">
     <p class="form-text">{{.T "trees.calendar_hint"}}</p>

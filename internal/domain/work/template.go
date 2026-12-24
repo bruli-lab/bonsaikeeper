@@ -1,10 +1,10 @@
 package work
 
 import (
-	"strings"
 	"time"
 
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/care"
+	"github.com/bruli-lab/bonsaiKeeper/internal/domain/species"
 	"github.com/google/uuid"
 )
 
@@ -37,17 +37,7 @@ func (t *Template) Data() TemplateData { return t.data }
 func (t *Template) Kind() Kind { return t.data.Kind }
 
 func (t *Template) Matches(scientificName string) bool {
-	scope := strings.Fields(strings.ToLower(t.data.Scope))
-	name := strings.Fields(strings.ToLower(scientificName))
-	if len(scope) == 0 || len(name) < len(scope) {
-		return false
-	}
-	for i, word := range scope {
-		if name[i] != word {
-			return false
-		}
-	}
-	return true
+	return species.Covers(t.data.Scope, scientificName)
 }
 
 func (t *Template) CrossesYear() bool {

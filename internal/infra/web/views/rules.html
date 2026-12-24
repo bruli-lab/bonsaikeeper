@@ -1,0 +1,34 @@
+{{define "content"}}{{$d := .Data}}
+<div class="bk-care-page bk-care-rules">
+<section class="bk-page-header bk-page-header-row">
+    <h1><span class="bk-care-eyebrow">{{.T "nav.applications"}}</span>{{.T "rules.title"}}</h1>
+    <div class="bk-header-actions">
+        <a class="btn btn-sm bk-btn-care" href="/rules/new"><i class="bi bi-plus-lg" aria-hidden="true"></i> {{.T "rules.new"}}</a>
+    </div>
+</section>
+{{template "care_tabs" (list . "rules")}}
+<p class="bk-page-intro">{{.T "rules.intro"}}</p>
+{{with $d.Saved}}<div class="alert alert-success" role="status"><i class="bi bi-check-circle" aria-hidden="true"></i> {{.}}</div>{{end}}
+{{if $d.Count}}
+<form method="get" action="/rules" class="bk-rule-filter">
+    <label class="form-label" for="trigger">{{.T "rules.field.trigger"}}</label>
+    <select class="form-select" id="trigger" name="trigger" data-auto-submit>
+        <option value="">{{.T "rules.all_triggers"}}</option>
+        {{range $d.Triggers}}<option value="{{.}}"{{if eq .String $d.Trigger}} selected{{end}}>{{$.T (print "rules.trigger." .)}}</option>{{end}}
+    </select>
+    <button type="submit" class="btn btn-outline-secondary" data-auto-submit-button>{{.T "rules.filter"}}</button>
+</form>
+{{end}}
+{{range $d.Groups}}
+<section class="bk-application-month" aria-labelledby="rules-{{.Trigger}}">
+    <h2 id="rules-{{.Trigger}}">{{$.T (print "rules.trigger." .Trigger)}} <span class="bk-count">{{len .Rules}}</span></h2>
+    <ul class="bk-applications">{{range .Rules}}<li>{{template "rule_card" (list $ .)}}</li>{{end}}</ul>
+</section>
+{{end}}
+{{if $d.Unused}}<details class="bk-rules-unused"{{if not $d.Groups}} open{{end}}>
+    <summary>{{.T "rules.unused"}} <span class="bk-count">{{len $d.Unused}}</span></summary>
+    <ul class="bk-applications">{{range $d.Unused}}<li>{{template "rule_card" (list $ .)}}</li>{{end}}</ul>
+</details>{{end}}
+{{if not (or $d.Groups $d.Unused)}}<p class="bk-empty">{{if $d.Count}}{{.T "rules.none_found"}}{{else}}{{.T "rules.empty"}}{{end}}</p>{{end}}
+</div>
+{{end}}

@@ -18,6 +18,7 @@ import (
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/memo"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/photo"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/product"
+	"github.com/bruli-lab/bonsaiKeeper/internal/domain/rule"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/session"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/species"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/tree"
@@ -61,6 +62,8 @@ type envOptions struct {
 	memos         []app.MemoView
 	doneMemos     []app.DoneMemoView
 	plans         []app.FeedingPlanView
+	rules         []app.RuleView
+	ruleAdvice    app.ApplicationAdviceView
 }
 
 type env struct {
@@ -342,7 +345,8 @@ func (o *envOptions) answer(query cqs.Query) (any, error) {
 		return o.answerHealth(query)
 	case app.ListWorksQuery, app.FindWorkQuery, app.ListPlannedWorksQuery, app.FindPlannedWorkQuery:
 		return o.answerWorks(query)
-	case app.ListAlertsQuery, app.CountAlertsQuery, app.ReadPhotoQuery, app.ListWorkTemplatesQuery, app.FindWorkTemplateQuery:
+	case app.ListAlertsQuery, app.CountAlertsQuery, app.ReadPhotoQuery, app.ListWorkTemplatesQuery, app.FindWorkTemplateQuery,
+		app.ListRulesQuery, app.FindRuleQuery, app.ApplicationAdviceQuery:
 		return o.answerOther(query)
 	case app.ListMemosQuery, app.FindMemoQuery, app.ListDoneMemosQuery, app.ListFeedingPlansQuery, app.FindFeedingPlanQuery:
 		return o.answerMemos(query)
@@ -382,6 +386,8 @@ func (o *envOptions) answerMemos(query cqs.Query) (any, error) {
 
 func (o *envOptions) answerOther(query cqs.Query) (any, error) {
 	switch q := query.(type) {
+	case app.ListRulesQuery, app.FindRuleQuery, app.ApplicationAdviceQuery:
+		return o.answerRules(query)
 	case app.ListAlertsQuery:
 		return o.alerts, nil
 	case app.CountAlertsQuery:
@@ -398,4 +404,24 @@ func (o *envOptions) answerOther(query cqs.Query) (any, error) {
 		return app.PhotoFile{Body: io.NopCloser(strings.NewReader(q.Size + " bytes")), ContentType: contentType}, nil
 	}
 	return nil, cqs.NewInvalidQueryError("known", query.Name())
+}
+
+func (o *envOptions) answerRules(query cqs.Query) (any, error) {
+	switch q := query.(type) {
+	case app.FindRuleQuery:
+		return findView(o.rules, q.ID, func(v app.RuleView) uuid.UUID { return v.ID }, rule.ErrNotFound)
+	case app.ListRulesQuery:
+		out := []app.RuleView{}
+		for i := range o.rules {
+			v := &o.rules[i]
+			follows := q.WorkKind == "" || rule.Trigger(v.Trigger).FollowsWork(work.Kind(q.WorkKind))
+			inTrees := len(q.TreeIDs) == 0 || slices.ContainsFunc(v.Trees, func(t app.NamedRef) bool { return slices.Contains(q.TreeIDs, t.ID) })
+			inMonth := q.Month == 0 || slices.Contains(v.Months, int(q.Month))
+			if follows && inTrees && inMonth {
+				out = append(out, *v)
+			}
+		}
+		return out, nil
+	}
+	return o.ruleAdvice, nil
 }

@@ -93,6 +93,7 @@ func run() error {
 	memoRepo := postgres.NewMemoRepository(pool, tracer)
 	doneMemoRepo := postgres.NewDoneMemoRepository(pool, tracer)
 	templateRepo := postgres.NewWorkTemplateRepository(pool, tracer)
+	ruleRepo := postgres.NewRuleRepository(pool, tracer)
 	alertRepo := postgres.NewAlertRepository(pool, tracer)
 	dismissedRepo := postgres.NewDismissedAlertRepository(pool, tracer)
 	suggestionRepo := postgres.NewDiagnosisSuggestionRepository(pool, tracer)
@@ -182,6 +183,9 @@ func run() error {
 	commandBus.Subscribe(app.DoMemoCmdName, app.NewDoMemo(users, memoRepo, tracer))
 	commandBus.Subscribe(app.DeleteMemoCmdName, app.NewDeleteMemo(memoRepo, tracer))
 	commandBus.Subscribe(app.DeleteDoneMemoCmdName, app.NewDeleteDoneMemo(doneMemoRepo, tracer))
+	commandBus.Subscribe(app.CreateRuleCmdName, app.NewCreateRule(productRepo, ruleRepo, tracer))
+	commandBus.Subscribe(app.UpdateRuleCmdName, app.NewUpdateRule(productRepo, ruleRepo, tracer))
+	commandBus.Subscribe(app.DeleteRuleCmdName, app.NewDeleteRule(ruleRepo, tracer))
 	commandBus.Subscribe(app.DismissAlertCmdName, app.NewDismissAlert(users, alertRepo, dismissedRepo, tracer))
 	commandBus.Subscribe(app.RestoreAlertCmdName, app.NewRestoreAlert(dismissedRepo, tracer))
 
@@ -214,6 +218,11 @@ func run() error {
 	queryBus.Subscribe(app.ListMemosQueryName, app.NewListMemos(treeRepo, memoRepo, tracer))
 	queryBus.Subscribe(app.FindMemoQueryName, app.NewFindMemo(treeRepo, memoRepo, tracer))
 	queryBus.Subscribe(app.ListDoneMemosQueryName, app.NewListDoneMemos(treeRepo, doneMemoRepo, tracer))
+	queryBus.Subscribe(app.ListRulesQueryName, app.NewListRules(speciesRepo, productRepo, treeRepo, ruleRepo, tracer))
+	queryBus.Subscribe(app.FindRuleQueryName, app.NewFindRule(speciesRepo, productRepo, treeRepo, ruleRepo, tracer))
+	queryBus.Subscribe(app.ApplicationAdviceQueryName, app.NewApplicationAdvice(&app.ApplicationAdviceDeps{
+		Users: users, Species: speciesRepo, Products: productRepo, Trees: treeRepo, Applications: applicationRepo, Schedules: scheduleRepo,
+	}, tracer))
 	queryBus.Subscribe(app.ListAlertsQueryName, app.NewListAlerts(users, alertRepo, dismissedRepo, tracer))
 	queryBus.Subscribe(app.CountAlertsQueryName, app.NewCountAlerts(users, alertRepo, dismissedRepo, tracer))
 	queryBus.Subscribe(app.FindScheduleQueryName, app.NewFindSchedule(speciesRepo, productRepo, treeRepo, scheduleRepo, tracer))

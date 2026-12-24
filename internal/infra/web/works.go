@@ -263,6 +263,13 @@ func (a *server) createWork(w http.ResponseWriter, r *http.Request, planned bool
 		a.workCommandError(w, r, err, form)
 		return
 	}
+	if !planned {
+		done := &finishedWork{Kind: form.Input.Kind, TreeIDs: form.Input.TreeIDs, On: form.Input.On, Back: form.Back, CaseID: caseID}
+		if href := a.rulesOfferHref(r, done); href != "" {
+			http.Redirect(w, r, href, http.StatusSeeOther)
+			return
+		}
+	}
 	http.Redirect(w, r, withSaved(workBack(form.Back, caseID, planned), saved), http.StatusSeeOther)
 }
 
@@ -406,6 +413,12 @@ func (a *server) workAction(w http.ResponseWriter, r *http.Request, planned bool
 		a.workCommandError(w, r, err, form)
 		return
 	}
+	if saved == "work_done" {
+		if href := a.rulesOfferHref(r, doneWorkOf(r, v, form.Back)); href != "" {
+			http.Redirect(w, r, href, http.StatusSeeOther)
+			return
+		}
+	}
 	back := workBack(form.Back, v.CaseID, planned && saved != "work_done")
 	switch {
 	case saved != "work_done" || form.Back != "":
@@ -415,6 +428,26 @@ func (a *server) workAction(w http.ResponseWriter, r *http.Request, planned bool
 		back = agendaWorksPath
 	}
 	http.Redirect(w, r, withSaved(back, saved), http.StatusSeeOther)
+}
+
+func doneWorkOf(r *http.Request, v *app.WorkView, back string) *finishedWork {
+	done := &finishedWork{Kind: v.Kind, On: r.PostFormValue("done_on"), Back: back, CaseID: v.CaseID}
+	if done.On == "" {
+		done.On = userToday(r)
+	}
+	if done.TreeIDs = chosenTrees(r.PostFormValue("trees_listed") == "true", r.PostForm["trees"]); done.TreeIDs == nil {
+		for _, t := range v.Trees {
+			done.TreeIDs = append(done.TreeIDs, t.ID)
+		}
+	}
+	switch {
+	case back != "":
+	case len(v.Trees) == 1:
+		done.Back = backTree + v.Trees[0].ID.String()
+	default:
+		done.Back = backAgenda
+	}
+	return done
 }
 
 func (a *server) workCommandError(w http.ResponseWriter, r *http.Request, err error, form *workForm) {

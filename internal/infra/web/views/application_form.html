@@ -8,6 +8,12 @@
 {{with $f.Saved}}<div class="alert alert-success" role="status"><i class="bi bi-check-circle" aria-hidden="true"></i> {{.}}</div>{{end}}
 <section class="bk-panel bk-form-panel">
     {{template "alert" $f.Error}}
+    {{with $f.Rule}}<p class="bk-rule-origin"><i class="bi bi-signpost-split" aria-hidden="true"></i> {{$.T "rules.from_rule"}} <a href="/rules/{{.ID}}">{{with .Title}}{{.}}{{else}}{{$.T (print "rules.trigger." .Trigger)}}{{end}}</a></p>
+    {{template "step_clashes" (list $ $f.Advice.Clashes)}}
+    {{with $f.Advice.Years}}<ul class="bk-year-counts">
+        {{range .}}<li{{if .Over}} class="bk-year-over"{{end}}>{{if .Over}}<i class="bi bi-exclamation-triangle" aria-hidden="true"></i> {{end}}{{.Tree.Name}}:
+            {{$.T "rules.year_count" .Product.Name .Done .Limit .Year}}{{if .Planned}} {{$.T "health.years.planned" .Planned}}{{end}}{{if .Over}} · <strong>{{$.T "health.years.over"}}</strong>{{end}}</li>{{end}}
+    </ul>{{end}}{{end}}
     <form method="post" action="/applications/{{with $f.ID}}{{.}}{{else}}new{{end}}" class="bk-form" novalidate data-application-form>
         <div class="bk-form-row">
             <div>
@@ -38,6 +44,13 @@
             {{else}}<ul class="bk-application-tree-list"><li>{{$.T "applications.no_trees_left"}}</li></ul>{{end}}
             <div class="form-text">{{.T "applications.trees_fixed"}}</div>
         </div>
+        {{else if $f.Rule}}
+        <input type="hidden" name="rule" value="{{$f.Rule.ID}}">
+        <fieldset>
+            <legend class="form-label">{{.T "field.trees"}}</legend>
+            {{if $f.Groups}}{{template "tree_picker" (list . $f.Groups)}}
+            {{else}}<p class="bk-empty">{{.T "rules.no_trees"}}</p>{{end}}
+        </fieldset>
         {{else}}
         <fieldset>
             <legend class="form-label">{{.T "field.species"}}</legend>

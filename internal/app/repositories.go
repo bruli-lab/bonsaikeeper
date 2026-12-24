@@ -11,6 +11,7 @@ import (
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/memo"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/photo"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/product"
+	"github.com/bruli-lab/bonsaiKeeper/internal/domain/rule"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/session"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/species"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/tree"
@@ -19,7 +20,7 @@ import (
 	"github.com/google/uuid"
 )
 
-//go:generate go tool moq -out repositories_mock_test.go -pkg app_test . UserRepository SessionRepository PasswordHasher SpeciesRepository ProductRepository TreeRepository PhotoRepository PhotoStorage ImageProcessor ApplicationRepository ScheduleRepository ProblemRepository CaseRepository WorkRepository PlannedWorkRepository AlertFactsReader DismissedAlertRepository ReminderFailureRepository WorkTemplateRepository MemoRepository DoneMemoRepository FeedingPlanRepository DiagnosisAdvisor DiagnosisSuggestionRepository
+//go:generate go tool moq -out repositories_mock_test.go -pkg app_test . UserRepository SessionRepository PasswordHasher SpeciesRepository ProductRepository TreeRepository PhotoRepository PhotoStorage ImageProcessor ApplicationRepository ScheduleRepository ProblemRepository CaseRepository WorkRepository PlannedWorkRepository AlertFactsReader DismissedAlertRepository ReminderFailureRepository WorkTemplateRepository MemoRepository DoneMemoRepository FeedingPlanRepository DiagnosisAdvisor DiagnosisSuggestionRepository RuleRepository
 
 type UserRepository interface {
 	Count(ctx context.Context) (int, error)
@@ -261,4 +262,12 @@ type DiagnosisSuggestionRepository interface {
 	Save(ctx context.Context, s *health.Suggestion) error
 	SaveDismissed(ctx context.Context, s *health.Suggestion) error
 	CountSince(ctx context.Context, ownerID uuid.UUID, since time.Time) (int, error)
+}
+
+type RuleRepository interface {
+	FindByID(ctx context.Context, id uuid.UUID) (*rule.Rule, error)
+	FindByOwner(ctx context.Context, ownerID uuid.UUID) ([]*rule.Rule, error)
+	Add(ctx context.Context, r *rule.Rule) error
+	Update(ctx context.Context, r *rule.Rule) error
+	Delete(ctx context.Context, id uuid.UUID) error
 }

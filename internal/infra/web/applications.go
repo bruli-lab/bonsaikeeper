@@ -384,6 +384,7 @@ type applicationFormInput struct {
 	Repeat    repeatFormInput
 	Trees     []string
 	Listed    bool
+	RuleID    string
 }
 
 type applicationForm struct {
@@ -393,6 +394,9 @@ type applicationForm struct {
 	Trees    []treeChoice
 	Products productRows
 	Species  []speciesTrees
+	Rule     *app.RuleView
+	Groups   []caseTreeGroup
+	Advice   app.ApplicationAdviceView
 	Methods  []product.Method
 	Repeat   repeatFields
 	Today    string
@@ -413,6 +417,7 @@ func applicationFormInputFrom(r *http.Request) applicationFormInput {
 		Repeat:    repeatFormInputFrom(r),
 		Trees:     r.PostForm["trees"],
 		Listed:    r.PostFormValue("trees_listed") == "true",
+		RuleID:    r.PostFormValue("rule"),
 	}
 }
 
@@ -477,7 +482,12 @@ func (a *server) renderApplicationForm(w http.ResponseWriter, r *http.Request, s
 	if form.View != nil {
 		form.Trees = treeChoices(form.View.Trees, form.Input.Trees)
 	}
-	if form.ID == "" {
+	if form.Rule != nil {
+		if err := a.ruleApplicationTrees(r, form); err != nil {
+			a.fail(w, r, "Error preparing the application of a rule", err)
+			return
+		}
+	} else if form.ID == "" {
 		trees, err := a.listTreeViews(r)
 		if err != nil {
 			a.fail(w, r, "Error listing trees", err)
@@ -560,18 +570,32 @@ func (a *server) newApplicationForm(w http.ResponseWriter, r *http.Request) {
 	input := applicationFormInput{
 		AppliedOn: userToday(r), Repeat: defaultRepeatInput(presetOnce), Products: initialProducts(r), Species: q["species"], Dosing: defaultDosingInput(r),
 	}
-	a.renderApplicationForm(w, r, http.StatusOK, &applicationForm{Input: input})
+	form := &applicationForm{Input: input}
+	if value := q.Get("rule"); value != "" && !a.fillFromRule(w, r, form, value) {
+		return
+	}
+	a.renderApplicationForm(w, r, http.StatusOK, form)
 }
 
 func (a *server) logApplication(w http.ResponseWriter, r *http.Request) {
 	u, _ := currentUser(r.Context())
 	form := &applicationForm{Input: applicationFormInputFrom(r)}
+	if form.Input.RuleID != "" {
+		v, ok := a.findRule(w, r, form.Input.RuleID)
+		if !ok {
+			return
+		}
+		form.Rule, form.Input.Repeat = v, defaultRepeatInput(presetOnce)
+	}
 	if err := form.Input.Repeat.validate(form.Input.AppliedOn); err != nil && !errors.Is(err, care.ErrInvalidAppliedOn) {
 		a.applicationCommandError(w, r, err, form)
 		return
 	}
 	at := time.Now()
 	cmd := app.LogApplicationCmd{ID: uuid.New(), OwnerID: u.ID, Input: form.Input.appInput(), SpeciesIDs: form.Input.speciesIDs(), At: at}
+	if form.Rule != nil {
+		cmd.TreeIDs = chosenTrees(true, form.Input.Trees)
+	}
 	if _, err := a.opts.Commands.Handle(r.Context(), cmd); err != nil {
 		a.applicationCommandError(w, r, err, form)
 		return
