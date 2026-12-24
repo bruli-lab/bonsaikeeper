@@ -52,6 +52,7 @@ type envOptions struct {
 	cases         []app.CaseView
 	problems      []app.ProblemView
 	knowledge     app.KnowledgeView
+	advice        app.CaseAdviceView
 	works         []app.WorkView
 	planned       []app.WorkView
 	alerts        app.AlertsView
@@ -261,6 +262,8 @@ func (o *envOptions) answerHealth(query cqs.Query) (any, error) {
 		return findView(o.problems, q.ID, func(v app.ProblemView) uuid.UUID { return v.ID }, health.ErrProblemNotFound)
 	case app.ProblemKnowledgeQuery:
 		return o.knowledge, nil
+	case app.CaseAdviceQuery:
+		return o.advice, nil
 	}
 	return o.problems, nil
 }
@@ -335,7 +338,7 @@ func (o *envOptions) answer(query cqs.Query) (any, error) {
 		return o.photos, nil
 	case app.ListApplicationsQuery, app.FindApplicationQuery, app.ListSchedulesQuery, app.FindScheduleQuery, app.DashboardQuery, app.AgendaCalendarQuery:
 		return o.answerCare(query)
-	case app.ListCasesQuery, app.FindCaseQuery, app.ListProblemsQuery, app.FindProblemQuery, app.ProblemKnowledgeQuery:
+	case app.ListCasesQuery, app.FindCaseQuery, app.ListProblemsQuery, app.FindProblemQuery, app.ProblemKnowledgeQuery, app.CaseAdviceQuery:
 		return o.answerHealth(query)
 	case app.ListWorksQuery, app.FindWorkQuery, app.ListPlannedWorksQuery, app.FindPlannedWorkQuery:
 		return o.answerWorks(query)

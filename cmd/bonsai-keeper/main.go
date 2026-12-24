@@ -153,6 +153,7 @@ func run() error {
 	commandBus.Subscribe(app.UpdateProblemCmdName, app.NewUpdateProblem(users, problemRepo, tracer))
 	commandBus.Subscribe(app.DeleteProblemCmdName, app.NewDeleteProblem(users, problemRepo, tracer))
 	commandBus.Subscribe(app.OpenCaseCmdName, app.NewOpenCase(users, treeRepo, problemRepo, caseRepo, tracer))
+	commandBus.Subscribe(app.PlanSpeciesCheckCmdName, app.NewPlanSpeciesCheck(users, treeRepo, caseRepo, memoRepo, tracer))
 	commandBus.Subscribe(app.UpdateCaseCmdName, app.NewUpdateCase(users, treeRepo, problemRepo, caseRepo, tracer))
 	commandBus.Subscribe(app.DiagnoseCaseCmdName, app.NewDiagnoseCase(users, problemRepo, caseRepo, tracer))
 	commandBus.Subscribe(app.SuggestDiagnosisCmdName, app.NewSuggestDiagnosis(&app.SuggestDiagnosisDeps{
@@ -220,6 +221,10 @@ func run() error {
 	queryBus.Subscribe(app.FindProblemQueryName, app.NewFindProblem(users, problemRepo, tracer))
 	queryBus.Subscribe(app.ListCasesQueryName, app.NewListCases(users, speciesRepo, treeRepo, problemRepo, caseRepo, tracer))
 	queryBus.Subscribe(app.FindCaseQueryName, app.NewFindCase(users, speciesRepo, treeRepo, problemRepo, caseRepo, photoRepo, suggestionRepo, tracer))
+	queryBus.Subscribe(app.CaseAdviceQueryName, app.NewCaseAdvice(&app.CaseAdviceDeps{
+		Users: users, Species: speciesRepo, Products: productRepo, Trees: treeRepo, Cases: caseRepo, Applications: applicationRepo,
+		Schedules: scheduleRepo, Memos: memoRepo, DoneMemos: doneMemoRepo,
+	}, tracer))
 	queryBus.Subscribe(app.ProblemKnowledgeQueryName, app.NewProblemKnowledge(
 		users, speciesRepo, productRepo, treeRepo, problemRepo, caseRepo, applicationRepo, tracer,
 	))

@@ -288,6 +288,7 @@ type scheduleForm struct {
 	Saved     string
 	Error     string
 	Reused    bool
+	Clashes   []app.ClashView
 }
 
 func (f *scheduleForm) setError(message string) { f.Error = message }
@@ -336,6 +337,14 @@ func (a *server) renderScheduleForm(w http.ResponseWriter, r *http.Request, stat
 	if form.View != nil {
 		card := a.scheduleCards(r, []app.ScheduleView{*form.View}, backSchedule)[0]
 		form.Card = &card
+		if form.View.CaseID != uuid.Nil {
+			advice, err := a.caseAdvice(r, form.View.CaseID)
+			if err != nil {
+				a.fail(w, r, "Error finding the case advice", err)
+				return
+			}
+			form.Clashes = clashesByStep(advice.Clashes)[form.View.ID]
+		}
 	}
 	form.Methods, form.Today = care.Methods, userToday(r)
 	form.Repeat = newRepeatFields(localizerFrom(r.Context()).T, &form.Input.Repeat, form.Input.NextOn, "next_on")

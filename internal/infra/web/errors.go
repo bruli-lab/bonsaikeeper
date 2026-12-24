@@ -52,6 +52,8 @@ var formErrors = []struct {
 	{err: product.ErrInvalidDescription, key: "error.product.description"},
 	{err: product.ErrInvalidDose, key: "error.product.dose"},
 	{err: product.ErrInvalidMethods, key: "error.product.methods"},
+	{err: product.ErrInvalidRotation, key: "error.product.rotation"},
+	{err: product.ErrInvalidYearlyLimit, key: "error.product.yearly_limit"},
 	{err: product.ErrNameInUse, key: "error.product.name_in_use"},
 	{err: product.ErrInUse, key: "error.product.in_use"},
 	{err: product.ErrNotFound, key: "error.product.unknown"},

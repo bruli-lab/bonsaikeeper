@@ -15,6 +15,8 @@ type Details struct {
 	Description Description
 	Dose        Dose
 	Methods     []Method
+	Rotation    Rotation
+	YearlyLimit YearlyLimit
 }
 
 type Product struct {
@@ -99,6 +101,9 @@ func (d *Details) validate() error {
 		return ErrInvalidMethods
 	}
 	if _, err := ParseType(d.Type.String()); err != nil {
+		return err
+	}
+	if _, err := ParseRotation(d.Rotation.String()); err != nil {
 		return err
 	}
 	for _, m := range d.Methods {

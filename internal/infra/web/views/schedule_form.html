@@ -12,6 +12,7 @@
 {{with $f.Card}}
 {{template "alert" $f.Error}}
 {{template "schedule_card" (list $ .)}}
+{{template "step_clashes" (list $ $f.Clashes)}}
 {{if .UpcomingDates}}<section class="bk-panel bk-upcoming" aria-labelledby="upcoming-title">
     <h2 id="upcoming-title"><i class="bi bi-calendar2-range" aria-hidden="true"></i> {{$.T "schedules.next_dates"}}</h2>
     <ol class="bk-upcoming-list">{{range .UpcomingDates}}<li>{{.}}</li>{{end}}</ol>

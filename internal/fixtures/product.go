@@ -15,6 +15,8 @@ type ProductBuilder struct {
 	Description *string
 	Dose        *string
 	Methods     *[]string
+	Rotation    *product.Rotation
+	YearlyLimit *int
 }
 
 func (b ProductBuilder) Details() product.Details {
@@ -26,6 +28,8 @@ func (b ProductBuilder) Details() product.Details {
 		Description: must(product.ParseDescription(setData("Systemic fungicide.", b.Description))),
 		Dose:        must(product.ParseDose(setData("5 ml/L", b.Dose))),
 		Methods:     must(product.ParseMethods(setData([]string{"spray"}, b.Methods))),
+		Rotation:    setData(product.NoRotation, b.Rotation),
+		YearlyLimit: must(product.NewYearlyLimit(setData(0, b.YearlyLimit))),
 	}
 }
 

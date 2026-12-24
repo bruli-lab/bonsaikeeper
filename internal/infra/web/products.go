@@ -176,6 +176,8 @@ type productForm struct {
 	Input       app.ProductInput
 	Types       []product.Type
 	Methods     []methodOption
+	Rotations   []product.Rotation
+	MaxLimit    int
 	Error       string
 }
 
@@ -191,11 +193,13 @@ func productInputFrom(r *http.Request) app.ProductInput {
 		Description: r.PostFormValue("description"),
 		Dose:        r.PostFormValue("dose"),
 		Methods:     r.PostForm["methods"],
+		Rotation:    r.PostFormValue("rotation"),
+		YearlyLimit: r.PostFormValue("yearly_limit"),
 	}
 }
 
 func (a *server) renderProductForm(w http.ResponseWriter, r *http.Request, status int, form *productForm) {
-	form.Types = product.Types
+	form.Types, form.Rotations, form.MaxLimit = product.Types, product.Rotations, product.MaxYearlyLimit
 	form.Methods = make([]methodOption, 0, len(product.Methods))
 	for _, m := range product.Methods {
 		form.Methods = append(form.Methods, methodOption{Value: m.String(), Checked: slices.Contains(form.Input.Methods, m.String())})
@@ -241,6 +245,7 @@ func (a *server) editProductForm(w http.ResponseWriter, r *http.Request) {
 	}
 	a.renderProductForm(w, r, http.StatusOK, &productForm{ID: v.ID.String(), Scope: productScope(v.Catalog), Input: app.ProductInput{
 		Name: v.Name, Brand: v.Brand, Type: v.Type, Composition: v.Composition, Description: v.Description, Dose: v.Dose, Methods: v.Methods,
+		Rotation: v.Rotation, YearlyLimit: v.YearlyLimit,
 	}})
 }
 

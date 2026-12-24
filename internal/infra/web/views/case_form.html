@@ -46,6 +46,11 @@
         {{if not $f.ID}}
         <h2 class="bk-form-section">{{.T "health.diagnosis"}}</h2>
         {{template "diagnosis_fields" (list $ $in.Diagnosis $f.Problems $f.Kinds $f.Certainties "case")}}
+        <div class="form-check">
+            <input class="form-check-input" type="checkbox" name="check_species" id="check-species" value="true"{{if $f.CheckSpecies}} checked{{end}} aria-describedby="check-species-hint">
+            <label class="form-check-label" for="check-species">{{.T "health.check.option" $f.CheckDays}}</label>
+            <div class="form-text" id="check-species-hint">{{.T "health.check.option_hint"}}</div>
+        </div>
         {{end}}
         <button type="submit" class="btn btn-success" data-tree-submit><i class="bi bi-check2" aria-hidden="true"></i> {{if $f.ID}}{{.T "health.save"}}{{else}}{{.T "health.open_case"}}{{end}}</button>
     </form>

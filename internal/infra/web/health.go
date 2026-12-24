@@ -27,6 +27,7 @@ const (
 
 var caseSavedMessages = map[string]string{
 	"opened":              "health.saved.opened",
+	"check":               "health.saved.check",
 	"updated":             "health.saved.updated",
 	"diagnosed":           "health.saved.diagnosed",
 	"suggested":           "health.saved.suggested",
@@ -140,6 +141,9 @@ type caseForm struct {
 	Parts       []health.Part
 	Today       string
 	Error       string
+
+	CheckSpecies bool
+	CheckDays    int
 }
 
 func (f *caseForm) setError(message string) { f.Error = message }
@@ -228,6 +232,7 @@ func (a *server) renderCaseForm(w http.ResponseWriter, r *http.Request, status i
 	}
 	form.Groups = caseTreeGroups(trees, form.Input.TreeIDs)
 	form.Kinds, form.Certainties, form.Parts, form.Today = health.Kinds, health.Certainties, health.AllParts, userToday(r)
+	form.CheckDays = app.SpeciesCheckDays
 	titleKey := "health.new"
 	if form.ID != "" {
 		titleKey = "health.edit_title"
@@ -236,7 +241,7 @@ func (a *server) renderCaseForm(w http.ResponseWriter, r *http.Request, status i
 }
 
 func (a *server) newCaseForm(w http.ResponseWriter, r *http.Request) {
-	form := &caseForm{Input: app.CaseInput{
+	form := &caseForm{CheckSpecies: true, Input: app.CaseInput{
 		NoticedOn: userToday(r),
 		Diagnosis: app.DiagnosisInput{Kind: health.Unknown.String(), Certainty: health.Suspected.String()},
 	}}
@@ -248,13 +253,79 @@ func (a *server) newCaseForm(w http.ResponseWriter, r *http.Request) {
 
 func (a *server) openCase(w http.ResponseWriter, r *http.Request) {
 	u, _ := currentUser(r.Context())
-	form := &caseForm{Input: caseInputFrom(r)}
+	form := &caseForm{Input: caseInputFrom(r), CheckSpecies: r.PostFormValue("check_species") == "true"}
 	cmd := app.OpenCaseCmd{ID: uuid.New(), OwnerID: u.ID, Input: form.Input, At: time.Now()}
 	if _, err := a.opts.Commands.Handle(r.Context(), cmd); err != nil {
 		a.caseFormError(w, r, err, form)
 		return
 	}
+	if form.CheckSpecies {
+		if err := a.remindSpeciesCheck(r, cmd.ID); err != nil {
+			a.opts.Log.WarnContext(r.Context(), "Error planning the species check", "case", cmd.ID, "err", err)
+		}
+	}
 	http.Redirect(w, r, casePath(cmd.ID)+"?saved=opened", http.StatusSeeOther)
+}
+
+func (a *server) remindSpeciesCheck(r *http.Request, caseID uuid.UUID) error {
+	u, _ := currentUser(r.Context())
+	localizer, now := localizerFrom(r.Context()), time.Now()
+	result, err := a.opts.Queries.Handle(r.Context(), app.FindCaseQuery{ID: caseID, OwnerID: u.ID, Locale: localizer.Locale(), At: now})
+	if err != nil {
+		return err
+	}
+	v, ok := result.(app.CaseView)
+	if !ok {
+		return errUnexpectedResult
+	}
+	title := localizer.T("health.check.memo_unknown")
+	if v.Diagnosis.Problem != "" {
+		title = localizer.T("health.check.memo", v.Diagnosis.Problem)
+	}
+	_, err = a.opts.Commands.Handle(r.Context(), app.PlanSpeciesCheckCmd{CaseID: caseID, OwnerID: u.ID, Title: title, At: now})
+	return err
+}
+
+func (a *server) planSpeciesCheck(w http.ResponseWriter, r *http.Request) {
+	id, err := uuid.Parse(r.PathValue("id"))
+	if err != nil {
+		a.notFound(w, r)
+		return
+	}
+	err = a.remindSpeciesCheck(r, id)
+	switch {
+	case errors.Is(err, health.ErrCaseNotFound):
+		a.notFound(w, r)
+	case errors.Is(err, health.ErrCaseClosed):
+		http.Redirect(w, r, casePath(id), http.StatusSeeOther)
+	case err != nil:
+		a.fail(w, r, "Error planning the species check", err)
+	default:
+		http.Redirect(w, r, casePath(id)+"?saved=check#species-check", http.StatusSeeOther)
+	}
+}
+
+func (a *server) caseAdvice(r *http.Request, caseID uuid.UUID) (app.CaseAdviceView, error) {
+	u, _ := currentUser(r.Context())
+	result, err := a.opts.Queries.Handle(r.Context(), app.CaseAdviceQuery{
+		CaseID: caseID, OwnerID: u.ID, Locale: localizerFrom(r.Context()).Locale(), At: time.Now(),
+	})
+	if err != nil {
+		return app.CaseAdviceView{}, err
+	}
+	v, ok := result.(app.CaseAdviceView)
+	if !ok {
+		return app.CaseAdviceView{}, errUnexpectedResult
+	}
+	return v, nil
+}
+
+func clashesByStep(clashes []app.ClashView) map[uuid.UUID][]app.ClashView {
+	out := make(map[uuid.UUID][]app.ClashView, len(clashes))
+	for i := range clashes {
+		out[clashes[i].StepID] = append(out[clashes[i].StepID], clashes[i])
+	}
+	return out
 }
 
 func (a *server) caseFormError(w http.ResponseWriter, r *http.Request, err error, form *caseForm) {
@@ -366,6 +437,9 @@ type caseDetailData struct {
 	Reuse       []app.TreatmentView
 	Suggest     bool
 	Context     string
+	Advice      app.CaseAdviceView
+	Clashes     map[uuid.UUID][]app.ClashView
+	CheckDays   int
 }
 
 func (d *caseDetailData) setError(message string) { d.Error = message }
@@ -401,6 +475,13 @@ func (a *server) renderCaseDetail(w http.ResponseWriter, r *http.Request, status
 	}
 	if data.Close.ClosedOn == "" {
 		data.Close.ClosedOn = data.Today
+	}
+	if v.Open {
+		if data.Advice, err = a.caseAdvice(r, v.ID); err != nil {
+			a.fail(w, r, "Error finding the case advice", err)
+			return
+		}
+		data.Clashes, data.CheckDays = clashesByStep(data.Advice.Clashes), app.SpeciesCheckDays
 	}
 	if err = a.caseTreatment(r, &v, data); err != nil {
 		a.fail(w, r, "Error listing the treatment", err)

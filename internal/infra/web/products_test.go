@@ -292,6 +292,14 @@ func TestHandler_CreateProduct(t *testing.T) {
 			expectedStatus: http.StatusUnprocessableEntity, expectedText: "Tria almenys un mètode d&#39;aplicació.",
 		},
 		{
+			name: "an unknown rotation family", err: product.ErrInvalidRotation,
+			expectedStatus: http.StatusUnprocessableEntity, expectedText: "Tria una família de la llista.",
+		},
+		{
+			name: "too many applications a year", err: product.ErrInvalidYearlyLimit,
+			expectedStatus: http.StatusUnprocessableEntity, expectedText: "ha de ser un número de l&#39;1 al 52.",
+		},
+		{
 			name: "a repeated name and brand", err: product.ErrNameInUse,
 			expectedStatus: http.StatusUnprocessableEntity, expectedText: "Ja hi ha un producte amb aquest nom i aquesta marca.",
 		},
@@ -315,6 +323,35 @@ func TestHandler_CreateProduct(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestHandler_ProductRules(t *testing.T) {
+	t.Parallel()
+	t.Run(`Given an own oil with a yearly limit,
+	when its page and its form are requested and the form is sent back,
+	then both show the rules and the command carries them`, func(t *testing.T) {
+		t.Parallel()
+		oil := nettle
+		oil.Rotation, oil.YearlyLimit = "oil", "3"
+		e := newEnv(t, func(o *envOptions) { o.products = []app.ProductView{oil} })
+		form := validProductForm()
+		form.Set("rotation", "oil")
+		form.Set("yearly_limit", "3")
+
+		page := e.get(t, "/products/"+oil.ID.String(), true)
+		edit := e.get(t, "/products/"+oil.ID.String()+"/edit", true)
+		resp := e.post(t, "/products/"+oil.ID.String()+"/edit", form, true)
+
+		require.Contains(t, page.Body, "<dd>Oli</dd>")
+		require.Contains(t, page.Body, "<dd>3</dd>")
+		require.Contains(t, edit.Body, `<option value="oil" selected>Oli</option>`)
+		require.Contains(t, edit.Body, `name="yearly_limit" value="3"`)
+		require.Equal(t, http.StatusSeeOther, resp.StatusCode)
+		cmd, ok := e.commandsOf(app.UpdateProductCmdName)[0].(app.UpdateProductCmd)
+		require.True(t, ok)
+		require.Equal(t, "oil", cmd.Input.Rotation)
+		require.Equal(t, "3", cmd.Input.YearlyLimit)
+	})
 }
 
 func TestHandler_UpdateProduct(t *testing.T) {

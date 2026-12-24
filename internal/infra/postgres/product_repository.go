@@ -16,7 +16,7 @@ import (
 	"go.opentelemetry.io/otel/trace"
 )
 
-const productColumns = "id, owner_id, name, brand, product_type, composition, description, dose, methods, created_at, updated_at"
+const productColumns = "id, owner_id, name, brand, product_type, composition, description, dose, methods, rotation, yearly_limit, created_at, updated_at"
 
 type ProductRepository struct {
 	pool   *pgxpool.Pool
@@ -59,9 +59,9 @@ func (r *ProductRepository) Add(ctx context.Context, p *product.Product) error {
 	defer span.End()
 	d := p.Details()
 	_, err := r.pool.Exec(ctx,
-		"INSERT INTO products ("+productColumns+") VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)",
+		"INSERT INTO products ("+productColumns+") VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)",
 		p.ID(), ownerArg(p), d.Name.String(), d.Brand.String(), d.Type.String(), d.Composition.String(), d.Description.String(),
-		d.Dose.String(), methodValues(d.Methods), p.CreatedAt(), p.UpdatedAt(),
+		d.Dose.String(), methodValues(d.Methods), d.Rotation.String(), limitArg(d.YearlyLimit), p.CreatedAt(), p.UpdatedAt(),
 	)
 	if err != nil {
 		return recordError(span, productWriteError(err))
@@ -75,10 +75,11 @@ func (r *ProductRepository) Update(ctx context.Context, p *product.Product) erro
 	defer span.End()
 	d := p.Details()
 	tag, err := r.pool.Exec(ctx,
-		`UPDATE products SET name = $2, brand = $3, product_type = $4, composition = $5, description = $6, dose = $7, methods = $8, updated_at = $9
+		`UPDATE products SET name = $2, brand = $3, product_type = $4, composition = $5, description = $6, dose = $7, methods = $8, rotation = $9,
+		yearly_limit = $10, updated_at = $11
 		WHERE id = $1`,
 		p.ID(), d.Name.String(), d.Brand.String(), d.Type.String(), d.Composition.String(), d.Description.String(),
-		d.Dose.String(), methodValues(d.Methods), p.UpdatedAt(),
+		d.Dose.String(), methodValues(d.Methods), d.Rotation.String(), limitArg(d.YearlyLimit), p.UpdatedAt(),
 	)
 	if err != nil {
 		return recordError(span, productWriteError(err))
@@ -167,6 +168,13 @@ func ownerArg(p *product.Product) any {
 	return p.OwnerID()
 }
 
+func limitArg(limit product.YearlyLimit) any {
+	if limit.Int() == 0 {
+		return nil
+	}
+	return limit.Int()
+}
+
 func methodValues(methods []product.Method) []string {
 	values := make([]string, 0, len(methods))
 	for _, m := range methods {
@@ -194,16 +202,22 @@ func scanProduct(row pgx.Row) (*product.Product, error) {
 		ownerID                                                  *uuid.UUID
 		name, brand, productType, composition, description, dose string
 		methods                                                  []string
+		rotation                                                 string
+		yearlyLimit                                              *int
 		createdAt, updatedAt                                     time.Time
 	)
-	err := row.Scan(&id, &ownerID, &name, &brand, &productType, &composition, &description, &dose, &methods, &createdAt, &updatedAt)
+	err := row.Scan(&id, &ownerID, &name, &brand, &productType, &composition, &description, &dose, &methods, &rotation, &yearlyLimit, &createdAt, &updatedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, product.ErrNotFound
 	}
 	if err != nil {
 		return nil, fmt.Errorf("failed to read product: %w", err)
 	}
-	details, err := (&productRow{name, brand, productType, composition, description, dose, methods}).details()
+	limit := 0
+	if yearlyLimit != nil {
+		limit = *yearlyLimit
+	}
+	details, err := (&productRow{name, brand, productType, composition, description, dose, methods, rotation, limit}).details()
 	if err != nil {
 		return nil, fmt.Errorf("invalid stored product %s: %w", id, err)
 	}
@@ -217,6 +231,8 @@ func scanProduct(row pgx.Row) (*product.Product, error) {
 type productRow struct {
 	name, brand, productType, composition, description, dose string
 	methods                                                  []string
+	rotation                                                 string
+	yearlyLimit                                              int
 }
 
 func (r *productRow) details() (product.Details, error) {
@@ -248,7 +264,16 @@ func (r *productRow) details() (product.Details, error) {
 	if err != nil {
 		return product.Details{}, err
 	}
+	rotation, err := product.ParseRotation(r.rotation)
+	if err != nil {
+		return product.Details{}, err
+	}
+	limit, err := product.NewYearlyLimit(r.yearlyLimit)
+	if err != nil {
+		return product.Details{}, err
+	}
 	return product.Details{
 		Name: name, Brand: brand, Type: productType, Composition: composition, Description: description, Dose: dose, Methods: methods,
+		Rotation: rotation, YearlyLimit: limit,
 	}, nil
 }

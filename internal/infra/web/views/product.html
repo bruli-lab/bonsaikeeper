@@ -17,6 +17,8 @@
         {{with $p.Dose}}<dt>{{$.T "field.dose"}}</dt><dd>{{.}}</dd>{{end}}
         <dt>{{.T "field.methods"}}</dt>
         <dd>{{range $i, $m := $p.Methods}}{{if $i}}, {{end}}{{$.T (print "product.method." $m)}}{{end}}</dd>
+        {{with $p.Rotation}}<dt>{{$.T "field.rotation"}}</dt><dd>{{$.T (print "product.rotation." .)}}</dd>{{end}}
+        {{with $p.YearlyLimit}}<dt>{{$.T "field.yearly_limit"}}</dt><dd>{{.}}</dd>{{end}}
         {{with $p.Composition}}<dt>{{$.T "field.composition"}}</dt><dd class="bk-multiline">{{.}}</dd>{{end}}
         {{with $p.Description}}<dt>{{$.T "field.description"}}</dt><dd class="bk-multiline">{{.}}</dd>{{end}}
     </dl>

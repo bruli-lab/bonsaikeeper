@@ -17,6 +17,8 @@ type ProductInput struct {
 	Description string
 	Dose        string
 	Methods     []string
+	Rotation    string
+	YearlyLimit string
 }
 
 type ProductView struct {
@@ -28,6 +30,8 @@ type ProductView struct {
 	Description string
 	Dose        string
 	Methods     []string
+	Rotation    string
+	YearlyLimit string
 	Catalog     bool
 	Mine        bool
 	Editable    bool
@@ -63,8 +67,17 @@ func (in *ProductInput) details() (product.Details, error) {
 	if err != nil {
 		return product.Details{}, err
 	}
+	rotation, err := product.ParseRotation(in.Rotation)
+	if err != nil {
+		return product.Details{}, err
+	}
+	limit, err := product.ParseYearlyLimit(in.YearlyLimit)
+	if err != nil {
+		return product.Details{}, err
+	}
 	return product.Details{
 		Name: name, Brand: brand, Type: productType, Composition: composition, Description: description, Dose: dose, Methods: methods,
+		Rotation: rotation, YearlyLimit: limit,
 	}, nil
 }
 
@@ -83,6 +96,8 @@ func newProductView(p *product.Product, userID uuid.UUID, admin bool, selected [
 		Description: d.Description.String(),
 		Dose:        d.Dose.String(),
 		Methods:     methods,
+		Rotation:    d.Rotation.String(),
+		YearlyLimit: d.YearlyLimit.String(),
 		Catalog:     p.IsCatalog(),
 		Mine:        !p.IsCatalog() || slices.Contains(selected, p.ID()),
 		Editable:    p.EditableBy(userID, admin),

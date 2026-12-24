@@ -52,6 +52,21 @@
             </div>
             {{end}}
         </fieldset>
+        <div class="bk-form-row">
+            <div>
+                <label class="form-label" for="rotation">{{.T "field.rotation"}}</label>
+                <select class="form-select" id="rotation" name="rotation" aria-describedby="rotation-hint">
+                    <option value="">{{.T "product.rotation.none"}}</option>
+                    {{range $f.Rotations}}<option value="{{.}}"{{if eq .String $in.Rotation}} selected{{end}}>{{$.T (print "product.rotation." .)}}</option>{{end}}
+                </select>
+                <div class="form-text" id="rotation-hint">{{.T "field.rotation_hint"}}</div>
+            </div>
+            <div>
+                <label class="form-label" for="yearly_limit">{{.T "field.yearly_limit"}}</label>
+                <input type="number" class="form-control" id="yearly_limit" name="yearly_limit" value="{{$in.YearlyLimit}}" min="1" max="{{$f.MaxLimit}}" inputmode="numeric" aria-describedby="yearly-limit-hint">
+                <div class="form-text" id="yearly-limit-hint">{{.T "field.yearly_limit_hint"}}</div>
+            </div>
+        </div>
         <div>
             <label class="form-label" for="composition">{{.T "field.composition"}}</label>
             <textarea class="form-control" id="composition" name="composition" rows="2" maxlength="500" aria-describedby="composition-hint">{{$in.Composition}}</textarea>

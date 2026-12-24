@@ -36,6 +36,18 @@
     {{end}}
 </section>
 
+{{with $d.Advice.Check}}{{if .Trees}}
+<section class="bk-panel bk-form-panel bk-species-check-panel" id="species-check" aria-labelledby="species-check-title">
+    <h2 id="species-check-title" class="bk-form-section"><i class="bi bi-search" aria-hidden="true"></i> {{$.T "health.check.title"}}</h2>
+    <p>{{$.T "health.check.trees"}} {{range $i, $tree := .Trees}}{{if $i}}, {{end}}<a href="/trees/{{$tree.ID}}">{{$tree.Name}}</a>{{end}}.</p>
+    {{if .DueOn}}<p class="form-text"><i class="bi bi-bell" aria-hidden="true"></i> <a href="/reminders/{{.MemoID}}">{{$.T "health.check.planned" ($.FormatDate .DueOn)}}</a></p>
+    {{else if .DoneOn}}<p class="form-text"><i class="bi bi-check2" aria-hidden="true"></i> {{$.T "health.check.done" ($.FormatDate .DoneOn)}}</p>
+    {{else}}<form method="post" action="/health/{{$c.ID}}/species-check" class="bk-inline-form">
+        <button type="submit" class="btn btn-sm btn-outline-success"><i class="bi bi-bell" aria-hidden="true"></i> {{$.T "health.check.plan" $d.CheckDays}}</button>
+    </form>{{end}}
+</section>
+{{end}}{{end}}
+
 <section class="bk-photos" id="photos" aria-labelledby="photos-title">
     <div class="bk-section-header">
         <h2 id="photos-title">{{.T "photos.title"}} <span class="bk-count">{{len $c.Photos}}</span></h2>
@@ -143,9 +155,14 @@
     {{if $c.Open}}
     <h3 class="bk-form-section">{{.T "health.steps"}} <span class="bk-count">{{len $d.Steps}}</span></h3>
     {{if $d.Steps}}<ul class="bk-applications">
-        {{range $d.Steps}}<li>{{template "schedule_card" (list $ .)}}</li>{{end}}
+        {{range $d.Steps}}<li>{{template "schedule_card" (list $ .)}}{{template "step_clashes" (list $ (index $d.Clashes .ID))}}</li>{{end}}
     </ul>{{else}}<p class="bk-empty">{{.T "health.steps_empty"}}</p>{{end}}
     {{end}}
+    {{if $d.Advice.Years}}<h3 class="bk-form-section">{{.T "health.years.title"}}</h3>
+    <ul class="bk-year-counts">
+        {{range $d.Advice.Years}}<li{{if .Over}} class="bk-year-over"{{end}}>{{if .Over}}<i class="bi bi-exclamation-triangle" aria-hidden="true"></i> {{end}}<a href="/trees/{{.Tree.ID}}">{{.Tree.Name}}</a>:
+            {{$.T "health.years.count" .Product.Name .Done .Limit .Year}}{{if .Planned}} {{$.T "health.years.planned" .Planned}}{{end}}{{if .Over}} · <strong>{{$.T "health.years.over"}}</strong>{{end}}</li>{{end}}
+    </ul>{{end}}
     <h3 class="bk-form-section">{{.T "health.treatments_done"}} <span class="bk-count">{{len $d.Treatments}}</span></h3>
     {{if $d.Treatments}}<ul class="bk-applications">
         {{range $d.Treatments}}<li>{{template "application_card" (list $ .)}}</li>{{end}}

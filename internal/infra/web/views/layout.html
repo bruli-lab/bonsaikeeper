@@ -597,3 +597,10 @@
     </div>
 </section>
 {{end}}
+{{define "step_clashes"}}{{$v := index . 0}}{{with index . 1}}<div class="alert alert-warning bk-step-clashes" role="status">
+    <p class="bk-step-clashes-title"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i> {{$v.T "health.clash.title"}}</p>
+    <ul>{{range .}}<li>{{if .Mixed}}{{$v.T "health.clash.mixed" ($v.T (print "product.rotation." .Rotation)) ($v.T (print "product.rotation." .OtherRotation))}}
+        {{else}}{{$v.T "health.clash.close" ($v.FormatDate .On)}} <a href="{{if .Application}}/applications/{{else}}/schedules/{{end}}{{.OtherID}}">{{.OtherProducts}} ({{$v.FormatDate .OtherOn}})</a>.
+        {{$v.T "health.clash.margin" ($v.T (print "product.rotation." .Rotation)) ($v.T (print "product.rotation." .OtherRotation)) .MarginDays}}{{end}}
+        <span class="bk-product-meta">{{range $i, $tree := .Trees}}{{if $i}}, {{end}}{{$tree.Name}}{{end}}</span></li>{{end}}</ul>
+</div>{{end}}{{end}}

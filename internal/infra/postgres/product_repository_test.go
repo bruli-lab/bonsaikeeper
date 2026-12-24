@@ -52,10 +52,20 @@ func TestProductRepository(t *testing.T) {
 		require.NoError(t, err)
 		require.Len(t, visible, seededProducts)
 		names := make([]string, 0, len(visible))
+		rotations, limits := map[string]product.Rotation{}, map[string]int{}
 		for _, p := range visible {
 			require.True(t, p.IsCatalog())
-			names = append(names, p.Details().Name.String())
+			d := p.Details()
+			names = append(names, d.Name.String())
+			if d.Rotation != product.NoRotation {
+				rotations[d.Name.String()] = d.Rotation
+			}
+			if d.YearlyLimit.Int() > 0 {
+				limits[d.Name.String()] = d.YearlyLimit.Int()
+			}
 		}
+		require.Equal(t, map[string]product.Rotation{"Re-cobre": product.Copper, "Sulfatodyo": product.Sulphur}, rotations)
+		require.Equal(t, map[string]int{"Duaxo": 4}, limits)
 		require.ElementsMatch(t, []string{
 			"Sulfatodyo", "Re-cobre", "Bio-Rend", "Duaxo", "Aliette", "Fosfit", "Calci", "Àcids húmics", "Microelements", "Sal d'Epsom", "Adob",
 		}, names)
@@ -94,6 +104,7 @@ func TestProductRepository(t *testing.T) {
 		later := fixtures.CreatedAt.Add(time.Hour)
 		details := fixtures.ProductBuilder{
 			Name: new("Aliette"), Brand: testBrand, Type: new(product.Fungicide), Dose: new("3 g/L"), Methods: &[]string{"watering"},
+			Rotation: new(product.Oil), YearlyLimit: new(3),
 		}.Details()
 		require.NoError(t, catalog.Update(&details, later))
 		require.NoError(t, repo.Update(t.Context(), catalog))
