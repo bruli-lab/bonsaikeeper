@@ -141,6 +141,36 @@ func TestHandler_AlertsPage(t *testing.T) {
 	})
 }
 
+func TestHandler_RemindersFailingAlert(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name, reason, expected string
+	}{
+		{name: "ntfy out of reach", reason: "unreachable", expected: "Els recordatoris no s&#39;envien des del 19/12/2026: no es pot connectar amb ntfy"},
+		{name: "ntfy rejecting them", reason: "rejected", expected: "Els recordatoris no s&#39;envien des del 19/12/2026: ntfy els rebutja. Revisa el topic del perfil"},
+	}
+	for _, tt := range tests {
+		t.Run(`Given reminders that are not sent with `+tt.name+`,
+		when the alerts page is requested,
+		then the alert says since when and why, and links to the reminders of the profile`, func(t *testing.T) {
+			t.Parallel()
+			e := newEnv(t, func(o *envOptions) {
+				o.alerts = app.AlertsView{Today: "2026-12-24", Active: []app.AlertView{
+					{Kind: "reminders_failing", Fingerprint: "reminders_failing:u", SubjectID: uuid.New(), Name: tt.reason, Since: "2026-12-19", Days: 5},
+				}}
+			})
+
+			resp := e.get(t, "/alerts", true)
+
+			require.Equal(t, http.StatusOK, resp.StatusCode)
+			require.Contains(t, resp.Body, `<a class="bk-alert-text" href="/profile#reminders">`+tt.expected+`</a>`)
+			require.Contains(t, resp.Body, "bi-bell-slash")
+			require.Contains(t, resp.Body, `value="reminders_failing:u"`)
+			require.NotContains(t, resp.Body, `name="back" value="alerts"`)
+		})
+	}
+}
+
 func TestHandler_AlertActions(t *testing.T) {
 	t.Parallel()
 	tests := []struct {

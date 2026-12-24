@@ -3,6 +3,9 @@
 package ntfy_test
 
 import (
+	"errors"
+	"net/http"
+	"net/http/httptest"
 	"testing"
 
 	"github.com/bruli-lab/bonsaiKeeper/internal/infra/listener"
@@ -59,4 +62,34 @@ func TestPublisher_PublishReminder(t *testing.T) {
 
 		require.Error(t, pub.PublishReminder(t.Context(), &listener.Reminder{Topic: "reminders", Title: "title", Body: "body"}))
 	})
+}
+
+func TestPublisher_PublishReminder_Status(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		status   int
+		rejected bool
+	}{
+		{status: http.StatusUnauthorized, rejected: true},
+		{status: http.StatusForbidden, rejected: true},
+		{status: http.StatusTooManyRequests},
+		{status: http.StatusBadGateway},
+	}
+	for _, tt := range tests {
+		t.Run(`Given a ntfy server that answers `+http.StatusText(tt.status)+`,
+		when PublishReminder method is called,
+		then the error tells whether ntfy rejected the reminder`, func(t *testing.T) {
+			t.Parallel()
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(tt.status) }))
+			t.Cleanup(server.Close)
+			pub, err := ntfy.NewPublisher(options(server.URL), tracer())
+			require.NoError(t, err)
+
+			err = pub.PublishReminder(t.Context(), &listener.Reminder{Topic: "reminders", Title: "title", Body: "body"})
+
+			require.Error(t, err)
+			var rejected listener.RejectedError
+			require.Equal(t, tt.rejected, errors.As(err, &rejected))
+		})
+	}
 }

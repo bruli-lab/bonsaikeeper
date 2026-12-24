@@ -30,6 +30,7 @@ type reminderDeps struct {
 	planned   *postgres.PlannedWorkRepository
 	memos     *postgres.MemoRepository
 	plans     *postgres.FeedingPlanRepository
+	failures  *postgres.ReminderFailureRepository
 }
 
 type reminderWorkers struct {
@@ -40,10 +41,13 @@ type reminderWorkers struct {
 
 func (w *reminderWorkers) build(d *reminderDeps) error {
 	opts := &ntfy.Options{URL: d.conf.Ntfy.URL, User: d.conf.Ntfy.User, Password: d.conf.Ntfy.Password}
-	publisher, err := ntfy.NewPublisher(opts, d.tracer)
+	ntfyPublisher, err := ntfy.NewPublisher(opts, d.tracer)
 	if err != nil {
 		return err
 	}
+	w.commands.Subscribe(app.RecordReminderFailureCmdName, app.NewRecordReminderFailure(d.failures, d.tracer))
+	w.commands.Subscribe(app.ClearReminderFailureCmdName, app.NewClearReminderFailure(d.failures, d.tracer))
+	publisher := listener.NewTrackFailures(ntfyPublisher, w.commands, d.tracer)
 	eventBus := event.NewBus()
 	eventBus.Subscribe(app.ReminderDueEventName, listener.NewPublishReminder(publisher, d.bundle, d.conf.PublicURL, d.tracer))
 	eventBus.Subscribe(app.WorkReminderDueEventName, listener.NewPublishWorkReminder(publisher, d.bundle, d.conf.PublicURL, d.tracer))

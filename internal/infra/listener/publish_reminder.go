@@ -56,7 +56,7 @@ func (p *PublishReminder) reminder(due *app.ReminderDue) *Reminder {
 	localizer := p.bundle.Localizer(due.Locale, "")
 	s := &due.Schedule
 	r := &Reminder{
-		Topic: due.Topic, Title: firstPrefix + s.Products.Names(), Body: reminderBody(localizer, s), ScheduleID: s.ID,
+		OwnerID: due.OwnerID, Topic: due.Topic, Title: firstPrefix + s.Products.Names(), Body: reminderBody(localizer, s), ScheduleID: s.ID,
 	}
 	if p.publicURL != "" {
 		r.Click, r.OpenLabel = strings.TrimRight(p.publicURL, "/")+"/schedules/"+s.ID.String(), localizer.T("reminder.open")

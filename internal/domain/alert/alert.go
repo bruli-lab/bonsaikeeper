@@ -9,18 +9,26 @@ import (
 )
 
 const (
-	TaskDue       Kind = "task_due"
-	CaseQuiet     Kind = "case_quiet"
-	CaseIdle      Kind = "case_idle"
-	WireOn        Kind = "wire_on"
-	TreeForgotten Kind = "tree_forgotten"
-	TreeNoPhoto   Kind = "tree_no_photo"
-	UsualWorks    Kind = "usual_works"
+	RemindersFailing Kind = "reminders_failing"
+	TaskDue          Kind = "task_due"
+	CaseQuiet        Kind = "case_quiet"
+	CaseIdle         Kind = "case_idle"
+	WireOn           Kind = "wire_on"
+	TreeForgotten    Kind = "tree_forgotten"
+	TreeNoPhoto      Kind = "tree_no_photo"
+	UsualWorks       Kind = "usual_works"
 )
 
-var order = []Kind{TaskDue, CaseQuiet, CaseIdle, WireOn, TreeForgotten, TreeNoPhoto, UsualWorks}
+const (
+	Unreachable FailureReason = "unreachable"
+	Rejected    FailureReason = "rejected"
+)
+
+var order = []Kind{RemindersFailing, TaskDue, CaseQuiet, CaseIdle, WireOn, TreeForgotten, TreeNoPhoto, UsualWorks}
 
 type Kind string
+
+type FailureReason string
 
 type Task struct {
 	ID    uuid.UUID
@@ -61,7 +69,14 @@ type UsualWorksToPlan struct {
 	Count  int
 }
 
+type ReminderFailure struct {
+	OwnerID uuid.UUID
+	Reason  FailureReason
+	Since   care.Date
+}
+
 type Facts struct {
+	Failures   []ReminderFailure
 	Tasks      []Task
 	Wirings    []Wiring
 	Cases      []OpenCase
@@ -97,6 +112,9 @@ func (a *Alert) Fingerprint() string {
 
 func Find(f *Facts, today care.Date, th Thresholds) []Alert {
 	var out []Alert
+	for _, r := range f.Failures {
+		out = append(out, Alert{Kind: RemindersFailing, SubjectID: r.OwnerID, Name: string(r.Reason), Since: r.Since})
+	}
 	for _, t := range f.Tasks {
 		if !t.DueOn.After(today) {
 			out = append(out, Alert{Kind: TaskDue, SubjectID: t.ID, Work: t.Work, Memo: t.Memo, Name: t.Label, Detail: t.Trees, Since: t.DueOn})
@@ -123,17 +141,23 @@ func Find(f *Facts, today care.Date, th Thresholds) []Alert {
 			out = append(out, Alert{Kind: TreeNoPhoto, SubjectID: t.ID, Name: t.Name, Since: since})
 		}
 	}
-	for _, u := range f.UsualWorks {
-		if u.Count > 0 {
-			out = append(out, Alert{Kind: UsualWorks, SubjectID: u.TreeID, Name: u.Tree, Count: u.Count, Since: u.Since})
-		}
-	}
+	out = append(out, usualWorks(f.UsualWorks)...)
 	slices.SortStableFunc(out, func(a, b Alert) int {
 		if c := cmp.Compare(slices.Index(order, a.Kind), slices.Index(order, b.Kind)); c != 0 {
 			return c
 		}
 		return a.Since.Time().Compare(b.Since.Time())
 	})
+	return out
+}
+
+func usualWorks(works []UsualWorksToPlan) []Alert {
+	var out []Alert
+	for _, u := range works {
+		if u.Count > 0 {
+			out = append(out, Alert{Kind: UsualWorks, SubjectID: u.TreeID, Name: u.Tree, Count: u.Count, Since: u.Since})
+		}
+	}
 	return out
 }
 

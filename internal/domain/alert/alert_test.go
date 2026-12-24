@@ -48,6 +48,11 @@ func TestFind(t *testing.T) {
 		expected      []alert.Kind
 		expectedSince string
 	}{
+		{
+			name:     "reminders failing since last week",
+			facts:    alert.Facts{Failures: []alert.ReminderFailure{{OwnerID: subject, Reason: alert.Rejected, Since: date("2026-11-27")}}},
+			expected: []alert.Kind{alert.RemindersFailing}, expectedSince: "2026-11-27",
+		},
 		{name: "a task due tomorrow", facts: alert.Facts{Tasks: []alert.Task{{ID: subject, DueOn: date("2026-12-05")}}}},
 		{
 			name: "a task due today", facts: alert.Facts{Tasks: []alert.Task{{ID: subject, DueOn: today}}},
@@ -122,22 +127,25 @@ func TestFind(t *testing.T) {
 		t.Parallel()
 		other := uuid.New()
 		facts := alert.Facts{
-			Trees:   []alert.TreeActivity{tree("2026-01-10", "", "")},
-			Wirings: []alert.Wiring{{TreeID: subject, On: date("2026-08-01")}},
-			Cases:   []alert.OpenCase{{ID: subject, LastNews: date("2026-11-01"), LastTreatment: date("2026-11-01")}},
-			Tasks:   []alert.Task{{ID: subject, DueOn: today}, {ID: other, Work: true, DueOn: date("2026-11-30")}},
+			Trees:    []alert.TreeActivity{tree("2026-01-10", "", "")},
+			Wirings:  []alert.Wiring{{TreeID: subject, On: date("2026-08-01")}},
+			Cases:    []alert.OpenCase{{ID: subject, LastNews: date("2026-11-01"), LastTreatment: date("2026-11-01")}},
+			Failures: []alert.ReminderFailure{{OwnerID: subject, Reason: alert.Unreachable, Since: today}},
+			Tasks:    []alert.Task{{ID: subject, DueOn: today}, {ID: other, Work: true, DueOn: date("2026-11-30")}},
 		}
 
 		found := alert.Find(&facts, today, alert.DefaultThresholds())
 
 		require.Equal(t, []alert.Kind{
-			alert.TaskDue, alert.TaskDue, alert.CaseQuiet, alert.CaseIdle, alert.WireOn, alert.TreeForgotten, alert.TreeNoPhoto,
+			alert.RemindersFailing, alert.TaskDue, alert.TaskDue, alert.CaseQuiet, alert.CaseIdle, alert.WireOn, alert.TreeForgotten, alert.TreeNoPhoto,
 		}, kinds(found))
-		require.Equal(t, other, found[0].SubjectID)
-		require.True(t, found[0].Work)
-		require.Equal(t, "task_due:"+subject.String()+":2026-12-04", found[1].Fingerprint())
-		postponed := found[1]
+		require.Equal(t, "unreachable", found[0].Name)
+		require.Equal(t, "reminders_failing:"+subject.String()+":2026-12-04", found[0].Fingerprint())
+		require.Equal(t, other, found[1].SubjectID)
+		require.True(t, found[1].Work)
+		require.Equal(t, "task_due:"+subject.String()+":2026-12-04", found[2].Fingerprint())
+		postponed := found[2]
 		postponed.Since = date("2026-12-05")
-		require.NotEqual(t, found[1].Fingerprint(), postponed.Fingerprint())
+		require.NotEqual(t, found[2].Fingerprint(), postponed.Fingerprint())
 	})
 }

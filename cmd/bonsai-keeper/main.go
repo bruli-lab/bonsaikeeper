@@ -229,6 +229,7 @@ func run() error {
 		if err = workers.build(&reminderDeps{
 			conf: conf, bundle: bundle, log: log, tracer: tracer, users: users, species: speciesRepo, products: productRepo, trees: treeRepo,
 			schedules: scheduleRepo, planned: plannedRepo, memos: memoRepo, plans: planRepo,
+			failures: postgres.NewReminderFailureRepository(pool, tracer),
 		}); err != nil {
 			log.ErrorContext(ctx, "Error initializing reminders", "err", err)
 			return err

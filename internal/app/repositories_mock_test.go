@@ -5135,6 +5135,146 @@ func (mock *DismissedAlertRepositoryMock) PruneCalls() []struct {
 	return calls
 }
 
+// Ensure, that ReminderFailureRepositoryMock does implement app.ReminderFailureRepository.
+// If this is not the case, regenerate this file with moq.
+var _ app.ReminderFailureRepository = &ReminderFailureRepositoryMock{}
+
+// ReminderFailureRepositoryMock is a mock implementation of app.ReminderFailureRepository.
+//
+//	func TestSomethingThatUsesReminderFailureRepository(t *testing.T) {
+//
+//		// make and configure a mocked app.ReminderFailureRepository
+//		mockedReminderFailureRepository := &ReminderFailureRepositoryMock{
+//			ClearFunc: func(ctx context.Context, ownerID uuid.UUID) error {
+//				panic("mock out the Clear method")
+//			},
+//			RecordFunc: func(ctx context.Context, ownerID uuid.UUID, topic string, reason alert.FailureReason, at time.Time) error {
+//				panic("mock out the Record method")
+//			},
+//		}
+//
+//		// use mockedReminderFailureRepository in code that requires app.ReminderFailureRepository
+//		// and then make assertions.
+//
+//	}
+type ReminderFailureRepositoryMock struct {
+	// ClearFunc mocks the Clear method.
+	ClearFunc func(ctx context.Context, ownerID uuid.UUID) error
+
+	// RecordFunc mocks the Record method.
+	RecordFunc func(ctx context.Context, ownerID uuid.UUID, topic string, reason alert.FailureReason, at time.Time) error
+
+	// calls tracks calls to the methods.
+	calls struct {
+		// Clear holds details about calls to the Clear method.
+		Clear []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// OwnerID is the ownerID argument value.
+			OwnerID uuid.UUID
+		}
+		// Record holds details about calls to the Record method.
+		Record []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// OwnerID is the ownerID argument value.
+			OwnerID uuid.UUID
+			// Topic is the topic argument value.
+			Topic string
+			// Reason is the reason argument value.
+			Reason alert.FailureReason
+			// At is the at argument value.
+			At time.Time
+		}
+	}
+	lockClear  sync.RWMutex
+	lockRecord sync.RWMutex
+}
+
+// Clear calls ClearFunc.
+func (mock *ReminderFailureRepositoryMock) Clear(ctx context.Context, ownerID uuid.UUID) error {
+	if mock.ClearFunc == nil {
+		panic("ReminderFailureRepositoryMock.ClearFunc: method is nil but ReminderFailureRepository.Clear was just called")
+	}
+	callInfo := struct {
+		Ctx     context.Context
+		OwnerID uuid.UUID
+	}{
+		Ctx:     ctx,
+		OwnerID: ownerID,
+	}
+	mock.lockClear.Lock()
+	mock.calls.Clear = append(mock.calls.Clear, callInfo)
+	mock.lockClear.Unlock()
+	return mock.ClearFunc(ctx, ownerID)
+}
+
+// ClearCalls gets all the calls that were made to Clear.
+// Check the length with:
+//
+//	len(mockedReminderFailureRepository.ClearCalls())
+func (mock *ReminderFailureRepositoryMock) ClearCalls() []struct {
+	Ctx     context.Context
+	OwnerID uuid.UUID
+} {
+	var calls []struct {
+		Ctx     context.Context
+		OwnerID uuid.UUID
+	}
+	mock.lockClear.RLock()
+	calls = mock.calls.Clear
+	mock.lockClear.RUnlock()
+	return calls
+}
+
+// Record calls RecordFunc.
+func (mock *ReminderFailureRepositoryMock) Record(ctx context.Context, ownerID uuid.UUID, topic string, reason alert.FailureReason, at time.Time) error {
+	if mock.RecordFunc == nil {
+		panic("ReminderFailureRepositoryMock.RecordFunc: method is nil but ReminderFailureRepository.Record was just called")
+	}
+	callInfo := struct {
+		Ctx     context.Context
+		OwnerID uuid.UUID
+		Topic   string
+		Reason  alert.FailureReason
+		At      time.Time
+	}{
+		Ctx:     ctx,
+		OwnerID: ownerID,
+		Topic:   topic,
+		Reason:  reason,
+		At:      at,
+	}
+	mock.lockRecord.Lock()
+	mock.calls.Record = append(mock.calls.Record, callInfo)
+	mock.lockRecord.Unlock()
+	return mock.RecordFunc(ctx, ownerID, topic, reason, at)
+}
+
+// RecordCalls gets all the calls that were made to Record.
+// Check the length with:
+//
+//	len(mockedReminderFailureRepository.RecordCalls())
+func (mock *ReminderFailureRepositoryMock) RecordCalls() []struct {
+	Ctx     context.Context
+	OwnerID uuid.UUID
+	Topic   string
+	Reason  alert.FailureReason
+	At      time.Time
+} {
+	var calls []struct {
+		Ctx     context.Context
+		OwnerID uuid.UUID
+		Topic   string
+		Reason  alert.FailureReason
+		At      time.Time
+	}
+	mock.lockRecord.RLock()
+	calls = mock.calls.Record
+	mock.lockRecord.RUnlock()
+	return calls
+}
+
 // Ensure, that WorkTemplateRepositoryMock does implement app.WorkTemplateRepository.
 // If this is not the case, regenerate this file with moq.
 var _ app.WorkTemplateRepository = &WorkTemplateRepositoryMock{}

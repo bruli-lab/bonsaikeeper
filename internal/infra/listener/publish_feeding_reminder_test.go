@@ -56,7 +56,7 @@ func TestPublishFeedingReminder_Listen(t *testing.T) {
 		{
 			name: "a week with two products in Catalan with a public URL", ev: duePlan("ca", nil), publicURL: "https://bonsai.example.com/",
 			expected: &listener.Reminder{
-				Topic: "bonsai-pau", Title: "🌱 Adob 2027",
+				OwnerID: dueWorkOwner, Topic: "bonsai-pau", Title: "🌱 Adob 2027",
 				Body: "**Pla d'adob · setmana 1**  \nArbres: tots els actius (3)  \nAmpolla setmanal  \nAdob · 8 ml  \nSal d'Epsom · 5,4 g  \n" +
 					"Ampolla de 450 ml  \n· Adob: 8 ml  \n· Sal d'Epsom: 5,4 g  \n· Aigua: 442 ml\n\n_Programada per al 28/12/2026_",
 				Click: "https://bonsai.example.com/plans/" + duePlanID.String() + "?year=2027", PlanID: duePlanID, OpenLabel: "Obre",
@@ -69,7 +69,7 @@ func TestPublishFeedingReminder_Listen(t *testing.T) {
 				s.Plan.Week = 2
 			}),
 			expected: &listener.Reminder{
-				Topic: "bonsai-pau", Title: "🌱 Adob 2027",
+				OwnerID: dueWorkOwner, Topic: "bonsai-pau", Title: "🌱 Adob 2027",
 				Body:   "**Feeding plan · week 2**  \nTrees: every active tree (3)  \nWeekly bottle · 43 ml\n\nOsmosis \\*water\\* only\n\n_Due Mon, Dec 28_",
 				PlanID: duePlanID,
 			},

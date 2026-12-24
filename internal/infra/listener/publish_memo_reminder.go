@@ -43,7 +43,7 @@ func (p *PublishMemoReminder) Listen(ctx context.Context, ev event.Event) error 
 func (p *PublishMemoReminder) reminder(due *app.MemoReminderDue) *Reminder {
 	localizer := p.bundle.Localizer(due.Locale, "")
 	m := &due.Memo
-	r := &Reminder{Topic: due.Topic, Title: firstPrefix + m.Title, Body: memoReminderBody(localizer, m), MemoID: m.ID}
+	r := &Reminder{OwnerID: due.OwnerID, Topic: due.Topic, Title: firstPrefix + m.Title, Body: memoReminderBody(localizer, m), MemoID: m.ID}
 	if p.publicURL != "" {
 		r.Click, r.OpenLabel = strings.TrimRight(p.publicURL, "/")+"/reminders/"+m.ID.String(), localizer.T("reminder.open")
 	}

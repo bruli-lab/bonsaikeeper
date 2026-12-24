@@ -9,6 +9,7 @@ import (
 //go:generate go tool moq -out reminder_publisher_mock_test.go -pkg listener_test . ReminderPublisher
 
 type Reminder struct {
+	OwnerID       uuid.UUID
 	Topic         string
 	Title         string
 	Body          string

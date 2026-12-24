@@ -77,6 +77,9 @@ func (p *Publisher) PublishReminder(ctx context.Context, r *listener.Reminder) e
 	defer func() {
 		_ = resp.Body.Close()
 	}()
+	if resp.StatusCode >= http.StatusBadRequest && resp.StatusCode < http.StatusInternalServerError && resp.StatusCode != http.StatusTooManyRequests {
+		return recordError(span, listener.RejectedError{Status: resp.StatusCode})
+	}
 	if resp.StatusCode >= http.StatusMultipleChoices {
 		return recordError(span, fmt.Errorf("ntfy returned status %d", resp.StatusCode))
 	}

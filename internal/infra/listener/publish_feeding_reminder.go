@@ -50,7 +50,7 @@ func (p *PublishFeedingReminder) reminder(due *app.FeedingReminderDue) *Reminder
 	}
 	header := "**" + escape(localizer.T("reminder.plan_week", week)) + "**  \n" + localizer.T("reminder.plan_trees", len(s.Trees))
 	s.Species, s.Trees = nil, nil
-	r := &Reminder{Topic: due.Topic, Title: firstPrefix + name, Body: header + "  \n" + reminderBody(localizer, &s), PlanID: s.ID}
+	r := &Reminder{OwnerID: due.OwnerID, Topic: due.Topic, Title: firstPrefix + name, Body: header + "  \n" + reminderBody(localizer, &s), PlanID: s.ID}
 	if p.publicURL != "" {
 		r.Click = strings.TrimRight(p.publicURL, "/") + "/plans/" + s.ID.String() + "?year=" + strconv.Itoa(year)
 		r.OpenLabel = localizer.T("reminder.open")

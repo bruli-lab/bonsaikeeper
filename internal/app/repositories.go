@@ -19,7 +19,7 @@ import (
 	"github.com/google/uuid"
 )
 
-//go:generate go tool moq -out repositories_mock_test.go -pkg app_test . UserRepository SessionRepository PasswordHasher SpeciesRepository ProductRepository TreeRepository PhotoRepository PhotoStorage ImageProcessor ApplicationRepository ScheduleRepository ProblemRepository CaseRepository WorkRepository PlannedWorkRepository AlertFactsReader DismissedAlertRepository WorkTemplateRepository MemoRepository DoneMemoRepository FeedingPlanRepository DiagnosisAdvisor DiagnosisSuggestionRepository
+//go:generate go tool moq -out repositories_mock_test.go -pkg app_test . UserRepository SessionRepository PasswordHasher SpeciesRepository ProductRepository TreeRepository PhotoRepository PhotoStorage ImageProcessor ApplicationRepository ScheduleRepository ProblemRepository CaseRepository WorkRepository PlannedWorkRepository AlertFactsReader DismissedAlertRepository ReminderFailureRepository WorkTemplateRepository MemoRepository DoneMemoRepository FeedingPlanRepository DiagnosisAdvisor DiagnosisSuggestionRepository
 
 type UserRepository interface {
 	Count(ctx context.Context) (int, error)
@@ -176,6 +176,11 @@ type DismissedAlertRepository interface {
 	Add(ctx context.Context, ownerID uuid.UUID, fingerprint string, at time.Time) error
 	Delete(ctx context.Context, ownerID uuid.UUID, fingerprint string) error
 	Prune(ctx context.Context, ownerID uuid.UUID, keep []string) error
+}
+
+type ReminderFailureRepository interface {
+	Record(ctx context.Context, ownerID uuid.UUID, topic string, reason alert.FailureReason, at time.Time) error
+	Clear(ctx context.Context, ownerID uuid.UUID) error
 }
 
 type WorkTemplateRepository interface {

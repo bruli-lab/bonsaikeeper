@@ -46,7 +46,7 @@ func TestPublishMemoReminder_Listen(t *testing.T) {
 		{
 			name: "a reminder without trees in Catalan with a public URL", ev: dueMemo("ca", nil), publicURL: "https://bonsai.example.com/",
 			expected: &listener.Reminder{
-				Topic: "bonsai-pau", Title: "🌱 Buy akadama", Body: "**Recordatori**\n\nSmall \\*grain\\*\n\n_Per al 05/12/2026_",
+				OwnerID: dueWorkOwner, Topic: "bonsai-pau", Title: "🌱 Buy akadama", Body: "**Recordatori**\n\nSmall \\*grain\\*\n\n_Per al 05/12/2026_",
 				Click: "https://bonsai.example.com/reminders/" + dueMemoID.String(), MemoID: dueMemoID, OpenLabel: "Obre",
 			},
 		},
@@ -56,7 +56,7 @@ func TestPublishMemoReminder_Listen(t *testing.T) {
 				m.CaseID, m.Notes, m.Trees = uuid.New(), "", []app.NamedRef{{Name: "Balcony pomegranate"}}
 			}),
 			expected: &listener.Reminder{
-				Topic: "bonsai-pau", Title: "🌱 Buy akadama", Body: "**Reminder · Case**  \nTrees: Balcony pomegranate\n\n_For Sat, Dec 5_", MemoID: dueMemoID,
+				OwnerID: dueWorkOwner, Topic: "bonsai-pau", Title: "🌱 Buy akadama", Body: "**Reminder · Case**  \nTrees: Balcony pomegranate\n\n_For Sat, Dec 5_", MemoID: dueMemoID,
 			},
 		},
 	}
