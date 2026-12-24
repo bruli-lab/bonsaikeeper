@@ -47,6 +47,7 @@ It is being built in phases. This version contains the foundations (the web skel
 - PostgreSQL with embedded SQL migrations, applied on startup.
 - Static files embedded in the binary, with content-hashed URLs and long-lived cache.
 - Security headers (CSP, `nosniff`, `DENY` framing) and cross-origin protection for every form.
+- Data export: the profile page downloads a ZIP (`GET /profile/export`) with the original photos in a folder per tree (and the product labels the user uploaded), the trees and the history in CSV (names and headers in the language of the interface; separated by `;` in Catalan and `,` in English) and every row of the user in JSON, with the shared catalogs it points to. Deleted trees are included; the password hash and the sessions never are. The ZIP is streamed with one photo in memory at a time. If the storage does not have some file, the ZIP lists it in `missing-photos.txt`; any other error cuts the download instead of leaving a broken file. It is a copy to keep and read: the app cannot import it.
 - OpenTelemetry traces for every request, and JSON logs.
 - `GET /healthz` (liveness) and `GET /readyz` (the database answers).
 
@@ -71,7 +72,7 @@ Hexagonal architecture with DDD, CQS and an internal event bus, built on [go-cor
 | `internal/domain/session` | Session tokens and sessions. |
 | `internal/app` | Commands and queries (one file per handler) and the ports they use (`repositories.go`). |
 | `internal/infra/password` | Argon2id password hasher. |
-| `internal/infra/postgres` | Connection pool, embedded migrations (`migrations/`) and the user, session, species, product, tree, photo, application, schedule, feeding plan, problem, case, diagnosis suggestion, work, reminder, reminder failure and alert repositories. |
+| `internal/infra/postgres` | Connection pool, embedded migrations (`migrations/`) and the user, session, species, product, tree, photo, application, schedule, feeding plan, problem, case, diagnosis suggestion, work, reminder, reminder failure and alert repositories, and the reader of the data export. |
 | `internal/infra/imaging` | Image validation and processing: format detection, EXIF orientation and date, resizing and JPEG encoding, with a concurrency limit. |
 | `internal/infra/objectstorage` | S3 client for the photo files (`photos/<id>/<size>`). |
 | `internal/infra/web` | HTTP handler: pages, authentication, profile, species, catalog administration, products, trees, photos, applications, agenda, tree work, reminders, health cases and problems, alerts, static files, health checks, language switch, rate limits and security headers. Templates in `views/`, assets in `static/`. |

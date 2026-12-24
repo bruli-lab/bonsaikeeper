@@ -1151,5 +1151,22 @@
   "rules.case_title": "According to your rules",
   "rules.add_step": "Add it as a step",
   "error.rule.replaces": "Choose a product to apply that differs from the one it replaces.",
-  "error.rule.cannot_skip": "The scheduled application can no longer be skipped with these trees and date. Check it and save again."
+  "error.rule.cannot_skip": "The scheduled application can no longer be skipped with these trees and date. Check it and save again.",
+  "export.title": "Your data",
+  "export.intro": "Download a ZIP with the original photos, the trees and the history in CSV, and all your data in JSON. It is a copy to keep and read: the app cannot import it back.",
+  "export.note": "With many photos it can take a few minutes.",
+  "export.submit": "Export my data",
+  "export.separator": ",",
+  "export.file.trees": "trees.csv",
+  "export.file.history": "history.csv",
+  "export.file.data": "data.json",
+  "export.file.missing": "missing-photos.txt",
+  "export.folder.photos": "photos",
+  "export.folder.labels": "labels",
+  "export.scientific_name": "Scientific name",
+  "export.deleted_on": "Deleted on",
+  "export.type": "Type",
+  "export.detail": "Detail",
+  "export.application": "Application",
+  "export.work": "Work"
 }

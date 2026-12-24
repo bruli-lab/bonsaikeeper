@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"encoding/json"
 	"io"
 	"time"
 
@@ -20,7 +21,7 @@ import (
 	"github.com/google/uuid"
 )
 
-//go:generate go tool moq -out repositories_mock_test.go -pkg app_test . UserRepository SessionRepository PasswordHasher SpeciesRepository ProductRepository TreeRepository PhotoRepository PhotoStorage ImageProcessor ApplicationRepository ScheduleRepository ProblemRepository CaseRepository WorkRepository PlannedWorkRepository AlertFactsReader DismissedAlertRepository ReminderFailureRepository WorkTemplateRepository MemoRepository DoneMemoRepository FeedingPlanRepository DiagnosisAdvisor DiagnosisSuggestionRepository RuleRepository
+//go:generate go tool moq -out repositories_mock_test.go -pkg app_test . UserRepository SessionRepository PasswordHasher SpeciesRepository ProductRepository TreeRepository PhotoRepository PhotoStorage ImageProcessor ApplicationRepository ScheduleRepository ProblemRepository CaseRepository WorkRepository PlannedWorkRepository AlertFactsReader DismissedAlertRepository ReminderFailureRepository WorkTemplateRepository MemoRepository DoneMemoRepository FeedingPlanRepository DiagnosisAdvisor DiagnosisSuggestionRepository RuleRepository ExportReader
 
 type UserRepository interface {
 	Count(ctx context.Context) (int, error)
@@ -80,6 +81,7 @@ type PhotoRepository interface {
 	FindLabel(ctx context.Context, productID uuid.UUID) (*photo.Photo, error)
 	Covers(ctx context.Context, ownerID uuid.UUID) (map[uuid.UUID]uuid.UUID, error)
 	FindLatest(ctx context.Context, ownerID uuid.UUID, limit int) ([]*photo.Photo, error)
+	FindByOwner(ctx context.Context, ownerID uuid.UUID) ([]*photo.Photo, error)
 	Add(ctx context.Context, p *photo.Photo) error
 	ReplaceLabel(ctx context.Context, p *photo.Photo) (uuid.UUID, error)
 	Update(ctx context.Context, p *photo.Photo) error
@@ -275,4 +277,8 @@ type RuleRepository interface {
 	Add(ctx context.Context, r *rule.Rule) error
 	Update(ctx context.Context, r *rule.Rule) error
 	Delete(ctx context.Context, id uuid.UUID) error
+}
+
+type ExportReader interface {
+	Tables(ctx context.Context, ownerID uuid.UUID) (map[string][]json.RawMessage, error)
 }

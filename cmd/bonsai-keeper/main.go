@@ -241,6 +241,8 @@ func run() error {
 		users, speciesRepo, productRepo, treeRepo, problemRepo, caseRepo, applicationRepo, tracer,
 	))
 
+	queryBus.Subscribe(app.ExportQueryName, app.NewExport(productRepo, treeRepo, photoRepo, postgres.NewExportReader(pool, tracer), tracer))
+
 	workers := &reminderWorkers{commands: commandBus, queries: queryBus}
 	if conf.Ntfy.Enabled() {
 		if err = workers.build(&reminderDeps{

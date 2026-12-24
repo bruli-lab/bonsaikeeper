@@ -66,6 +66,9 @@ type envOptions struct {
 	rules         []app.RuleView
 	ruleAdvice    app.ApplicationAdviceView
 	replaced      []app.ReplacedScheduleView
+	export        app.ExportView
+	exportErr     error
+	photoErrs     map[uuid.UUID]error
 }
 
 type env struct {
@@ -348,7 +351,7 @@ func (o *envOptions) answer(query cqs.Query) (any, error) {
 	case app.ListWorksQuery, app.FindWorkQuery, app.ListPlannedWorksQuery, app.FindPlannedWorkQuery:
 		return o.answerWorks(query)
 	case app.ListAlertsQuery, app.CountAlertsQuery, app.ReadPhotoQuery, app.ListWorkTemplatesQuery, app.FindWorkTemplateQuery,
-		app.ListRulesQuery, app.FindRuleQuery, app.ApplicationAdviceQuery, app.ReplacedSchedulesQuery:
+		app.ListRulesQuery, app.FindRuleQuery, app.ApplicationAdviceQuery, app.ReplacedSchedulesQuery, app.ExportQuery:
 		return o.answerOther(query)
 	case app.ListMemosQuery, app.FindMemoQuery, app.ListDoneMemosQuery, app.ListFeedingPlansQuery, app.FindFeedingPlanQuery:
 		return o.answerMemos(query)
@@ -398,7 +401,12 @@ func (o *envOptions) answerOther(query cqs.Query) (any, error) {
 		return slices.Clone(o.templates), nil
 	case app.FindWorkTemplateQuery:
 		return findView(o.templates, q.ID, func(v app.WorkTemplateView) uuid.UUID { return v.ID }, work.ErrTemplateNotFound)
+	case app.ExportQuery:
+		return o.export, o.exportErr
 	case app.ReadPhotoQuery:
+		if err := o.photoErrs[q.ID]; err != nil {
+			return nil, err
+		}
 		contentType, ok := o.files[q.ID]
 		if !ok || q.Size == "huge" {
 			return nil, photo.ErrNotFound

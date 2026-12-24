@@ -100,6 +100,22 @@ func (r *PhotoRepository) FindLatest(ctx context.Context, ownerID uuid.UUID, lim
 	return found, nil
 }
 
+func (r *PhotoRepository) FindByOwner(ctx context.Context, ownerID uuid.UUID) ([]*photo.Photo, error) {
+	ctx, span := r.tracer.Start(ctx, "PhotoRepository.FindByOwner", trace.WithAttributes(attribute.String("user.id", ownerID.String())))
+	defer span.End()
+	rows, err := r.pool.Query(ctx, "SELECT "+photoColumns+" FROM photos WHERE owner_id = $1"+photoOrder, ownerID)
+	if err != nil {
+		return nil, recordError(span, fmt.Errorf("failed to list the photos of the owner: %w", err))
+	}
+	found, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (*photo.Photo, error) { return scanPhoto(row) })
+	if err != nil {
+		return nil, recordError(span, err)
+	}
+	span.SetAttributes(attribute.Int("photos.count", len(found)))
+	span.SetStatus(codes.Ok, "photos of the owner listed")
+	return found, nil
+}
+
 func (r *PhotoRepository) Covers(ctx context.Context, ownerID uuid.UUID) (map[uuid.UUID]uuid.UUID, error) {
 	ctx, span := r.tracer.Start(ctx, "PhotoRepository.Covers", trace.WithAttributes(attribute.String("user.id", ownerID.String())))
 	defer span.End()

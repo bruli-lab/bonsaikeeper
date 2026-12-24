@@ -70,6 +70,12 @@
             <button type="submit" class="btn btn-success">{{.T "profile.save_alerts"}}</button>
         </form>
     </section>
+    <section class="bk-panel" id="export">
+        <h2>{{.T "export.title"}}</h2>
+        <p>{{.T "export.intro"}}</p>
+        <p class="form-text">{{.T "export.note"}}</p>
+        <a class="btn btn-success" href="/profile/export" download><i class="bi bi-download" aria-hidden="true"></i> {{.T "export.submit"}}</a>
+    </section>
     <section class="bk-panel">
         <h2>{{.T "profile.password"}}</h2>
         {{template "alert" $d.PasswordError}}

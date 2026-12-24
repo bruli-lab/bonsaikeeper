@@ -1151,5 +1151,22 @@
   "rules.case_title": "Segons les teves regles",
   "rules.add_step": "Afegeix-la com a pas",
   "error.rule.replaces": "Tria un producte per aplicar que sigui diferent del que substitueix.",
-  "error.rule.cannot_skip": "L'aplicació programada ja no es pot ometre amb aquests arbres i aquesta data. Revisa-ho i torna-ho a desar."
+  "error.rule.cannot_skip": "L'aplicació programada ja no es pot ometre amb aquests arbres i aquesta data. Revisa-ho i torna-ho a desar.",
+  "export.title": "Les teves dades",
+  "export.intro": "Baixa un ZIP amb les fotos originals, els arbres i l'historial en CSV, i totes les teves dades en JSON. Serveix per guardar-ne una còpia i consultar-la: l'app no la pot tornar a importar.",
+  "export.note": "Amb moltes fotos pot trigar uns minuts.",
+  "export.submit": "Exporta les meves dades",
+  "export.separator": ";",
+  "export.file.trees": "arbres.csv",
+  "export.file.history": "historial.csv",
+  "export.file.data": "dades.json",
+  "export.file.missing": "fotos-que-falten.txt",
+  "export.folder.photos": "fotos",
+  "export.folder.labels": "etiquetes",
+  "export.scientific_name": "Nom científic",
+  "export.deleted_on": "Esborrat el",
+  "export.type": "Tipus",
+  "export.detail": "Detall",
+  "export.application": "Aplicació",
+  "export.work": "Treball"
 }

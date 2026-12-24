@@ -5,6 +5,7 @@ package app_test
 
 import (
 	"context"
+	"encoding/json"
 	"github.com/bruli-lab/bonsaiKeeper/internal/app"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/alert"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/care"
@@ -1843,6 +1844,9 @@ var _ app.PhotoRepository = &PhotoRepositoryMock{}
 //			FindByIDFunc: func(ctx context.Context, id uuid.UUID) (*photo.Photo, error) {
 //				panic("mock out the FindByID method")
 //			},
+//			FindByOwnerFunc: func(ctx context.Context, ownerID uuid.UUID) ([]*photo.Photo, error) {
+//				panic("mock out the FindByOwner method")
+//			},
 //			FindByTreeFunc: func(ctx context.Context, treeID uuid.UUID) ([]*photo.Photo, error) {
 //				panic("mock out the FindByTree method")
 //			},
@@ -1879,6 +1883,9 @@ type PhotoRepositoryMock struct {
 
 	// FindByIDFunc mocks the FindByID method.
 	FindByIDFunc func(ctx context.Context, id uuid.UUID) (*photo.Photo, error)
+
+	// FindByOwnerFunc mocks the FindByOwner method.
+	FindByOwnerFunc func(ctx context.Context, ownerID uuid.UUID) ([]*photo.Photo, error)
 
 	// FindByTreeFunc mocks the FindByTree method.
 	FindByTreeFunc func(ctx context.Context, treeID uuid.UUID) ([]*photo.Photo, error)
@@ -1932,6 +1939,13 @@ type PhotoRepositoryMock struct {
 			// ID is the id argument value.
 			ID uuid.UUID
 		}
+		// FindByOwner holds details about calls to the FindByOwner method.
+		FindByOwner []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// OwnerID is the ownerID argument value.
+			OwnerID uuid.UUID
+		}
 		// FindByTree holds details about calls to the FindByTree method.
 		FindByTree []struct {
 			// Ctx is the ctx argument value.
@@ -1975,6 +1989,7 @@ type PhotoRepositoryMock struct {
 	lockDelete       sync.RWMutex
 	lockFindByCase   sync.RWMutex
 	lockFindByID     sync.RWMutex
+	lockFindByOwner  sync.RWMutex
 	lockFindByTree   sync.RWMutex
 	lockFindLabel    sync.RWMutex
 	lockFindLatest   sync.RWMutex
@@ -2159,6 +2174,42 @@ func (mock *PhotoRepositoryMock) FindByIDCalls() []struct {
 	mock.lockFindByID.RLock()
 	calls = mock.calls.FindByID
 	mock.lockFindByID.RUnlock()
+	return calls
+}
+
+// FindByOwner calls FindByOwnerFunc.
+func (mock *PhotoRepositoryMock) FindByOwner(ctx context.Context, ownerID uuid.UUID) ([]*photo.Photo, error) {
+	if mock.FindByOwnerFunc == nil {
+		panic("PhotoRepositoryMock.FindByOwnerFunc: method is nil but PhotoRepository.FindByOwner was just called")
+	}
+	callInfo := struct {
+		Ctx     context.Context
+		OwnerID uuid.UUID
+	}{
+		Ctx:     ctx,
+		OwnerID: ownerID,
+	}
+	mock.lockFindByOwner.Lock()
+	mock.calls.FindByOwner = append(mock.calls.FindByOwner, callInfo)
+	mock.lockFindByOwner.Unlock()
+	return mock.FindByOwnerFunc(ctx, ownerID)
+}
+
+// FindByOwnerCalls gets all the calls that were made to FindByOwner.
+// Check the length with:
+//
+//	len(mockedPhotoRepository.FindByOwnerCalls())
+func (mock *PhotoRepositoryMock) FindByOwnerCalls() []struct {
+	Ctx     context.Context
+	OwnerID uuid.UUID
+} {
+	var calls []struct {
+		Ctx     context.Context
+		OwnerID uuid.UUID
+	}
+	mock.lockFindByOwner.RLock()
+	calls = mock.calls.FindByOwner
+	mock.lockFindByOwner.RUnlock()
 	return calls
 }
 
@@ -7105,5 +7156,77 @@ func (mock *RuleRepositoryMock) UpdateCalls() []struct {
 	mock.lockUpdate.RLock()
 	calls = mock.calls.Update
 	mock.lockUpdate.RUnlock()
+	return calls
+}
+
+// Ensure, that ExportReaderMock does implement app.ExportReader.
+// If this is not the case, regenerate this file with moq.
+var _ app.ExportReader = &ExportReaderMock{}
+
+// ExportReaderMock is a mock implementation of app.ExportReader.
+//
+//	func TestSomethingThatUsesExportReader(t *testing.T) {
+//
+//		// make and configure a mocked app.ExportReader
+//		mockedExportReader := &ExportReaderMock{
+//			TablesFunc: func(ctx context.Context, ownerID uuid.UUID) (map[string][]json.RawMessage, error) {
+//				panic("mock out the Tables method")
+//			},
+//		}
+//
+//		// use mockedExportReader in code that requires app.ExportReader
+//		// and then make assertions.
+//
+//	}
+type ExportReaderMock struct {
+	// TablesFunc mocks the Tables method.
+	TablesFunc func(ctx context.Context, ownerID uuid.UUID) (map[string][]json.RawMessage, error)
+
+	// calls tracks calls to the methods.
+	calls struct {
+		// Tables holds details about calls to the Tables method.
+		Tables []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// OwnerID is the ownerID argument value.
+			OwnerID uuid.UUID
+		}
+	}
+	lockTables sync.RWMutex
+}
+
+// Tables calls TablesFunc.
+func (mock *ExportReaderMock) Tables(ctx context.Context, ownerID uuid.UUID) (map[string][]json.RawMessage, error) {
+	if mock.TablesFunc == nil {
+		panic("ExportReaderMock.TablesFunc: method is nil but ExportReader.Tables was just called")
+	}
+	callInfo := struct {
+		Ctx     context.Context
+		OwnerID uuid.UUID
+	}{
+		Ctx:     ctx,
+		OwnerID: ownerID,
+	}
+	mock.lockTables.Lock()
+	mock.calls.Tables = append(mock.calls.Tables, callInfo)
+	mock.lockTables.Unlock()
+	return mock.TablesFunc(ctx, ownerID)
+}
+
+// TablesCalls gets all the calls that were made to Tables.
+// Check the length with:
+//
+//	len(mockedExportReader.TablesCalls())
+func (mock *ExportReaderMock) TablesCalls() []struct {
+	Ctx     context.Context
+	OwnerID uuid.UUID
+} {
+	var calls []struct {
+		Ctx     context.Context
+		OwnerID uuid.UUID
+	}
+	mock.lockTables.RLock()
+	calls = mock.calls.Tables
+	mock.lockTables.RUnlock()
 	return calls
 }
