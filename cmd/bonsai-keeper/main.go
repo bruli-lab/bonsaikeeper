@@ -151,6 +151,7 @@ func run() error {
 	commandBus.Subscribe(app.PauseFeedingPlanCmdName, changePlan)
 	commandBus.Subscribe(app.UpdateRemindersCmdName, app.NewUpdateReminders(users, tracer))
 	commandBus.Subscribe(app.UpdateDosingCmdName, app.NewUpdateDosing(users, tracer))
+	commandBus.Subscribe(app.UpdateAlertThresholdsCmdName, app.NewUpdateAlertThresholds(users, tracer))
 	commandBus.Subscribe(app.CreateProblemCmdName, app.NewCreateProblem(users, problemRepo, tracer))
 	commandBus.Subscribe(app.UpdateProblemCmdName, app.NewUpdateProblem(users, problemRepo, tracer))
 	commandBus.Subscribe(app.DeleteProblemCmdName, app.NewDeleteProblem(users, problemRepo, tracer))

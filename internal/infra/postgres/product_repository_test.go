@@ -27,6 +27,16 @@ func addUsers(t *testing.T, pool *pgxpool.Pool) (owner, other uuid.UUID) {
 	return pau.ID(), anna.ID()
 }
 
+func addUsersBefore(t *testing.T, pool *pgxpool.Pool) (owner, other uuid.UUID) {
+	t.Helper()
+	owner, other = uuid.New(), uuid.New()
+	_, err := pool.Exec(t.Context(), `INSERT INTO users (id, email, display_name, timezone, role, password_hash, created_at, updated_at)
+		VALUES ($1, 'pau@example.com', 'Pau', 'Europe/Madrid', 'admin', 'hash', $3, $3), ($2, 'anna@example.com', 'Anna', 'Europe/Madrid', 'member', 'hash', $3, $3)`,
+		owner, other, fixtures.CreatedAt)
+	require.NoError(t, err)
+	return owner, other
+}
+
 const seededProducts = 12
 
 func productIDs(products []*product.Product) []uuid.UUID {

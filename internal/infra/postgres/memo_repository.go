@@ -20,7 +20,7 @@ import (
 
 const (
 	memoColumns = `m.id, m.owner_id, m.title, m.notes, m.case_id, m.repeat_unit, m.repeat_every, m.repeat_weekdays, m.repeat_month_by,
-		m.repeat_ends_on, m.repeat_count, m.repeat_season_end, m.start_on, m.next_on, m.postponed_to, m.reminded_at, m.created_at, m.updated_at,
+		m.repeat_ends_on, m.repeat_count, m.repeat_season_end, m.start_on, m.next_on, m.postponed_to, m.postponements, m.reminded_at, m.created_at, m.updated_at,
 		ARRAY(SELECT tree_id FROM memo_trees WHERE memo_id = m.id ORDER BY tree_id)`
 	doneMemoColumns = `d.id, d.owner_id, d.memo_id, d.title, d.notes, d.case_id, d.due_on, d.done_on, d.created_at,
 		ARRAY(SELECT tree_id FROM done_memo_trees WHERE done_memo_id = d.id ORDER BY tree_id)`
@@ -72,11 +72,13 @@ func (r *MemoRepository) Add(ctx context.Context, m *memo.Memo) error {
 	d, rep := m.Details(), m.Repeat()
 	err := pgx.BeginFunc(ctx, r.pool, func(tx pgx.Tx) error {
 		_, err := tx.Exec(ctx, `INSERT INTO memos (id, owner_id, title, notes, case_id, repeat_unit, repeat_every, repeat_weekdays, repeat_month_by,
-			repeat_ends_on, repeat_count, repeat_season_end, start_on, next_on, postponed_to, reminded_at, created_at, updated_at)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)`,
+			repeat_ends_on, repeat_count, repeat_season_end, start_on, next_on, postponed_to, reminded_at, created_at, updated_at,
+			postponements)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19)`,
 			m.ID(), m.OwnerID(), d.Title.String(), d.Notes.String(), nullableID(m.CaseID()), rep.Unit().String(), rep.Every(),
 			repeatWeekdaysArg(&rep, m.StartOn()), rep.MonthBy().String(), careDateArg(rep.EndsOn()), repeatCountArg(&rep), rep.SeasonEnd().String(),
-			m.StartOn().Time(), m.NextOn().Time(), careDateArg(m.PostponedTo()), nullableTime(m.RemindedAt()), m.CreatedAt(), m.UpdatedAt())
+			m.StartOn().Time(), m.NextOn().Time(), careDateArg(m.PostponedTo()), nullableTime(m.RemindedAt()), m.CreatedAt(), m.UpdatedAt(),
+			m.Postponements())
 		if err != nil {
 			return err
 		}
@@ -220,10 +222,11 @@ func (r *DoneMemoRepository) Delete(ctx context.Context, id uuid.UUID) error {
 func updateMemo(ctx context.Context, tx pgx.Tx, m *memo.Memo) error {
 	d, rep := m.Details(), m.Repeat()
 	tag, err := tx.Exec(ctx, `UPDATE memos SET title = $2, notes = $3, repeat_unit = $4, repeat_every = $5, repeat_weekdays = $6, repeat_month_by = $7,
-		repeat_ends_on = $8, repeat_count = $9, repeat_season_end = $10, start_on = $11, next_on = $12, postponed_to = $13, updated_at = $14 WHERE id = $1`,
+		repeat_ends_on = $8, repeat_count = $9, repeat_season_end = $10, start_on = $11, next_on = $12, postponed_to = $13, updated_at = $14,
+		postponements = $15 WHERE id = $1`,
 		m.ID(), d.Title.String(), d.Notes.String(), rep.Unit().String(), rep.Every(), repeatWeekdaysArg(&rep, m.StartOn()), rep.MonthBy().String(),
 		careDateArg(rep.EndsOn()), repeatCountArg(&rep), rep.SeasonEnd().String(), m.StartOn().Time(), m.NextOn().Time(), careDateArg(m.PostponedTo()),
-		m.UpdatedAt())
+		m.UpdatedAt(), m.Postponements())
 	if err != nil {
 		return err
 	}
@@ -316,7 +319,7 @@ func scanMemo(row pgx.Row) (*memo.Memo, error) {
 		caseID              *uuid.UUID
 	)
 	err := row.Scan(&data.ID, &data.OwnerID, &title, &notes, &caseID, &unit, &every, &weekdays, &monthBy, &endsOn, &count, &seasonEnd,
-		&startOn, &nextOn, &postponedTo, &remindedAt, &data.CreatedAt, &data.UpdatedAt, &data.TreeIDs)
+		&startOn, &nextOn, &postponedTo, &data.Postponements, &remindedAt, &data.CreatedAt, &data.UpdatedAt, &data.TreeIDs)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, memo.ErrNotFound
 	}

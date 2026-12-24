@@ -33,11 +33,11 @@
                 <input type="hidden" name="done_on" value="{{$a.Today}}">
                 <button type="submit" class="btn btn-sm btn-success"><i class="bi bi-check2" aria-hidden="true"></i> {{$p.T "schedules.done"}}</button>
             </form>
-            <form method="post" action="{{$a.Action}}/postpone">
+            {{if eq $a.Kind "task_due"}}<form method="post" action="{{$a.Action}}/postpone">
                 <input type="hidden" name="back" value="alerts">
                 <input type="hidden" name="to" value="{{$a.Tomorrow}}">
                 <button type="submit" class="btn btn-sm btn-outline-secondary"><i class="bi bi-calendar-plus" aria-hidden="true"></i> {{$p.T "schedules.tomorrow"}}</button>
-            </form>
+            </form>{{end}}
             {{end}}
             <form method="post" action="/alerts/{{if $hidden}}restore{{else}}dismiss{{end}}">
                 <input type="hidden" name="fingerprint" value="{{$a.Fingerprint}}">

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"time"
 
+	"github.com/bruli-lab/bonsaiKeeper/internal/domain/alert"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/session"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/user"
 	"github.com/bruli-lab/go-core/cqs"
@@ -27,15 +28,16 @@ func (FindSessionUserQuery) Name() string {
 }
 
 type UserView struct {
-	ID          uuid.UUID
-	Email       string
-	Name        string
-	Timezone    string
-	IsAdmin     bool
-	NtfyTopic   string
-	RemindersAt string
-	DosingWater float64
-	DosingMix   float64
+	ID              uuid.UUID
+	Email           string
+	Name            string
+	Timezone        string
+	IsAdmin         bool
+	NtfyTopic       string
+	RemindersAt     string
+	DosingWater     float64
+	DosingMix       float64
+	AlertThresholds alert.Thresholds
 }
 
 type FindSessionUser struct {
@@ -71,6 +73,7 @@ func (f FindSessionUser) Handle(ctx context.Context, query cqs.Query) (any, erro
 	return UserView{
 		ID: u.ID(), Email: u.Email().String(), Name: u.Name().String(), Timezone: u.Timezone().String(), IsAdmin: u.IsAdmin(),
 		NtfyTopic: u.Reminders().Topic(), RemindersAt: u.Reminders().At().String(), DosingWater: u.Dosing().WaterLitres(), DosingMix: u.Dosing().MixMl(),
+		AlertThresholds: u.AlertThresholds(),
 	}, nil
 }
 

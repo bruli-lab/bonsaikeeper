@@ -16,18 +16,21 @@ const (
 )
 
 var alertSavedMessages = map[string]string{
-	"done":           "alerts.saved.done",
-	"finished":       "alerts.saved.done",
-	"work_done":      "alerts.saved.done",
-	"postponed":      "alerts.saved.postponed",
-	"work_postponed": "alerts.saved.postponed",
-	"dismissed":      "alerts.saved.dismissed",
-	"restored":       "alerts.saved.restored",
+	"done":             "alerts.saved.done",
+	"finished":         "alerts.saved.done",
+	"work_done":        "alerts.saved.done",
+	"postponed":        "alerts.saved.postponed",
+	"work_postponed":   "alerts.saved.postponed",
+	savedMemoDone:      "memos.saved.done",
+	savedMemoPostponed: "memos.saved.postponed",
+	"dismissed":        "alerts.saved.dismissed",
+	"restored":         "alerts.saved.restored",
 }
 
 var alertIcons = map[string]string{
 	"reminders_failing": "bi-bell-slash",
 	"task_due":          "bi-calendar2-check",
+	"task_postponed":    "bi-calendar2-x",
 	"case_quiet":        "bi-journal-text",
 	"case_idle":         "bi-bandaid",
 	"wire_on":           "bi-bezier2",
@@ -81,7 +84,7 @@ func alertCardOf(localizer i18n.Localizer, v *app.AlertView, today string) alert
 	since := formatDate(localizer.Locale(), v.Since)
 	name := v.Name
 	switch v.Kind {
-	case "task_due":
+	case "task_due", "task_postponed":
 		card.Task = true
 		card.Href, card.Action = schedulesPath+"/"+v.SubjectID.String(), schedulesPath+"/"+v.SubjectID.String()
 		if v.Work {
@@ -94,6 +97,12 @@ func alertCardOf(localizer i18n.Localizer, v *app.AlertView, today string) alert
 		card.Text = localizer.T("alerts.task_late", since, name)
 		if v.Since == today {
 			card.Text = localizer.T("alerts.task_today", name)
+		}
+		if v.Count > 0 {
+			card.Text += " " + localizer.T("alerts.task_times", v.Count)
+		}
+		if v.Kind == "task_postponed" {
+			card.Text = localizer.T("alerts.task_postponed", name, v.Count, since)
 		}
 	case "case_quiet", "case_idle":
 		if name == "" {

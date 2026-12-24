@@ -5,6 +5,7 @@ import (
 	"net/url"
 	"testing"
 
+	"github.com/bruli-lab/bonsaiKeeper/internal/domain/alert"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/care"
 
 	"github.com/bruli-lab/bonsaiKeeper/internal/app"
@@ -214,5 +215,57 @@ func TestHandler_UpdateDosing(t *testing.T) {
 		require.Equal(t, http.StatusUnprocessableEntity, resp.StatusCode)
 		require.Contains(t, resp.Body, "Posa els litres d&#39;aigua del rec")
 		require.Contains(t, resp.Body, `name="water_litres" value="molta"`)
+	})
+}
+
+func TestHandler_UpdateAlertThresholds(t *testing.T) {
+	t.Parallel()
+	form := url.Values{"postponements": {"5"}, "wire_on_months": {"4"}, "case_quiet_days": {"21"}, "tree_forgotten_days": {"90"}, "tree_no_photo_months": {"12"}}
+	t.Run(`Given the profile,
+	when it is shown,
+	then the alerts have the thresholds of the user`, func(t *testing.T) {
+		t.Parallel()
+
+		resp := newEnv(t, nil).get(t, "/profile", true)
+
+		require.Equal(t, http.StatusOK, resp.StatusCode)
+		require.Contains(t, resp.Body, `name="postponements" value="3" min="2" max="20"`)
+		require.Contains(t, resp.Body, `name="wire_on_months" value="3" min="1" max="24"`)
+		require.Contains(t, resp.Body, `name="case_quiet_days" value="14" min="1" max="365"`)
+		require.Contains(t, resp.Body, `name="tree_forgotten_days" value="60" min="1" max="365"`)
+		require.Contains(t, resp.Body, `name="tree_no_photo_months" value="6" min="1" max="24"`)
+	})
+
+	t.Run(`Given new thresholds,
+	when the alerts form is submitted,
+	then it saves them`, func(t *testing.T) {
+		t.Parallel()
+		e := newEnv(t, nil)
+
+		resp := e.post(t, "/profile/alerts", form, true)
+
+		require.Equal(t, http.StatusSeeOther, resp.StatusCode)
+		require.Equal(t, "/profile?saved=alerts#alerts", resp.Header.Get("Location"))
+		cmd, ok := e.commandsOf(app.UpdateAlertThresholdsCmdName)[0].(app.UpdateAlertThresholdsCmd)
+		require.True(t, ok)
+		require.Equal(t, e.user.ID, cmd.UserID)
+		require.Equal(t, app.AlertThresholdsInput{
+			Postponements: "5", WireOnMonths: "4", CaseQuietDays: "21", TreeForgottenDays: "90", TreeNoPhotoMonths: "12",
+		}, cmd.Thresholds)
+		require.Contains(t, e.get(t, "/profile?saved=alerts", true).Body, "S&#39;han desat els avisos.")
+	})
+
+	t.Run(`Given invalid thresholds,
+	when the alerts form is submitted,
+	then it shows the error with the submitted values`, func(t *testing.T) {
+		t.Parallel()
+		e := newEnv(t, func(o *envOptions) { o.commandErrs[app.UpdateAlertThresholdsCmdName] = alert.ErrInvalidThresholds })
+
+		resp := e.post(t, "/profile/alerts", url.Values{"postponements": {"molts"}}, true)
+
+		require.Equal(t, http.StatusUnprocessableEntity, resp.StatusCode)
+		require.Contains(t, resp.Body, "Posa números enters")
+		require.Contains(t, resp.Body, `name="postponements" value="molts"`)
+		require.Contains(t, resp.Body, `name="case_quiet_days" value=""`)
 	})
 }

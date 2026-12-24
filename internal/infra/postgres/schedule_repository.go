@@ -18,7 +18,7 @@ import (
 
 const scheduleSelect = `SELECT s.id, s.owner_id, s.method, s.notes, s.dosing_water_litres, s.dosing_mix_ml, s.repeat_unit, s.repeat_every,
 	s.repeat_weekdays, s.repeat_month_by, s.repeat_ends_on, s.repeat_count, s.repeat_season_end, s.start_on, s.next_on, s.postponed_to, s.paused,
-	s.reminded_at, s.created_at, s.updated_at,
+	s.postponements, s.reminded_at, s.created_at, s.updated_at,
 	ARRAY(SELECT sp.species_id FROM care_schedule_species sp WHERE sp.schedule_id = s.id ORDER BY sp.species_id),
 	ARRAY(SELECT p.product_id FROM care_schedule_products p WHERE p.schedule_id = s.id ORDER BY p.position),
 	ARRAY(SELECT p.dose FROM care_schedule_products p WHERE p.schedule_id = s.id ORDER BY p.position),
@@ -69,12 +69,12 @@ func (r *ScheduleRepository) Add(ctx context.Context, s *care.Schedule) error {
 		_, err := tx.Exec(ctx,
 			`INSERT INTO care_schedules (id, owner_id, method, notes, repeat_unit, repeat_every, repeat_weekdays,
 			repeat_month_by, repeat_ends_on, repeat_count, start_on, next_on, postponed_to, paused, created_at, updated_at, dosing_water_litres, dosing_mix_ml,
-			repeat_season_end, case_id)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20)`,
+			repeat_season_end, case_id, postponements)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21)`,
 			s.ID(), s.OwnerID(), p.Method.String(), p.Notes.String(), rep.Unit().String(), rep.Every(),
 			repeatWeekdaysArg(&rep, s.StartOn()), rep.MonthBy().String(), careDateArg(rep.EndsOn()), repeatCountArg(&rep),
 			s.StartOn().Time(), s.NextOn().Time(), careDateArg(s.PostponedTo()), s.Paused(), s.CreatedAt(), s.UpdatedAt(),
-			dosingWaterArg(p.Dosing), dosingMixArg(p.Dosing), rep.SeasonEnd().String(), nullableID(s.CaseID()),
+			dosingWaterArg(p.Dosing), dosingMixArg(p.Dosing), rep.SeasonEnd().String(), nullableID(s.CaseID()), s.Postponements(),
 		)
 		if err != nil {
 			return err
@@ -181,11 +181,11 @@ func updateSchedule(ctx context.Context, tx pgx.Tx, s *care.Schedule) error {
 	tag, err := tx.Exec(ctx,
 		`UPDATE care_schedules SET method = $2, notes = $3, repeat_unit = $4, repeat_every = $5, repeat_weekdays = $6,
 		repeat_month_by = $7, repeat_ends_on = $8, repeat_count = $9, start_on = $10, next_on = $11, postponed_to = $12, paused = $13,
-		updated_at = $14, dosing_water_litres = $15, dosing_mix_ml = $16, repeat_season_end = $17 WHERE id = $1`,
+		updated_at = $14, dosing_water_litres = $15, dosing_mix_ml = $16, repeat_season_end = $17, postponements = $18 WHERE id = $1`,
 		s.ID(), p.Method.String(), p.Notes.String(), rep.Unit().String(), rep.Every(),
 		repeatWeekdaysArg(&rep, s.StartOn()), rep.MonthBy().String(), careDateArg(rep.EndsOn()), repeatCountArg(&rep),
 		s.StartOn().Time(), s.NextOn().Time(), careDateArg(s.PostponedTo()), s.Paused(), s.UpdatedAt(), dosingWaterArg(p.Dosing), dosingMixArg(p.Dosing),
-		rep.SeasonEnd().String(),
+		rep.SeasonEnd().String(), s.Postponements(),
 	)
 	if err != nil {
 		return err
@@ -260,7 +260,7 @@ func scanSchedule(row pgx.Row) (*care.Schedule, error) {
 		createdAt, updatedAt time.Time
 	)
 	err := row.Scan(&data.ID, &data.OwnerID, &method, &notes, &water, &mix, &unit, &every, &weekdays, &monthBy, &endsOn, &count, &seasonEnd, &startOn, &nextOn,
-		&postponedTo, &data.Paused, &remindedAt, &createdAt, &updatedAt, &data.SpeciesIDs, &productIDs, &doses, &caseID, &data.TreeIDs)
+		&postponedTo, &data.Paused, &data.Postponements, &remindedAt, &createdAt, &updatedAt, &data.SpeciesIDs, &productIDs, &doses, &caseID, &data.TreeIDs)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, care.ErrScheduleNotFound
 	}

@@ -7,17 +7,18 @@ import (
 )
 
 type ScheduleBuilder struct {
-	ID          *uuid.UUID
-	OwnerID     *uuid.UUID
-	ProductID   *uuid.UUID
-	SpeciesIDs  *[]uuid.UUID
-	Repeat      *care.Repeat
-	StartOn     *string
-	NextOn      *string
-	PostponedTo *string
-	Paused      *bool
-	CaseID      *uuid.UUID
-	TreeIDs     *[]uuid.UUID
+	ID            *uuid.UUID
+	OwnerID       *uuid.UUID
+	ProductID     *uuid.UUID
+	SpeciesIDs    *[]uuid.UUID
+	Repeat        *care.Repeat
+	StartOn       *string
+	NextOn        *string
+	PostponedTo   *string
+	Postponements *int
+	Paused        *bool
+	CaseID        *uuid.UUID
+	TreeIDs       *[]uuid.UUID
 }
 
 func (b ScheduleBuilder) Build() *care.Schedule {
@@ -38,16 +39,17 @@ func (b ScheduleBuilder) Build() *care.Schedule {
 			Method:   product.Spray,
 			Notes:    must(care.ParseNotes("In the evening, without wind.")),
 		},
-		SpeciesIDs:  setData([]uuid.UUID{uuid.MustParse("3a7b9c1d-2e4f-4a6b-8c0d-1e2f3a4b5c6d")}, b.SpeciesIDs),
-		Repeat:      setData(MustRepeat("week", 2), b.Repeat),
-		StartOn:     startOn,
-		NextOn:      nextOn,
-		PostponedTo: postponed,
-		Paused:      setData(false, b.Paused),
-		CaseID:      setData(uuid.Nil, b.CaseID),
-		TreeIDs:     setData([]uuid.UUID(nil), b.TreeIDs),
-		CreatedAt:   CreatedAt,
-		UpdatedAt:   CreatedAt,
+		SpeciesIDs:    setData([]uuid.UUID{uuid.MustParse("3a7b9c1d-2e4f-4a6b-8c0d-1e2f3a4b5c6d")}, b.SpeciesIDs),
+		Repeat:        setData(MustRepeat("week", 2), b.Repeat),
+		StartOn:       startOn,
+		NextOn:        nextOn,
+		PostponedTo:   postponed,
+		Postponements: setData(0, b.Postponements),
+		Paused:        setData(false, b.Paused),
+		CaseID:        setData(uuid.Nil, b.CaseID),
+		TreeIDs:       setData([]uuid.UUID(nil), b.TreeIDs),
+		CreatedAt:     CreatedAt,
+		UpdatedAt:     CreatedAt,
 	})
 }
 

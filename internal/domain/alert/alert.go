@@ -2,6 +2,7 @@ package alert
 
 import (
 	"cmp"
+	"errors"
 	"slices"
 
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/care"
@@ -11,6 +12,7 @@ import (
 const (
 	RemindersFailing Kind = "reminders_failing"
 	TaskDue          Kind = "task_due"
+	TaskPostponed    Kind = "task_postponed"
 	CaseQuiet        Kind = "case_quiet"
 	CaseIdle         Kind = "case_idle"
 	WireOn           Kind = "wire_on"
@@ -20,23 +22,33 @@ const (
 )
 
 const (
+	MinPostponements = 2
+	MaxPostponements = 20
+	MaxMonths        = 24
+	MaxDays          = 365
+)
+
+const (
 	Unreachable FailureReason = "unreachable"
 	Rejected    FailureReason = "rejected"
 )
 
-var order = []Kind{RemindersFailing, TaskDue, CaseQuiet, CaseIdle, WireOn, TreeForgotten, TreeNoPhoto, UsualWorks}
+var order = []Kind{RemindersFailing, TaskDue, TaskPostponed, CaseQuiet, CaseIdle, WireOn, TreeForgotten, TreeNoPhoto, UsualWorks}
+
+var ErrInvalidThresholds = errors.New("invalid alert thresholds")
 
 type Kind string
 
 type FailureReason string
 
 type Task struct {
-	ID    uuid.UUID
-	Work  bool
-	Memo  bool
-	Label string
-	Trees string
-	DueOn care.Date
+	ID            uuid.UUID
+	Work          bool
+	Memo          bool
+	Label         string
+	Trees         string
+	DueOn         care.Date
+	Postponements int
 }
 
 type Wiring struct {
@@ -85,6 +97,7 @@ type Facts struct {
 }
 
 type Thresholds struct {
+	Postponements     int
 	WireOnMonths      int
 	CaseQuietDays     int
 	TreeForgottenDays int
@@ -92,7 +105,16 @@ type Thresholds struct {
 }
 
 func DefaultThresholds() Thresholds {
-	return Thresholds{WireOnMonths: 3, CaseQuietDays: 14, TreeForgottenDays: 60, TreeNoPhotoMonths: 6}
+	return Thresholds{Postponements: 3, WireOnMonths: 3, CaseQuietDays: 14, TreeForgottenDays: 60, TreeNoPhotoMonths: 6}
+}
+
+func (t Thresholds) Validate() error {
+	within := func(value, highest int) bool { return value >= 1 && value <= highest }
+	if t.Postponements < MinPostponements || t.Postponements > MaxPostponements || !within(t.WireOnMonths, MaxMonths) || !within(t.CaseQuietDays, MaxDays) ||
+		!within(t.TreeForgottenDays, MaxDays) || !within(t.TreeNoPhotoMonths, MaxMonths) {
+		return ErrInvalidThresholds
+	}
+	return nil
 }
 
 type Alert struct {
@@ -115,11 +137,7 @@ func Find(f *Facts, today care.Date, th Thresholds) []Alert {
 	for _, r := range f.Failures {
 		out = append(out, Alert{Kind: RemindersFailing, SubjectID: r.OwnerID, Name: string(r.Reason), Since: r.Since})
 	}
-	for _, t := range f.Tasks {
-		if !t.DueOn.After(today) {
-			out = append(out, Alert{Kind: TaskDue, SubjectID: t.ID, Work: t.Work, Memo: t.Memo, Name: t.Label, Detail: t.Trees, Since: t.DueOn})
-		}
-	}
+	out = append(out, tasks(f.Tasks, today, th.Postponements)...)
 	for _, c := range f.Cases {
 		if reached(c.LastNews.AddDays(th.CaseQuietDays), today) {
 			out = append(out, Alert{Kind: CaseQuiet, SubjectID: c.ID, Name: c.Name, Detail: c.Trees, Since: c.LastNews})
@@ -148,6 +166,24 @@ func Find(f *Facts, today care.Date, th Thresholds) []Alert {
 		}
 		return a.Since.Time().Compare(b.Since.Time())
 	})
+	return out
+}
+
+func tasks(tasks []Task, today care.Date, postponements int) []Alert {
+	var out []Alert
+	for _, t := range tasks {
+		a := Alert{Kind: TaskDue, SubjectID: t.ID, Work: t.Work, Memo: t.Memo, Name: t.Label, Detail: t.Trees, Since: t.DueOn}
+		if t.Postponements >= postponements {
+			a.Count = t.Postponements
+		}
+		if t.DueOn.After(today) {
+			if a.Count == 0 {
+				continue
+			}
+			a.Kind = TaskPostponed
+		}
+		out = append(out, a)
+	}
 	return out
 }
 

@@ -310,3 +310,35 @@ func TestMemo_ReminderSlot(t *testing.T) {
 		})
 	}
 }
+
+func TestMemo_Postponements(t *testing.T) {
+	t.Parallel()
+	month := fixtures.MustRepeat("month", 1)
+	tests := []struct {
+		name     string
+		change   func(m *memo.Memo) error
+		expected int
+	}{
+		{name: "postponed to a later day", change: func(m *memo.Memo) error { return m.Postpone(date("2026-12-08"), today, now) }, expected: 3},
+		{name: "postponed to the same day", change: func(m *memo.Memo) error { return m.Postpone(date("2026-12-07"), today, now) }, expected: 2},
+		{name: "done", change: func(m *memo.Memo) error { _, _, err := m.Do(uuid.New(), today, today, now); return err }},
+		{name: "edited with the same date", change: func(m *memo.Memo) error {
+			return m.Update(new(m.Details()), nil, month, date("2026-12-07"), today, now)
+		}, expected: 2},
+		{name: "edited with another date", change: func(m *memo.Memo) error {
+			return m.Update(new(m.Details()), nil, month, date("2026-12-20"), today, now)
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(`Given a reminder postponed twice that is `+tt.name+`,
+		when its postponements are read,
+		then only a later day adds one and a new occurrence or date starts again`, func(t *testing.T) {
+			t.Parallel()
+			m := fixtures.MemoBuilder{Repeat: &month, StartOn: new("2026-12-01"), PostponedTo: new("2026-12-07"), Postponements: new(2)}.Build()
+
+			require.NoError(t, tt.change(m))
+
+			require.Equal(t, tt.expected, m.Postponements())
+		})
+	}
+}

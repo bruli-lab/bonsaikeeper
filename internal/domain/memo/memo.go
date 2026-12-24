@@ -31,18 +31,19 @@ type Details struct {
 }
 
 type Data struct {
-	ID          uuid.UUID
-	OwnerID     uuid.UUID
-	Details     Details
-	TreeIDs     []uuid.UUID
-	CaseID      uuid.UUID
-	Repeat      care.Repeat
-	StartOn     care.Date
-	NextOn      care.Date
-	PostponedTo care.Date
-	RemindedAt  time.Time
-	CreatedAt   time.Time
-	UpdatedAt   time.Time
+	ID            uuid.UUID
+	OwnerID       uuid.UUID
+	Details       Details
+	TreeIDs       []uuid.UUID
+	CaseID        uuid.UUID
+	Repeat        care.Repeat
+	StartOn       care.Date
+	NextOn        care.Date
+	PostponedTo   care.Date
+	Postponements int
+	RemindedAt    time.Time
+	CreatedAt     time.Time
+	UpdatedAt     time.Time
 }
 
 type Memo struct{ data Data }
@@ -91,6 +92,8 @@ func (m *Memo) NextOn() care.Date { return m.data.NextOn }
 
 func (m *Memo) PostponedTo() care.Date { return m.data.PostponedTo }
 
+func (m *Memo) Postponements() int { return m.data.Postponements }
+
 func (m *Memo) RemindedAt() time.Time { return m.data.RemindedAt }
 
 func (m *Memo) CreatedAt() time.Time { return m.data.CreatedAt }
@@ -119,7 +122,7 @@ func (m *Memo) Update(details *Details, treeIDs []uuid.UUID, repeat care.Repeat,
 		return err
 	}
 	if keep {
-		m.data.NextOn, m.data.PostponedTo = previous.NextOn, previous.PostponedTo
+		m.data.NextOn, m.data.PostponedTo, m.data.Postponements = previous.NextOn, previous.PostponedTo, previous.Postponements
 	}
 	return nil
 }
@@ -127,6 +130,9 @@ func (m *Memo) Update(details *Details, treeIDs []uuid.UUID, repeat care.Repeat,
 func (m *Memo) Postpone(to, today care.Date, now time.Time) error {
 	if to.IsZero() || to.Before(today) {
 		return ErrInvalidDueOn
+	}
+	if to.After(m.DueOn()) {
+		m.data.Postponements++
 	}
 	m.data.PostponedTo = to
 	if to == m.data.NextOn {
@@ -153,7 +159,7 @@ func (m *Memo) Do(doneID uuid.UUID, doneOn, today care.Date, now time.Time) (*Do
 	if !ok {
 		return done, true, nil
 	}
-	m.data.NextOn, m.data.PostponedTo = next, care.Date{}
+	m.data.NextOn, m.data.PostponedTo, m.data.Postponements = next, care.Date{}, 0
 	return done, false, nil
 }
 
@@ -208,7 +214,7 @@ func (m *Memo) set(details *Details, treeIDs []uuid.UUID, repeat care.Repeat, on
 		trees = nil
 	}
 	m.data.Details, m.data.TreeIDs, m.data.Repeat = *details, trees, repeat
-	m.data.StartOn, m.data.NextOn, m.data.PostponedTo = on, on, care.Date{}
+	m.data.StartOn, m.data.NextOn, m.data.PostponedTo, m.data.Postponements = on, on, care.Date{}, 0
 	m.data.UpdatedAt = now
 	return nil
 }

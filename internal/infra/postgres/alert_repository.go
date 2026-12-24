@@ -23,17 +23,17 @@ const (
 			(SELECT string_agg(t.name, ', ' ORDER BY t.name) FROM care_schedule_trees st JOIN trees t ON t.id = st.tree_id WHERE st.schedule_id = s.id),
 			(SELECT string_agg(CASE WHEN $3 = 'en' THEN sp.name_en ELSE sp.name_ca END, ', ' ORDER BY 1)
 				FROM care_schedule_species ss JOIN species sp ON sp.id = ss.species_id WHERE ss.schedule_id = s.id),
-			'')
+			''), s.postponements
 		FROM care_schedules s
-		WHERE s.owner_id = $1 AND NOT s.paused AND COALESCE(s.postponed_to, s.next_on) <= $2`
+		WHERE s.owner_id = $1 AND NOT s.paused AND (COALESCE(s.postponed_to, s.next_on) <= $2 OR s.postponements > 0)`
 	alertWorkTasks = `SELECT p.id, p.due_on, p.kind,
 		COALESCE((SELECT string_agg(t.name, ', ' ORDER BY t.name) FROM planned_work_trees pt JOIN trees t ON t.id = pt.tree_id AND t.deleted_at IS NULL
-			WHERE pt.planned_work_id = p.id AND NOT pt.done), '')
-		FROM planned_works p WHERE p.owner_id = $1 AND p.due_on <= $2`
+			WHERE pt.planned_work_id = p.id AND NOT pt.done), ''), p.postponements
+		FROM planned_works p WHERE p.owner_id = $1 AND (p.due_on <= $2 OR p.postponements > 0)`
 	alertMemoTasks = `SELECT m.id, COALESCE(m.postponed_to, m.next_on), m.title,
 		COALESCE((SELECT string_agg(t.name, ', ' ORDER BY t.name) FROM memo_trees mt JOIN trees t ON t.id = mt.tree_id AND t.deleted_at IS NULL
-			WHERE mt.memo_id = m.id), '')
-		FROM memos m WHERE m.owner_id = $1 AND COALESCE(m.postponed_to, m.next_on) <= $2`
+			WHERE mt.memo_id = m.id), ''), m.postponements
+		FROM memos m WHERE m.owner_id = $1 AND (COALESCE(m.postponed_to, m.next_on) <= $2 OR m.postponements > 0)`
 	alertWirings = `SELECT t.id, t.name, w.on
 		FROM trees t
 		JOIN LATERAL (SELECT max(done_on) AS on FROM tree_works WHERE tree_id = t.id AND kind = 'wiring_on') w ON w.on IS NOT NULL
@@ -134,7 +134,7 @@ func scanScheduleTask(row pgx.CollectableRow) (alert.Task, error) {
 		t   alert.Task
 		due time.Time
 	)
-	err := row.Scan(&t.ID, &due, &t.Label, &t.Trees)
+	err := row.Scan(&t.ID, &due, &t.Label, &t.Trees, &t.Postponements)
 	t.DueOn = care.DateOf(due)
 	return t, err
 }
@@ -144,7 +144,7 @@ func scanWorkTask(row pgx.CollectableRow) (alert.Task, error) {
 		t   alert.Task
 		due time.Time
 	)
-	err := row.Scan(&t.ID, &due, &t.Label, &t.Trees)
+	err := row.Scan(&t.ID, &due, &t.Label, &t.Trees, &t.Postponements)
 	t.DueOn, t.Work = care.DateOf(due), true
 	return t, err
 }
@@ -154,7 +154,7 @@ func scanMemoTask(row pgx.CollectableRow) (alert.Task, error) {
 		t   alert.Task
 		due time.Time
 	)
-	err := row.Scan(&t.ID, &due, &t.Label, &t.Trees)
+	err := row.Scan(&t.ID, &due, &t.Label, &t.Trees, &t.Postponements)
 	t.DueOn, t.Memo = care.DateOf(due), true
 	return t, err
 }

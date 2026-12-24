@@ -56,6 +56,20 @@
             <button type="submit" class="btn btn-success">{{.T "profile.save_dosing"}}</button>
         </form>
     </section>
+    <section class="bk-panel" id="alerts">
+        <h2>{{.T "profile.alerts"}}</h2>
+        {{template "alert" $d.AlertsError}}
+        <p class="form-text">{{.T "profile.alerts_intro"}}</p>
+        <form method="post" action="/profile/alerts" class="bk-form" novalidate>
+            {{range $d.Thresholds}}
+            <div>
+                <label class="form-label" for="{{.Name}}">{{$.T (print "field.alerts." .Name)}}</label>
+                <input type="number" class="form-control" id="{{.Name}}" name="{{.Name}}" value="{{.Value}}" min="{{.Min}}" max="{{.Max}}" step="1" inputmode="numeric" required>
+            </div>
+            {{end}}
+            <button type="submit" class="btn btn-success">{{.T "profile.save_alerts"}}</button>
+        </form>
+    </section>
     <section class="bk-panel">
         <h2>{{.T "profile.password"}}</h2>
         {{template "alert" $d.PasswordError}}

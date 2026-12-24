@@ -3,6 +3,7 @@ package user
 import (
 	"time"
 
+	"github.com/bruli-lab/bonsaiKeeper/internal/domain/alert"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/care"
 	"github.com/google/uuid"
 )
@@ -16,6 +17,7 @@ type User struct {
 	passwordHash string
 	reminders    Reminders
 	dosing       care.Dosing
+	thresholds   alert.Thresholds
 	createdAt    time.Time
 	updatedAt    time.Time
 }
@@ -29,14 +31,14 @@ func New(id uuid.UUID, email Email, name Name, timezone Timezone, role Role, pas
 	}
 	return &User{
 		id: id, email: email, name: name, timezone: timezone, role: role, passwordHash: passwordHash, reminders: DefaultReminders(), dosing: care.DefaultDosing(),
-		createdAt: now, updatedAt: now,
+		thresholds: alert.DefaultThresholds(), createdAt: now, updatedAt: now,
 	}, nil
 }
 
 func Restore(id uuid.UUID, email Email, name Name, timezone Timezone, role Role, passwordHash string, createdAt, updatedAt time.Time) *User {
 	return &User{
 		id: id, email: email, name: name, timezone: timezone, role: role, passwordHash: passwordHash, reminders: DefaultReminders(),
-		dosing: care.DefaultDosing(), createdAt: createdAt, updatedAt: updatedAt,
+		dosing: care.DefaultDosing(), thresholds: alert.DefaultThresholds(), createdAt: createdAt, updatedAt: updatedAt,
 	}
 }
 
@@ -117,6 +119,23 @@ func (u *User) SetDosing(d care.Dosing, now time.Time) error {
 		return care.ErrInvalidDosing
 	}
 	u.dosing = d
+	u.updatedAt = now
+	return nil
+}
+
+func (u *User) AlertThresholds() alert.Thresholds {
+	return u.thresholds
+}
+
+func (u *User) RestoreAlertThresholds(t alert.Thresholds) {
+	u.thresholds = t
+}
+
+func (u *User) SetAlertThresholds(t alert.Thresholds, now time.Time) error {
+	if err := t.Validate(); err != nil {
+		return err
+	}
+	u.thresholds = t
 	u.updatedAt = now
 	return nil
 }

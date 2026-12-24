@@ -108,6 +108,7 @@ func TestPlannedWorkRepository(t *testing.T) {
 		found, err = planned.FindByID(t.Context(), transplant.ID())
 		require.NoError(t, err)
 		require.Equal(t, "2027-03-20", found.DueOn().String())
+		require.Equal(t, 1, found.Postponements())
 
 		doneOn := fixtures.WorkDetailsBuilder{On: new("2026-12-01")}.Build().On
 		done, err := found.Do([]uuid.UUID{w.bigJuniper.ID()}, uuid.New, doneOn, doneOn, fixtures.CreatedAt)

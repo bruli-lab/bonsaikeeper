@@ -46,11 +46,11 @@ type foundAlerts struct {
 }
 
 func (r *alertReader) find(ctx context.Context, ownerID uuid.UUID, at time.Time, locale string) (*foundAlerts, error) {
-	now, err := ownerNow(ctx, r.users, ownerID, at)
+	owner, err := r.users.FindByID(ctx, ownerID)
 	if err != nil {
 		return nil, err
 	}
-	today := care.DateOf(now)
+	today := care.DateOf(at.In(owner.Timezone().Location()))
 	facts, err := r.facts.Facts(ctx, ownerID, today, locale)
 	if err != nil {
 		return nil, err
@@ -63,7 +63,7 @@ func (r *alertReader) find(ctx context.Context, ownerID uuid.UUID, at time.Time,
 	for _, fp := range dismissed {
 		hidden[fp] = true
 	}
-	return &foundAlerts{today: today, all: alert.Find(facts, today, alert.DefaultThresholds()), hidden: hidden, ownerID: ownerID}, nil
+	return &foundAlerts{today: today, all: alert.Find(facts, today, owner.AlertThresholds()), hidden: hidden, ownerID: ownerID}, nil
 }
 
 func (f *foundAlerts) active() int {

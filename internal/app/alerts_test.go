@@ -9,6 +9,7 @@ import (
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/alert"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/care"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/user"
+	"github.com/bruli-lab/bonsaiKeeper/internal/fixtures"
 	"github.com/bruli-lab/go-core/cqs"
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
@@ -214,4 +215,36 @@ func TestRestoreAlert_Handle(t *testing.T) {
 			require.Equal(t, taskPrint, deps.dismissed.DeleteCalls()[0].Fingerprint)
 		})
 	}
+}
+
+func TestListAlerts_Thresholds(t *testing.T) {
+	t.Parallel()
+	t.Run(`Given an owner with their own thresholds and a task postponed twice to next week,
+	when Handle method is called,
+	then the alerts follow the thresholds of the owner`, func(t *testing.T) {
+		t.Parallel()
+		deps := newAlertDeps(&alertErrs{})
+		thresholds := alert.Thresholds{Postponements: 2, WireOnMonths: 12, CaseQuietDays: 14, TreeForgottenDays: 60, TreeNoPhotoMonths: 6}
+		deps.users.FindByIDFunc = func(_ context.Context, id uuid.UUID) (*user.User, error) {
+			return fixtures.UserBuilder{ID: &id, Thresholds: &thresholds}.Build(), nil
+		}
+		due, err := care.ParseDate("2026-12-08")
+		require.NoError(t, err)
+		wired, err := care.ParseDate("2026-08-01")
+		require.NoError(t, err)
+		deps.facts.FactsFunc = func(context.Context, uuid.UUID, care.Date, string) (*alert.Facts, error) {
+			return &alert.Facts{
+				Tasks:   []alert.Task{{ID: dueTask, Label: "Duaxo", DueOn: due, Postponements: 2}},
+				Wirings: []alert.Wiring{{TreeID: wiredTree, Tree: "Ullastre", On: wired}},
+			}, nil
+		}
+
+		result, err := app.NewListAlerts(deps.users, deps.facts, deps.dismissed, tracer()).Handle(t.Context(), app.ListAlertsQuery{OwnerID: careOwnerID, At: now})
+
+		require.NoError(t, err)
+		require.Equal(t, app.AlertsView{Today: "2026-12-01", Active: []app.AlertView{{
+			Kind: "task_postponed", Fingerprint: "task_postponed:" + dueTask.String() + ":2026-12-08", SubjectID: dueTask, Name: "Duaxo", Count: 2,
+			Since: "2026-12-08", Days: -7,
+		}}}, result)
+	})
 }

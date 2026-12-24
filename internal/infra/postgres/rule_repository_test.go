@@ -196,7 +196,7 @@ func TestRulesMigration(t *testing.T) {
 	then the admin gets the nine rules, the missing product is written in the notes and undoing it leaves nothing`, func(t *testing.T) {
 		t.Parallel()
 		runner, pool := start(t)
-		admin, member := addUsers(t, pool)
+		admin, member := addUsersBefore(t, pool)
 		_, err := pool.Exec(t.Context(), "UPDATE products SET name = 'Difenoconazol' WHERE name = 'Duaxo'")
 		require.NoError(t, err)
 

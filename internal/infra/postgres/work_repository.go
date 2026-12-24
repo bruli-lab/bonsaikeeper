@@ -23,7 +23,8 @@ const (
 	workColumns    = "id, owner_id, tree_id, kind, done_on, notes, created_at, updated_at, case_id"
 	plannedColumns = `p.id, p.owner_id, ARRAY(SELECT tree_id FROM planned_work_trees WHERE planned_work_id = p.id ORDER BY tree_id),
 		p.kind, p.due_on, p.notes, p.created_at, p.updated_at, p.case_id, p.reminded_at,
-		ARRAY(SELECT tree_id FROM planned_work_trees WHERE planned_work_id = p.id AND done ORDER BY tree_id), p.yearly_on, p.template_id`
+		ARRAY(SELECT tree_id FROM planned_work_trees WHERE planned_work_id = p.id AND done ORDER BY tree_id), p.yearly_on, p.template_id,
+		p.postponements`
 )
 
 type WorkRepository struct {
@@ -180,10 +181,11 @@ func (r *PlannedWorkRepository) Add(ctx context.Context, p *work.Planned) error 
 	defer span.End()
 	d := p.Details()
 	err := pgx.BeginFunc(ctx, r.pool, func(tx pgx.Tx) error {
-		_, err := tx.Exec(ctx, `INSERT INTO planned_works (id, owner_id, kind, due_on, notes, created_at, updated_at, case_id, yearly_on, template_id)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+		_, err := tx.Exec(ctx, `INSERT INTO planned_works (id, owner_id, kind, due_on, notes, created_at, updated_at, case_id, yearly_on, template_id,
+			postponements)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
 			p.ID(), p.OwnerID(), d.Kind.String(), d.On.Time(), d.Notes.String(), p.CreatedAt(), p.UpdatedAt(), nullableID(p.CaseID()),
-			nullableDate(p.Yearly()), nullableID(p.TemplateID()))
+			nullableDate(p.Yearly()), nullableID(p.TemplateID()), p.Postponements())
 		if err != nil {
 			return workWriteError(err)
 		}
@@ -245,8 +247,8 @@ func (r *PlannedWorkRepository) Complete(ctx context.Context, p *work.Planned, w
 
 func updatePlanned(ctx context.Context, tx pgx.Tx, p *work.Planned) error {
 	d := p.Details()
-	tag, err := tx.Exec(ctx, "UPDATE planned_works SET kind = $2, due_on = $3, notes = $4, updated_at = $5, yearly_on = $6 WHERE id = $1",
-		p.ID(), d.Kind.String(), d.On.Time(), d.Notes.String(), p.UpdatedAt(), nullableDate(p.Yearly()))
+	tag, err := tx.Exec(ctx, "UPDATE planned_works SET kind = $2, due_on = $3, notes = $4, updated_at = $5, yearly_on = $6, postponements = $7 WHERE id = $1",
+		p.ID(), d.Kind.String(), d.On.Time(), d.Notes.String(), p.UpdatedAt(), nullableDate(p.Yearly()), p.Postponements())
 	if err != nil {
 		return workWriteError(err)
 	}
@@ -360,18 +362,19 @@ func scanWork(row pgx.Row) (*work.Work, error) {
 
 func scanPlanned(row pgx.Row) (*work.Planned, error) {
 	var (
-		trees, done []uuid.UUID
-		remindedAt  *time.Time
-		yearlyOn    *time.Time
-		templateID  *uuid.UUID
+		trees, done   []uuid.UUID
+		remindedAt    *time.Time
+		yearlyOn      *time.Time
+		templateID    *uuid.UUID
+		postponements int
 	)
-	d, err := scanWorkData(row, work.ErrPlannedNotFound, &trees, &remindedAt, &done, &yearlyOn, &templateID)
+	d, err := scanWorkData(row, work.ErrPlannedNotFound, &trees, &remindedAt, &done, &yearlyOn, &templateID, &postponements)
 	if err != nil {
 		return nil, err
 	}
 	data := work.PlannedData{
 		ID: d.ID, OwnerID: d.OwnerID, TreeIDs: trees, DoneTreeIDs: done, CaseID: d.CaseID, Details: d.Details,
-		CreatedAt: d.CreatedAt, UpdatedAt: d.UpdatedAt,
+		CreatedAt: d.CreatedAt, UpdatedAt: d.UpdatedAt, Postponements: postponements,
 	}
 	if remindedAt != nil {
 		data.RemindedAt = *remindedAt

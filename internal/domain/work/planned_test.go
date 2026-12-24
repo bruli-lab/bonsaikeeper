@@ -4,6 +4,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/bruli-lab/bonsaiKeeper/internal/domain/care"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/work"
 	"github.com/bruli-lab/bonsaiKeeper/internal/fixtures"
 	"github.com/google/uuid"
@@ -341,6 +342,55 @@ func TestPlanned_ReminderSlot(t *testing.T) {
 			require.Equal(t, tt.expectedDue, due)
 			require.True(t, tt.expectedSlot.Equal(slot), slot)
 			require.True(t, tt.remindedAt.Equal(p.RemindedAt()))
+		})
+	}
+}
+
+func TestPlanned_Postponements(t *testing.T) {
+	t.Parallel()
+	pine, olive := uuid.MustParse("5d1e3f5a-7b9c-4d1e-8f2a-4b6c8d0e2f4a"), uuid.MustParse("5d1e3f5a-7b9c-4d1e-8f2a-4b6c8d0e2f4b")
+	first := date(t, "2026-12-01")
+	both := []uuid.UUID{pine, olive}
+	do := func(trees []uuid.UUID) func(p *work.Planned) error {
+		return func(p *work.Planned) error {
+			_, err := p.Do(trees, uuid.New, first, first, later)
+			return err
+		}
+	}
+	update := func(on care.Date) func(p *work.Planned) error {
+		return func(p *work.Planned) error {
+			details := p.Details()
+			details.On = on
+			return p.Update(&details, both, first, later)
+		}
+	}
+	postpone := func(to care.Date) func(p *work.Planned) error {
+		return func(p *work.Planned) error {
+			return p.Postpone(to, first, later)
+		}
+	}
+	tests := []struct {
+		name     string
+		change   func(p *work.Planned) error
+		expected int
+	}{
+		{name: "postponed to a later day", change: postpone(date(t, "2026-12-08")), expected: 3},
+		{name: "postponed to the same day", change: postpone(date(t, "2026-12-07")), expected: 2},
+		{name: "done for one tree", change: do([]uuid.UUID{pine}), expected: 2},
+		{name: "done for every tree of the year", change: do(nil)},
+		{name: "edited with the same date", change: update(date(t, "2026-12-07")), expected: 2},
+		{name: "edited with another date", change: update(date(t, "2026-12-20"))},
+	}
+	for _, tt := range tests {
+		t.Run(`Given a yearly planned work postponed twice that is `+tt.name+`,
+		when its postponements are read,
+		then only a later day adds one and a new year or date starts again`, func(t *testing.T) {
+			t.Parallel()
+			p := fixtures.PlannedWorkBuilder{TreeIDs: &both, Yearly: new("2026-12-01"), DueOn: new("2026-12-07"), Postponements: new(2)}.Build()
+
+			require.NoError(t, tt.change(p))
+
+			require.Equal(t, tt.expected, p.Postponements())
 		})
 	}
 }

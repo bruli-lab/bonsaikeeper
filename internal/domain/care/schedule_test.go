@@ -578,3 +578,38 @@ func TestSchedule_ReplaceableOn(t *testing.T) {
 		})
 	}
 }
+
+func TestSchedule_Postponements(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, time.December, 3, 10, 0, 0, 0, time.UTC)
+	fortnight := fixtures.MustRepeat("week", 2)
+	tests := []struct {
+		name     string
+		change   func(s *care.Schedule) error
+		expected int
+	}{
+		{name: "postponed to a later day", change: func(s *care.Schedule) error { return s.Postpone(day("2026-12-08"), now) }, expected: 3},
+		{name: "postponed to the same day", change: func(s *care.Schedule) error { return s.Postpone(day("2026-12-07"), now) }, expected: 2},
+		{name: "brought forward", change: func(s *care.Schedule) error { return s.Postpone(day("2026-12-05"), now) }, expected: 2},
+		{name: "done", change: func(s *care.Schedule) error { _, err := s.Do(day("2026-12-07"), now); return err }},
+		{name: "skipped", change: func(s *care.Schedule) error { _, err := s.Skip(day("2026-12-03"), now); return err }},
+		{name: "edited with the same date", change: func(s *care.Schedule) error {
+			return s.Update(new(s.Plan()), s.SpeciesIDs(), fortnight, day("2026-12-07"), now)
+		}, expected: 2},
+		{name: "edited with another date", change: func(s *care.Schedule) error {
+			return s.Update(new(s.Plan()), s.SpeciesIDs(), fortnight, day("2026-12-20"), now)
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(`Given a schedule postponed twice that is `+tt.name+`,
+		when its postponements are read,
+		then only a later day adds one and a new occurrence or date starts again`, func(t *testing.T) {
+			t.Parallel()
+			s := fixtures.ScheduleBuilder{PostponedTo: new("2026-12-07"), Postponements: new(2)}.Build()
+
+			require.NoError(t, tt.change(s))
+
+			require.Equal(t, tt.expected, s.Postponements())
+		})
+	}
+}

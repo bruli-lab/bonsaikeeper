@@ -88,6 +88,54 @@ func TestAlertRepository_Facts(t *testing.T) {
 	})
 }
 
+func TestAlertRepository_PostponedTasks(t *testing.T) {
+	t.Parallel()
+	t.Run(`Given tasks for next week, some of them postponed, and a paused one,
+	when the alert facts are read,
+	then the postponed ones come back with their postponements and the others do not`, func(t *testing.T) {
+		t.Parallel()
+		w := newCareWorld(t)
+		schedules := postgres.NewScheduleRepository(w.pool, tracer())
+		planned := postgres.NewPlannedWorkRepository(w.pool, tracer())
+		memos := postgres.NewMemoRepository(w.pool, tracer())
+		addSchedule := func(postponements int, paused bool) uuid.UUID {
+			s := fixtures.ScheduleBuilder{
+				ID: new(uuid.New()), OwnerID: &w.owner, ProductID: new(w.calcium.ID()), SpeciesIDs: new([]uuid.UUID{w.olive}), NextOn: new("2026-12-11"),
+				Postponements: &postponements, Paused: &paused,
+			}.Build()
+			require.NoError(t, schedules.Add(t.Context(), s))
+			return s.ID()
+		}
+		addPlanned := func(postponements int) uuid.UUID {
+			p := fixtures.PlannedWorkBuilder{
+				ID: new(uuid.New()), OwnerID: &w.owner, TreeID: new(w.olive1.ID()), DueOn: new("2026-12-11"), Postponements: &postponements,
+			}.Build()
+			require.NoError(t, planned.Add(t.Context(), p))
+			return p.ID()
+		}
+		addMemo := func(postponements int) uuid.UUID {
+			m := fixtures.MemoBuilder{ID: new(uuid.New()), OwnerID: &w.owner, StartOn: new("2026-12-11"), Postponements: &postponements}.Build()
+			require.NoError(t, memos.Add(t.Context(), m))
+			return m.ID()
+		}
+		addSchedule(0, false)
+		addSchedule(3, true)
+		addPlanned(0)
+		addMemo(0)
+		expected := map[uuid.UUID]int{addSchedule(3, false): 3, addPlanned(4): 4, addMemo(5): 5}
+
+		facts, err := postgres.NewAlertRepository(w.pool, tracer()).Facts(t.Context(), w.owner, date(t, "2026-12-04"), "ca")
+
+		require.NoError(t, err)
+		found := make(map[uuid.UUID]int, len(facts.Tasks))
+		for _, task := range facts.Tasks {
+			require.Equal(t, "2026-12-11", task.DueOn.String())
+			found[task.ID] = task.Postponements
+		}
+		require.Equal(t, expected, found)
+	})
+}
+
 func date(t *testing.T, value string) care.Date {
 	t.Helper()
 	d, err := care.ParseDate(value)

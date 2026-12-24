@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/bruli-lab/bonsaiKeeper/internal/domain/alert"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/care"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/user"
 	"github.com/bruli-lab/bonsaiKeeper/internal/fixtures"
@@ -61,6 +62,14 @@ func TestUserRepository(t *testing.T) {
 		byID, err = repo.FindByID(t.Context(), u.ID())
 		require.NoError(t, err)
 		require.Equal(t, dosing, byID.Dosing())
+		require.Equal(t, alert.DefaultThresholds(), byID.AlertThresholds())
+
+		thresholds := alert.Thresholds{Postponements: 5, WireOnMonths: 4, CaseQuietDays: 21, TreeForgottenDays: 90, TreeNoPhotoMonths: 12}
+		require.NoError(t, u.SetAlertThresholds(thresholds, u.CreatedAt().Add(4*time.Hour)))
+		require.NoError(t, repo.Update(t.Context(), u))
+		byID, err = repo.FindByID(t.Context(), u.ID())
+		require.NoError(t, err)
+		require.Equal(t, thresholds, byID.AlertThresholds())
 	})
 
 	t.Run(`Given an existing user,

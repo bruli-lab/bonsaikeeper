@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/bruli-lab/bonsaiKeeper/internal/domain/alert"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/care"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/user"
 	"github.com/google/uuid"
@@ -20,8 +21,9 @@ import (
 const (
 	uniqueViolation = "23505"
 	userColumns     = "id, email, display_name, timezone, role, password_hash, created_at, updated_at, ntfy_topic, reminder_at, reminder_locale, " +
-		"dosing_water_litres, dosing_mix_ml"
-	insertUser = "INSERT INTO users (" + userColumns + ") VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)"
+		"dosing_water_litres, dosing_mix_ml, alert_postponements, alert_wire_on_months, alert_case_quiet_days, alert_tree_forgotten_days, " +
+		"alert_tree_no_photo_months"
+	insertUser = "INSERT INTO users (" + userColumns + ") VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)"
 )
 
 type UserRepository struct {
@@ -105,11 +107,14 @@ func (r *UserRepository) AddFirst(ctx context.Context, u *user.User) error {
 func (r *UserRepository) Update(ctx context.Context, u *user.User) error {
 	ctx, span := r.tracer.Start(ctx, "UserRepository.Update", trace.WithAttributes(attribute.String("user.id", u.ID().String())))
 	defer span.End()
+	th := u.AlertThresholds()
 	tag, err := r.pool.Exec(ctx,
 		`UPDATE users SET display_name = $2, timezone = $3, password_hash = $4, updated_at = $5, ntfy_topic = $6, reminder_at = $7,
-		reminder_locale = $8, dosing_water_litres = $9, dosing_mix_ml = $10 WHERE id = $1`,
+		reminder_locale = $8, dosing_water_litres = $9, dosing_mix_ml = $10, alert_postponements = $11, alert_wire_on_months = $12, alert_case_quiet_days = $13,
+		alert_tree_forgotten_days = $14, alert_tree_no_photo_months = $15 WHERE id = $1`,
 		u.ID(), u.Name().String(), u.Timezone().String(), u.PasswordHash(), u.UpdatedAt(),
 		u.Reminders().Topic(), u.Reminders().At().String(), u.Reminders().Locale(), u.Dosing().WaterLitres(), u.Dosing().MixMl(),
+		th.Postponements, th.WireOnMonths, th.CaseQuietDays, th.TreeForgottenDays, th.TreeNoPhotoMonths,
 	)
 	if err != nil {
 		return recordError(span, fmt.Errorf("failed to update user: %w", err))
@@ -122,9 +127,11 @@ func (r *UserRepository) Update(ctx context.Context, u *user.User) error {
 }
 
 func userArgs(u *user.User) []any {
+	th := u.AlertThresholds()
 	return []any{
 		u.ID(), u.Email().String(), u.Name().String(), u.Timezone().String(), u.Role().String(), u.PasswordHash(), u.CreatedAt(), u.UpdatedAt(),
 		u.Reminders().Topic(), u.Reminders().At().String(), u.Reminders().Locale(), u.Dosing().WaterLitres(), u.Dosing().MixMl(),
+		th.Postponements, th.WireOnMonths, th.CaseQuietDays, th.TreeForgottenDays, th.TreeNoPhotoMonths,
 	}
 }
 
@@ -143,8 +150,10 @@ func scanUser(row pgx.Row) (*user.User, error) {
 		topic, reminderAt, locale                 string
 		createdAt, updatedAt                      time.Time
 		water, mix                                float64
+		th                                        alert.Thresholds
 	)
-	err := row.Scan(&id, &email, &name, &timezone, &role, &passwordHash, &createdAt, &updatedAt, &topic, &reminderAt, &locale, &water, &mix)
+	err := row.Scan(&id, &email, &name, &timezone, &role, &passwordHash, &createdAt, &updatedAt, &topic, &reminderAt, &locale, &water, &mix,
+		&th.Postponements, &th.WireOnMonths, &th.CaseQuietDays, &th.TreeForgottenDays, &th.TreeNoPhotoMonths)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, user.ErrNotFound
 	}
@@ -182,5 +191,6 @@ func scanUser(row pgx.Row) (*user.User, error) {
 	u := user.Restore(id, parsedEmail, parsedName, parsedTimezone, parsedRole, passwordHash, createdAt, updatedAt)
 	u.RestoreReminders(reminders)
 	u.RestoreDosing(dosing)
+	u.RestoreAlertThresholds(th)
 	return u, nil
 }

@@ -21,20 +21,21 @@ func (p *Plan) Recipe() (Recipe, bool) {
 }
 
 type ScheduleData struct {
-	ID          uuid.UUID
-	OwnerID     uuid.UUID
-	Plan        Plan
-	SpeciesIDs  []uuid.UUID
-	CaseID      uuid.UUID
-	TreeIDs     []uuid.UUID
-	Repeat      Repeat
-	StartOn     Date
-	NextOn      Date
-	PostponedTo Date
-	Paused      bool
-	RemindedAt  time.Time
-	CreatedAt   time.Time
-	UpdatedAt   time.Time
+	ID            uuid.UUID
+	OwnerID       uuid.UUID
+	Plan          Plan
+	SpeciesIDs    []uuid.UUID
+	CaseID        uuid.UUID
+	TreeIDs       []uuid.UUID
+	Repeat        Repeat
+	StartOn       Date
+	NextOn        Date
+	PostponedTo   Date
+	Postponements int
+	Paused        bool
+	RemindedAt    time.Time
+	CreatedAt     time.Time
+	UpdatedAt     time.Time
 }
 
 type Schedule struct {
@@ -106,6 +107,8 @@ func (s *Schedule) NextOn() Date { return s.data.NextOn }
 
 func (s *Schedule) PostponedTo() Date { return s.data.PostponedTo }
 
+func (s *Schedule) Postponements() int { return s.data.Postponements }
+
 func (s *Schedule) Paused() bool { return s.data.Paused }
 
 func (s *Schedule) RemindedAt() time.Time { return s.data.RemindedAt }
@@ -133,7 +136,7 @@ func (s *Schedule) Update(plan *Plan, speciesIDs []uuid.UUID, repeat Repeat, nex
 		return err
 	}
 	if keep {
-		s.data.NextOn, s.data.PostponedTo = previous.NextOn, previous.PostponedTo
+		s.data.NextOn, s.data.PostponedTo, s.data.Postponements = previous.NextOn, previous.PostponedTo, previous.Postponements
 	}
 	return nil
 }
@@ -166,7 +169,7 @@ func (s *Schedule) Do(doneOn Date, now time.Time) (bool, error) {
 	if !ok {
 		return true, nil
 	}
-	s.data.NextOn, s.data.PostponedTo = next, Date{}
+	s.data.NextOn, s.data.PostponedTo, s.data.Postponements = next, Date{}, 0
 	return false, nil
 }
 
@@ -210,6 +213,9 @@ func (s *Schedule) Postpone(to Date, now time.Time) error {
 	if to.IsZero() || to.Before(DateOf(now)) {
 		return ErrInvalidNextOn
 	}
+	if to.After(s.DueOn()) {
+		s.data.Postponements++
+	}
 	s.data.PostponedTo = to
 	if to == s.data.NextOn {
 		s.data.PostponedTo = Date{}
@@ -252,7 +258,7 @@ func (s *Schedule) set(plan *Plan, speciesIDs []uuid.UUID, repeat Repeat, nextOn
 	if !UsesDosing(plan.Method) {
 		s.data.Plan.Dosing = Dosing{}
 	}
-	s.data.StartOn, s.data.NextOn, s.data.PostponedTo = nextOn, nextOn, Date{}
+	s.data.StartOn, s.data.NextOn, s.data.PostponedTo, s.data.Postponements = nextOn, nextOn, Date{}, 0
 	s.data.UpdatedAt = now
 	return nil
 }

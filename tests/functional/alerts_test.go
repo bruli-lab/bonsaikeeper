@@ -69,3 +69,42 @@ func fingerprintOf(t *testing.T, body, prefix string) string {
 	value, _, _ := strings.Cut(after, `"`)
 	return prefix + value
 }
+
+func TestPostponedAlerts(t *testing.T) {
+	t.Parallel()
+	t.Run(`Given the owner with a reminder for today,
+	when it is postponed three times, the threshold is raised in the profile and lowered again, and the reminder is done,
+	then the alert follows the number of postponements and the threshold`, func(t *testing.T) {
+		t.Parallel()
+		app := harness.Start(t, &harness.Options{DatabaseURL: harness.NewDatabase(t, adminURL)})
+		owner := setUpOwner(t, app)
+		day := today(t)
+		date := func(days int) string { return day.AddDate(0, 0, days).Format(time.DateOnly) }
+		owner.Post(t, app.BaseURL+"/reminders/new", url.Values{"title": {"Comprar akadama"}, "next_on": {date(0)}, "repeat": {"once"}})
+		id := strings.Split(fingerprintOf(t, owner.Get(t, app.BaseURL+"/alerts").Body, "task_due:"), ":")[1]
+		postpone := func(days int) string {
+			return owner.Post(t, app.BaseURL+"/reminders/"+id+"/postpone", url.Values{"back": {"alerts"}, "to": {date(days)}}).Body
+		}
+		thresholds := func(postponements string) {
+			page := owner.Post(t, app.BaseURL+"/profile/alerts", url.Values{
+				"postponements": {postponements}, "wire_on_months": {"3"}, "case_quiet_days": {"14"}, "tree_forgotten_days": {"60"}, "tree_no_photo_months": {"6"},
+			})
+			require.Contains(t, page.Body, "S&#39;han desat els avisos.")
+			require.Contains(t, page.Body, `name="postponements" value="`+postponements+`"`)
+		}
+
+		require.NotContains(t, postpone(1), "Comprar akadama")
+		require.NotContains(t, postpone(2), "Comprar akadama")
+		body := postpone(3)
+		require.Contains(t, body, "Comprar akadama: ajornat 3 vegades, ara al "+day.AddDate(0, 0, 3).Format("02/01/2006"))
+		require.Contains(t, body, `<span class="bk-bell-count" aria-hidden="true">1</span>`)
+
+		thresholds("4")
+		require.NotContains(t, owner.Get(t, app.BaseURL+"/alerts").Body, "Comprar akadama")
+		thresholds("2")
+		require.Contains(t, owner.Get(t, app.BaseURL+"/alerts").Body, "Comprar akadama: ajornat 3 vegades")
+
+		page := owner.Post(t, app.BaseURL+"/reminders/"+id+"/done", url.Values{"back": {"alerts"}, "done_on": {date(0)}})
+		require.NotContains(t, page.Body, "Comprar akadama")
+	})
+}

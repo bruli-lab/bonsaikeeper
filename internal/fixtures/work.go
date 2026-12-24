@@ -50,17 +50,18 @@ func (b WorkBuilder) Build() *work.Work {
 }
 
 type PlannedWorkBuilder struct {
-	ID         *uuid.UUID
-	OwnerID    *uuid.UUID
-	TreeID     *uuid.UUID
-	TreeIDs    *[]uuid.UUID
-	CaseID     *uuid.UUID
-	Kind       *work.Kind
-	DueOn      *string
-	Notes      *string
-	Yearly     *string
-	DoneTrees  *[]uuid.UUID
-	TemplateID *uuid.UUID
+	ID            *uuid.UUID
+	OwnerID       *uuid.UUID
+	TreeID        *uuid.UUID
+	TreeIDs       *[]uuid.UUID
+	CaseID        *uuid.UUID
+	Kind          *work.Kind
+	DueOn         *string
+	Postponements *int
+	Notes         *string
+	Yearly        *string
+	DoneTrees     *[]uuid.UUID
+	TemplateID    *uuid.UUID
 }
 
 func (b PlannedWorkBuilder) Build() *work.Planned {
@@ -69,15 +70,16 @@ func (b PlannedWorkBuilder) Build() *work.Planned {
 		yearly = must(care.ParseDate(*b.Yearly))
 	}
 	return work.RestorePlanned(&work.PlannedData{
-		Yearly:      yearly,
-		DoneTreeIDs: setData(nil, b.DoneTrees),
-		TemplateID:  setData(uuid.Nil, b.TemplateID),
-		ID:          setData(DefaultPlannedWorkID, b.ID),
-		OwnerID:     setData(DefaultOwnerID, b.OwnerID),
-		TreeIDs:     setData([]uuid.UUID{setData(DefaultTreeID, b.TreeID)}, b.TreeIDs),
-		CaseID:      setData(uuid.Nil, b.CaseID),
-		Details:     WorkDetailsBuilder{Kind: new(setData(work.Transplant, b.Kind)), On: new(setData("2027-03-10", b.DueOn)), Notes: b.Notes}.Build(),
-		CreatedAt:   CreatedAt,
-		UpdatedAt:   CreatedAt,
+		Yearly:        yearly,
+		DoneTreeIDs:   setData(nil, b.DoneTrees),
+		TemplateID:    setData(uuid.Nil, b.TemplateID),
+		Postponements: setData(0, b.Postponements),
+		ID:            setData(DefaultPlannedWorkID, b.ID),
+		OwnerID:       setData(DefaultOwnerID, b.OwnerID),
+		TreeIDs:       setData([]uuid.UUID{setData(DefaultTreeID, b.TreeID)}, b.TreeIDs),
+		CaseID:        setData(uuid.Nil, b.CaseID),
+		Details:       WorkDetailsBuilder{Kind: new(setData(work.Transplant, b.Kind)), On: new(setData("2027-03-10", b.DueOn)), Notes: b.Notes}.Build(),
+		CreatedAt:     CreatedAt,
+		UpdatedAt:     CreatedAt,
 	})
 }

@@ -100,6 +100,7 @@ func NewHandler(opts *Options) (http.Handler, error) {
 	mux.Handle("POST /profile/password", a.requireUser(http.HandlerFunc(a.changePassword)))
 	mux.Handle("POST /profile/reminders", a.requireUser(http.HandlerFunc(a.updateReminders)))
 	mux.Handle("POST /profile/dosing", a.requireUser(http.HandlerFunc(a.updateDosing)))
+	mux.Handle("POST /profile/alerts", a.requireUser(http.HandlerFunc(a.updateAlertThresholds)))
 	mux.Handle("GET /species", a.requireUser(http.HandlerFunc(a.speciesPage)))
 	mux.Handle("GET /admin/species", a.requireAdmin(http.HandlerFunc(a.adminSpecies)))
 	mux.Handle("GET /admin/species/new", a.requireAdmin(http.HandlerFunc(a.newSpeciesForm)))

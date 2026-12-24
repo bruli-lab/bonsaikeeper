@@ -238,3 +238,48 @@ func TestHandler_AlertActions(t *testing.T) {
 		})
 	}
 }
+
+func TestHandler_PostponedAlerts(t *testing.T) {
+	t.Parallel()
+	t.Run(`Given a due task and a future one, both postponed too many times,
+	when the alerts page is requested,
+	then each one says how many times, and the future one offers to do it but not to postpone it again`, func(t *testing.T) {
+		t.Parallel()
+		e := newEnv(t, func(o *envOptions) {
+			o.alerts = app.AlertsView{Today: "2026-12-04", Active: []app.AlertView{
+				{Kind: "task_due", Fingerprint: "task_due:s", SubjectID: alertSchedule, Name: "Duaxo", Since: "2026-12-04", Count: 3},
+				{Kind: "task_postponed", Fingerprint: "task_postponed:p", SubjectID: alertPlan, Work: true, Name: "pinching", Since: "2026-12-08", Count: 4},
+			}}
+		})
+
+		resp := e.get(t, "/alerts", true)
+
+		require.Equal(t, http.StatusOK, resp.StatusCode)
+		require.Contains(t, resp.Body, `href="/schedules/`+alertSchedule.String()+`">Avui toca: Duaxo (ajornat 3 vegades)</a>`)
+		require.Contains(t, resp.Body, `href="/planned-works/`+alertPlan.String()+`">Pinçat: ajornat 4 vegades, ara al 08/12/2026. Ho fas o ho esborres?</a>`)
+		require.Contains(t, resp.Body, `action="/schedules/`+alertSchedule.String()+`/postpone"`)
+		require.Contains(t, resp.Body, `action="/planned-works/`+alertPlan.String()+`/done"`)
+		require.NotContains(t, resp.Body, `action="/planned-works/`+alertPlan.String()+`/postpone"`)
+	})
+}
+
+func TestHandler_AlertMemoMessages(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		saved, expected string
+	}{
+		{saved: "memo_done", expected: "Recordatori fet."},
+		{saved: "memo_postponed", expected: "Recordatori ajornat."},
+	}
+	for _, tt := range tests {
+		t.Run(`Given a reminder changed from the alerts with `+tt.saved+`,
+		when the alerts page is shown,
+		then it confirms it`, func(t *testing.T) {
+			t.Parallel()
+
+			resp := newEnv(t, nil).get(t, "/alerts?saved="+tt.saved, true)
+
+			require.Contains(t, resp.Body, tt.expected)
+		})
+	}
+}

@@ -62,6 +62,15 @@ func TestFind(t *testing.T) {
 			name: "a task due a week ago", facts: alert.Facts{Tasks: []alert.Task{{ID: subject, DueOn: date("2026-11-27")}}},
 			expected: []alert.Kind{alert.TaskDue}, expectedSince: "2026-11-27",
 		},
+		{name: "a task postponed twice to tomorrow", facts: alert.Facts{Tasks: []alert.Task{{ID: subject, DueOn: date("2026-12-05"), Postponements: 2}}}},
+		{
+			name: "a task postponed 3 times to tomorrow", facts: alert.Facts{Tasks: []alert.Task{{ID: subject, DueOn: date("2026-12-05"), Postponements: 3}}},
+			expected: []alert.Kind{alert.TaskPostponed}, expectedSince: "2026-12-05",
+		},
+		{
+			name: "a task postponed 3 times and due today", facts: alert.Facts{Tasks: []alert.Task{{ID: subject, DueOn: today, Postponements: 3}}},
+			expected: []alert.Kind{alert.TaskDue}, expectedSince: "2026-12-04",
+		},
 		{name: "a wire put on 3 months minus a day ago", facts: alert.Facts{Wirings: []alert.Wiring{{TreeID: subject, On: date("2026-09-05")}}}},
 		{
 			name: "a wire put on 3 months ago", facts: alert.Facts{Wirings: []alert.Wiring{{TreeID: subject, On: date("2026-09-04")}}},
@@ -148,4 +157,83 @@ func TestFind(t *testing.T) {
 		postponed.Since = date("2026-12-05")
 		require.NotEqual(t, found[2].Fingerprint(), postponed.Fingerprint())
 	})
+}
+
+func TestFind_Postponements(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name          string
+		task          alert.Task
+		expectedCount int
+	}{
+		{name: "due and postponed twice", task: alert.Task{ID: subject, DueOn: today, Postponements: 2}},
+		{name: "due and postponed 4 times", task: alert.Task{ID: subject, DueOn: today, Postponements: 4}, expectedCount: 4},
+		{name: "not due and postponed 4 times", task: alert.Task{ID: subject, DueOn: date("2026-12-06"), Postponements: 4}, expectedCount: 4},
+	}
+	for _, tt := range tests {
+		t.Run(`Given a task `+tt.name+`,
+		when Find is called,
+		then its only alert counts the postponements from the threshold on`, func(t *testing.T) {
+			t.Parallel()
+
+			found := alert.Find(&alert.Facts{Tasks: []alert.Task{tt.task}}, today, alert.DefaultThresholds())
+
+			require.Len(t, found, 1)
+			require.Equal(t, tt.expectedCount, found[0].Count)
+		})
+	}
+}
+
+func TestFind_Thresholds(t *testing.T) {
+	t.Parallel()
+	t.Run(`Given facts that raise no alert with the default thresholds,
+	when Find is called with shorter ones,
+	then every threshold is followed`, func(t *testing.T) {
+		t.Parallel()
+		facts := alert.Facts{
+			Tasks:   []alert.Task{{ID: subject, DueOn: date("2026-12-06"), Postponements: 2}},
+			Cases:   []alert.OpenCase{{ID: subject, LastNews: date("2026-11-27")}},
+			Wirings: []alert.Wiring{{TreeID: subject, On: date("2026-11-04")}},
+			Trees:   []alert.TreeActivity{{ID: subject, Since: date("2026-10-04"), LastCare: date("2026-11-04")}},
+		}
+		require.Empty(t, alert.Find(&facts, today, alert.DefaultThresholds()))
+
+		found := alert.Find(&facts, today, alert.Thresholds{Postponements: 2, WireOnMonths: 1, CaseQuietDays: 7, TreeForgottenDays: 30, TreeNoPhotoMonths: 2})
+
+		require.Equal(t, []alert.Kind{alert.TaskPostponed, alert.CaseQuiet, alert.WireOn, alert.TreeForgotten, alert.TreeNoPhoto}, kinds(found))
+	})
+}
+
+func TestThresholds_Validate(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name        string
+		change      func(th *alert.Thresholds)
+		expectedErr error
+	}{
+		{name: "the defaults", change: func(*alert.Thresholds) {}},
+		{name: "the lowest values", change: func(th *alert.Thresholds) {
+			*th = alert.Thresholds{Postponements: 2, WireOnMonths: 1, CaseQuietDays: 1, TreeForgottenDays: 1, TreeNoPhotoMonths: 1}
+		}},
+		{name: "the highest values", change: func(th *alert.Thresholds) {
+			*th = alert.Thresholds{Postponements: 20, WireOnMonths: 24, CaseQuietDays: 365, TreeForgottenDays: 365, TreeNoPhotoMonths: 24}
+		}},
+		{name: "a single postponement", change: func(th *alert.Thresholds) { th.Postponements = 1 }, expectedErr: alert.ErrInvalidThresholds},
+		{name: "too many postponements", change: func(th *alert.Thresholds) { th.Postponements = 21 }, expectedErr: alert.ErrInvalidThresholds},
+		{name: "a wire for too many months", change: func(th *alert.Thresholds) { th.WireOnMonths = 25 }, expectedErr: alert.ErrInvalidThresholds},
+		{name: "a case quiet for no days", change: func(th *alert.Thresholds) { th.CaseQuietDays = 0 }, expectedErr: alert.ErrInvalidThresholds},
+		{name: "a tree forgotten for too long", change: func(th *alert.Thresholds) { th.TreeForgottenDays = 366 }, expectedErr: alert.ErrInvalidThresholds},
+		{name: "negative months without photos", change: func(th *alert.Thresholds) { th.TreeNoPhotoMonths = -1 }, expectedErr: alert.ErrInvalidThresholds},
+	}
+	for _, tt := range tests {
+		t.Run(`Given `+tt.name+`,
+		when Validate method is called,
+		then it returns the expected result`, func(t *testing.T) {
+			t.Parallel()
+			th := alert.DefaultThresholds()
+			tt.change(&th)
+
+			require.ErrorIs(t, th.Validate(), tt.expectedErr)
+		})
+	}
 }

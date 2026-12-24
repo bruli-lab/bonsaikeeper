@@ -4,6 +4,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/bruli-lab/bonsaiKeeper/internal/domain/alert"
+
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/user"
 	"github.com/bruli-lab/bonsaiKeeper/internal/fixtures"
 	"github.com/google/uuid"
@@ -86,6 +88,34 @@ func TestUser_ChangePassword(t *testing.T) {
 
 			require.ErrorIs(t, err, tt.expectedErr)
 			require.Equal(t, tt.expectedHash, u.PasswordHash())
+		})
+	}
+}
+
+func TestUser_SetAlertThresholds(t *testing.T) {
+	t.Parallel()
+	valid := alert.Thresholds{Postponements: 5, WireOnMonths: 4, CaseQuietDays: 21, TreeForgottenDays: 90, TreeNoPhotoMonths: 12}
+	tests := []struct {
+		name        string
+		thresholds  alert.Thresholds
+		expected    alert.Thresholds
+		expectedErr error
+	}{
+		{name: "valid thresholds", thresholds: valid, expected: valid},
+		{name: "empty thresholds", expected: alert.DefaultThresholds(), expectedErr: alert.ErrInvalidThresholds},
+	}
+	for _, tt := range tests {
+		t.Run(`Given a user with the default thresholds and `+tt.name+`,
+		when SetAlertThresholds method is called,
+		then it returns the expected result`, func(t *testing.T) {
+			t.Parallel()
+			u := fixtures.UserBuilder{}.Build()
+
+			err := u.SetAlertThresholds(tt.thresholds, u.CreatedAt().Add(time.Minute))
+
+			require.ErrorIs(t, err, tt.expectedErr)
+			require.Equal(t, tt.expected, u.AlertThresholds())
+			require.Equal(t, tt.expectedErr == nil, u.UpdatedAt().After(u.CreatedAt()))
 		})
 	}
 }

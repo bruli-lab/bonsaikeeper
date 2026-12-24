@@ -26,17 +26,18 @@ func (b MemoDetailsBuilder) Build() memo.Details {
 }
 
 type MemoBuilder struct {
-	ID          *uuid.UUID
-	OwnerID     *uuid.UUID
-	Title       *string
-	Notes       *string
-	TreeIDs     *[]uuid.UUID
-	CaseID      *uuid.UUID
-	Repeat      *care.Repeat
-	StartOn     *string
-	NextOn      *string
-	PostponedTo *string
-	RemindedAt  *time.Time
+	ID            *uuid.UUID
+	OwnerID       *uuid.UUID
+	Title         *string
+	Notes         *string
+	TreeIDs       *[]uuid.UUID
+	CaseID        *uuid.UUID
+	Repeat        *care.Repeat
+	StartOn       *string
+	NextOn        *string
+	PostponedTo   *string
+	Postponements *int
+	RemindedAt    *time.Time
 }
 
 func (b MemoBuilder) Build() *memo.Memo {
@@ -50,18 +51,19 @@ func (b MemoBuilder) Build() *memo.Memo {
 		postponed = must(care.ParseDate(*b.PostponedTo))
 	}
 	return memo.Restore(&memo.Data{
-		ID:          setData(DefaultMemoID, b.ID),
-		OwnerID:     setData(DefaultOwnerID, b.OwnerID),
-		Details:     MemoDetailsBuilder{Title: b.Title, Notes: b.Notes}.Build(),
-		TreeIDs:     setData([]uuid.UUID(nil), b.TreeIDs),
-		CaseID:      setData(uuid.Nil, b.CaseID),
-		Repeat:      setData(MustRepeat("once", 0), b.Repeat),
-		StartOn:     start,
-		NextOn:      next,
-		PostponedTo: postponed,
-		RemindedAt:  setData(time.Time{}, b.RemindedAt),
-		CreatedAt:   CreatedAt,
-		UpdatedAt:   CreatedAt,
+		ID:            setData(DefaultMemoID, b.ID),
+		OwnerID:       setData(DefaultOwnerID, b.OwnerID),
+		Details:       MemoDetailsBuilder{Title: b.Title, Notes: b.Notes}.Build(),
+		TreeIDs:       setData([]uuid.UUID(nil), b.TreeIDs),
+		CaseID:        setData(uuid.Nil, b.CaseID),
+		Repeat:        setData(MustRepeat("once", 0), b.Repeat),
+		StartOn:       start,
+		NextOn:        next,
+		PostponedTo:   postponed,
+		Postponements: setData(0, b.Postponements),
+		RemindedAt:    setData(time.Time{}, b.RemindedAt),
+		CreatedAt:     CreatedAt,
+		UpdatedAt:     CreatedAt,
 	})
 }
 

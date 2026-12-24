@@ -35,7 +35,7 @@ func TestScheduleRepository(t *testing.T) {
 		later := fixtures.CreatedAt.AddDate(1, 0, 0)
 		monthly := fixtures.ScheduleBuilder{
 			ID: new(uuid.New()), OwnerID: &w.owner, ProductID: new(w.calcium.ID()), SpeciesIDs: new([]uuid.UUID{w.juniper, w.olive}),
-			Repeat: new(fixtures.MustRepeat("month", 1)), StartOn: new("2026-01-31"), NextOn: new("2026-02-28"), PostponedTo: new("2026-03-02"),
+			Repeat: new(fixtures.MustRepeat("month", 1)), StartOn: new("2026-01-31"), NextOn: new("2026-02-28"), PostponedTo: new("2026-03-02"), Postponements: new(2),
 		}.Build()
 		once := fixtures.ScheduleBuilder{
 			ID: new(uuid.New()), OwnerID: &w.owner, ProductID: new(w.soap.ID()), SpeciesIDs: new([]uuid.UUID{w.olive}),
@@ -54,6 +54,7 @@ func TestScheduleRepository(t *testing.T) {
 		require.Equal(t, "2026-01-31", found.StartOn().String())
 		require.Equal(t, "2026-02-28", found.NextOn().String())
 		require.Equal(t, "2026-03-02", found.DueOn().String())
+		require.Equal(t, 2, found.Postponements())
 		require.False(t, found.Paused())
 		require.True(t, monthly.CreatedAt().Equal(found.CreatedAt()))
 		listed, err := repo.FindByOwner(t.Context(), w.owner)

@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/bruli-lab/bonsaiKeeper/internal/app"
+	"github.com/bruli-lab/bonsaiKeeper/internal/domain/alert"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/session"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/user"
 	"github.com/bruli-lab/bonsaiKeeper/internal/fixtures"
@@ -119,6 +120,7 @@ func TestFindSessionUser_Handle(t *testing.T) {
 			require.NoError(t, err)
 			require.Equal(t, app.UserView{
 				ID: u.ID(), Email: "pau@example.com", Name: "Pau", Timezone: "Europe/Madrid", IsAdmin: true, RemindersAt: "09:00", DosingWater: 10, DosingMix: 60,
+				AlertThresholds: alert.DefaultThresholds(),
 			}, result)
 			require.Equal(t, token.Hash(), sessions.FindByTokenHashCalls()[0].TokenHash)
 		})

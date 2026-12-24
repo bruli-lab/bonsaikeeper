@@ -4,9 +4,11 @@ import (
 	"errors"
 	"net/http"
 	"slices"
+	"strconv"
 	"time"
 
 	"github.com/bruli-lab/bonsaiKeeper/internal/app"
+	"github.com/bruli-lab/bonsaiKeeper/internal/domain/alert"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/user"
 )
 
@@ -33,6 +35,7 @@ var savedMessages = map[string]string{
 	"password":  "profile.password_changed",
 	"reminders": "profile.reminders_saved",
 	"dosing":    "profile.dosing_saved",
+	"alerts":    "profile.alerts_saved",
 }
 
 type profileData struct {
@@ -50,7 +53,20 @@ type profileData struct {
 	WaterLitres   string
 	MixMl         string
 	DosingError   string
+	Thresholds    []thresholdField
+	AlertsError   string
 }
+
+type thresholdField struct {
+	Name  string
+	Value string
+	Min   int
+	Max   int
+}
+
+type alertsErrorTarget struct{ data *profileData }
+
+func (t alertsErrorTarget) setError(message string) { t.data.AlertsError = message }
 
 type dosingErrorTarget struct{ data *profileData }
 
@@ -65,7 +81,24 @@ type remindersErrorTarget struct{ data *profileData }
 func (t remindersErrorTarget) setError(message string) { t.data.ReminderError = message }
 
 func profileOf(u *app.UserView) *profileData {
-	return &profileData{Name: u.Name, Timezone: u.Timezone, Topic: u.NtfyTopic, RemindersAt: u.RemindersAt}
+	th := u.AlertThresholds
+	return &profileData{
+		Name: u.Name, Timezone: u.Timezone, Topic: u.NtfyTopic, RemindersAt: u.RemindersAt,
+		Thresholds: thresholdFields(&app.AlertThresholdsInput{
+			Postponements: strconv.Itoa(th.Postponements), WireOnMonths: strconv.Itoa(th.WireOnMonths), CaseQuietDays: strconv.Itoa(th.CaseQuietDays),
+			TreeForgottenDays: strconv.Itoa(th.TreeForgottenDays), TreeNoPhotoMonths: strconv.Itoa(th.TreeNoPhotoMonths),
+		}),
+	}
+}
+
+func thresholdFields(in *app.AlertThresholdsInput) []thresholdField {
+	return []thresholdField{
+		{Name: "postponements", Value: in.Postponements, Min: alert.MinPostponements, Max: alert.MaxPostponements},
+		{Name: "case_quiet_days", Value: in.CaseQuietDays, Min: 1, Max: alert.MaxDays},
+		{Name: "wire_on_months", Value: in.WireOnMonths, Min: 1, Max: alert.MaxMonths},
+		{Name: "tree_forgotten_days", Value: in.TreeForgottenDays, Min: 1, Max: alert.MaxDays},
+		{Name: "tree_no_photo_months", Value: in.TreeNoPhotoMonths, Min: 1, Max: alert.MaxMonths},
+	}
 }
 
 func (a *server) profile(w http.ResponseWriter, r *http.Request) {
@@ -141,6 +174,22 @@ func (a *server) updateDosing(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	http.Redirect(w, r, "/profile?saved=dosing#dosing", http.StatusSeeOther)
+}
+
+func (a *server) updateAlertThresholds(w http.ResponseWriter, r *http.Request) {
+	u, _ := currentUser(r.Context())
+	data := profileOf(&u)
+	input := app.AlertThresholdsInput{
+		Postponements: r.PostFormValue("postponements"), WireOnMonths: r.PostFormValue("wire_on_months"), CaseQuietDays: r.PostFormValue("case_quiet_days"),
+		TreeForgottenDays: r.PostFormValue("tree_forgotten_days"), TreeNoPhotoMonths: r.PostFormValue("tree_no_photo_months"),
+	}
+	data.Thresholds = thresholdFields(&input)
+	cmd := app.UpdateAlertThresholdsCmd{UserID: u.ID, Thresholds: input, At: time.Now()}
+	if _, err := a.opts.Commands.Handle(r.Context(), cmd); err != nil {
+		a.formError(w, r, err, alertsErrorTarget{data: data}, func(status int) { a.renderProfile(w, r, status, data) })
+		return
+	}
+	http.Redirect(w, r, "/profile?saved=alerts#alerts", http.StatusSeeOther)
 }
 
 func (a *server) updateReminders(w http.ResponseWriter, r *http.Request) {

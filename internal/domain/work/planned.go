@@ -9,17 +9,18 @@ import (
 )
 
 type PlannedData struct {
-	ID          uuid.UUID
-	OwnerID     uuid.UUID
-	TreeIDs     []uuid.UUID
-	DoneTreeIDs []uuid.UUID
-	Yearly      care.Date
-	TemplateID  uuid.UUID
-	CaseID      uuid.UUID
-	Details     Details
-	RemindedAt  time.Time
-	CreatedAt   time.Time
-	UpdatedAt   time.Time
+	ID            uuid.UUID
+	OwnerID       uuid.UUID
+	TreeIDs       []uuid.UUID
+	DoneTreeIDs   []uuid.UUID
+	Yearly        care.Date
+	TemplateID    uuid.UUID
+	Postponements int
+	CaseID        uuid.UUID
+	Details       Details
+	RemindedAt    time.Time
+	CreatedAt     time.Time
+	UpdatedAt     time.Time
 }
 
 type Planned struct {
@@ -118,6 +119,8 @@ func (p *Planned) Details() Details { return p.data.Details }
 
 func (p *Planned) DueOn() care.Date { return p.data.Details.On }
 
+func (p *Planned) Postponements() int { return p.data.Postponements }
+
 func (p *Planned) RemindedAt() time.Time { return p.data.RemindedAt }
 
 func (p *Planned) ReminderSlot(now time.Time, at time.Duration) (slot time.Time, due bool) {
@@ -143,6 +146,9 @@ func (p *Planned) Update(details *Details, treeIDs []uuid.UUID, today care.Date,
 	if details.On.IsZero() || (details.On.Before(today) && details.On != p.data.Details.On) {
 		return ErrInvalidDueOn
 	}
+	if details.On != p.data.Details.On {
+		p.data.Postponements = 0
+	}
 	p.data.TreeIDs, p.data.Details, p.data.UpdatedAt = trees, *details, now
 	p.data.DoneTreeIDs = slices.DeleteFunc(p.data.DoneTreeIDs, func(id uuid.UUID) bool { return !slices.Contains(trees, id) })
 	if p.IsYearly() {
@@ -157,6 +163,9 @@ func (p *Planned) Update(details *Details, treeIDs []uuid.UUID, today care.Date,
 func (p *Planned) Postpone(to, today care.Date, now time.Time) error {
 	if to.IsZero() || to.Before(today) {
 		return ErrInvalidDueOn
+	}
+	if to.After(p.data.Details.On) {
+		p.data.Postponements++
 	}
 	p.data.Details.On, p.data.UpdatedAt = to, now
 	return nil
@@ -205,5 +214,5 @@ func (p *Planned) nextYear(doneOn care.Date) {
 	for !next.After(doneOn) || !next.After(p.data.Details.On) {
 		next = next.AddYears(1)
 	}
-	p.data.Yearly, p.data.Details.On, p.data.DoneTreeIDs = next, next, nil
+	p.data.Yearly, p.data.Details.On, p.data.DoneTreeIDs, p.data.Postponements = next, next, nil, 0
 }

@@ -4,6 +4,7 @@ import (
 	"errors"
 	"net/http"
 
+	"github.com/bruli-lab/bonsaiKeeper/internal/domain/alert"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/care"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/health"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/memo"
@@ -36,6 +37,7 @@ var formErrors = []struct {
 	{err: user.ErrInvalidTimezone, key: "error.invalid_timezone"},
 	{err: user.ErrInvalidTopic, key: "error.invalid_topic"},
 	{err: user.ErrInvalidReminderTime, key: "error.invalid_reminder_time"},
+	{err: alert.ErrInvalidThresholds, key: "error.alert_thresholds"},
 	{err: user.ErrInvalidCredentials, key: "error.invalid_credentials"},
 	{err: user.ErrEmailInUse, key: "error.email_in_use"},
 	{err: user.ErrRegistrationClosed, key: "error.registration_closed"},
