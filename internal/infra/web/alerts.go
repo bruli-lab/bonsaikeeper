@@ -29,6 +29,7 @@ var alertSavedMessages = map[string]string{
 
 var alertIcons = map[string]string{
 	"reminders_failing": "bi-bell-slash",
+	"backup_failing":    "bi-cloud-slash",
 	"task_due":          "bi-calendar2-check",
 	"task_postponed":    "bi-calendar2-x",
 	"case_quiet":        "bi-journal-text",
@@ -116,6 +117,9 @@ func alertCardOf(localizer i18n.Localizer, v *app.AlertView, today string) alert
 	case "reminders_failing":
 		card.Text = localizer.T("alerts.reminders_failing."+v.Name, since)
 		card.Href = "/profile#reminders"
+	case "backup_failing":
+		card.Text = localizer.T("alerts.backup_failing", since) + " " + localizer.T("backup.reason."+v.Name)
+		card.Href = "/profile#backup"
 	case "usual_works":
 		card.Text = localizer.T("alerts.usual_works", name, v.Count)
 		card.Href = treesPath + "/" + v.SubjectID.String() + "/usual-works"

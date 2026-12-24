@@ -66,13 +66,9 @@ func (e *Export) Handle(ctx context.Context, query cqs.Query) (any, error) {
 		return nil, recordError(span, cqs.NewInvalidQueryError(ExportQueryName, query.Name()))
 	}
 	span.SetAttributes(attribute.String("user.id", q.OwnerID.String()))
-	tables, err := e.tables.Tables(ctx, q.OwnerID)
+	data, err := exportData(ctx, e.tables, q.OwnerID, q.At)
 	if err != nil {
 		return nil, recordError(span, err)
-	}
-	data, err := json.MarshalIndent(exportDocument{Format: exportFormat, Version: exportVersion, ExportedAt: q.At, Tables: tables}, "", "  ")
-	if err != nil {
-		return nil, recordError(span, fmt.Errorf("failed to encode the export: %w", err))
 	}
 	photos, err := e.photoViews(ctx, q.OwnerID)
 	if err != nil {
@@ -81,6 +77,18 @@ func (e *Export) Handle(ctx context.Context, query cqs.Query) (any, error) {
 	span.SetAttributes(attribute.Int("export.bytes", len(data)), attribute.Int("photos.count", len(photos)))
 	span.SetStatus(codes.Ok, "export read")
 	return ExportView{Data: data, Photos: photos}, nil
+}
+
+func exportData(ctx context.Context, reader ExportReader, ownerID uuid.UUID, at time.Time) ([]byte, error) {
+	tables, err := reader.Tables(ctx, ownerID)
+	if err != nil {
+		return nil, err
+	}
+	data, err := json.MarshalIndent(exportDocument{Format: exportFormat, Version: exportVersion, ExportedAt: at, Tables: tables}, "", "  ")
+	if err != nil {
+		return nil, fmt.Errorf("failed to encode the export: %w", err)
+	}
+	return data, nil
 }
 
 func (e *Export) photoViews(ctx context.Context, ownerID uuid.UUID) ([]ExportPhotoView, error) {

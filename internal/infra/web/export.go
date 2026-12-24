@@ -278,11 +278,7 @@ func (f *exportFolders) fileName(p *app.ExportPhotoView) string {
 		folder = f.free(root + "/" + safeFileName(p.Subject, p.SubjectID))
 		f.names[p.SubjectID] = folder
 	}
-	extension := p.Format
-	if extension == photo.JPEG.String() {
-		extension = "jpg"
-	}
-	return folder + "/" + p.TakenOn + "_" + p.ID.String() + "." + extension
+	return folder + "/" + p.TakenOn + "_" + p.ID.String() + "." + photo.Format(p.Format).Extension()
 }
 
 func (f *exportFolders) free(folder string) string {

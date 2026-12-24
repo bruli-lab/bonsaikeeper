@@ -1,0 +1,23 @@
+CREATE TABLE backups (
+    owner_id       uuid        PRIMARY KEY REFERENCES users (id) ON DELETE CASCADE,
+    endpoint       text        NOT NULL,
+    region         text        NOT NULL,
+    bucket         text        NOT NULL,
+    folder         text        NOT NULL,
+    access_key     text        NOT NULL,
+    sealed_secret  bytea       NOT NULL,
+    frequency      text        NOT NULL,
+    run_at         text        NOT NULL,
+    scheduled_from timestamptz NOT NULL,
+    requested_at   timestamptz,
+    started_at     timestamptz,
+    attempted_at   timestamptz,
+    succeeded_at   timestamptz,
+    failed_since   timestamptz,
+    failure_reason text        NOT NULL DEFAULT '',
+    photos         integer     NOT NULL DEFAULT 0,
+    missing        integer     NOT NULL DEFAULT 0,
+    bytes          bigint      NOT NULL DEFAULT 0,
+    CONSTRAINT backups_frequency CHECK (frequency IN ('manual', 'daily', 'weekly', 'biweekly', 'monthly', 'quarterly')),
+    CONSTRAINT backups_failure CHECK ((failed_since IS NULL) = (failure_reason = ''))
+);

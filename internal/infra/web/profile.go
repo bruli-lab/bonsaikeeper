@@ -31,11 +31,14 @@ var commonTimezones = []string{
 }
 
 var savedMessages = map[string]string{
-	"profile":   "profile.saved",
-	"password":  "profile.password_changed",
-	"reminders": "profile.reminders_saved",
-	"dosing":    "profile.dosing_saved",
-	"alerts":    "profile.alerts_saved",
+	"profile":          "profile.saved",
+	"password":         "profile.password_changed",
+	"reminders":        "profile.reminders_saved",
+	"dosing":           "profile.dosing_saved",
+	"alerts":           "profile.alerts_saved",
+	"backup":           "backup.saved",
+	"backup_requested": "backup.request_saved",
+	"backup_deleted":   "backup.deleted",
 }
 
 type profileData struct {
@@ -55,6 +58,7 @@ type profileData struct {
 	DosingError   string
 	Thresholds    []thresholdField
 	AlertsError   string
+	Backup        *backupPanel
 }
 
 type thresholdField struct {
@@ -154,6 +158,14 @@ func (a *server) renderProfile(w http.ResponseWriter, r *http.Request, status in
 	data.Timezones = commonTimezones
 	if data.Timezone != "" && !slices.Contains(data.Timezones, data.Timezone) {
 		data.Timezones = append([]string{data.Timezone}, data.Timezones...)
+	}
+	if a.opts.BackupsEnabled && data.Backup == nil {
+		panel, err := a.backupPanel(r)
+		if err != nil {
+			a.fail(w, r, "Error reading the backup settings", err)
+			return
+		}
+		data.Backup = panel
 	}
 	data.PasswordHint = passwordHint(localizerFrom(r.Context()))
 	data.Reminders = a.opts.RemindersEnabled

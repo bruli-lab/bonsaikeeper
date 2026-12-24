@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/alert"
+	"github.com/bruli-lab/bonsaiKeeper/internal/domain/backup"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/care"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/health"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/memo"
@@ -21,7 +22,7 @@ import (
 	"github.com/google/uuid"
 )
 
-//go:generate go tool moq -out repositories_mock_test.go -pkg app_test . UserRepository SessionRepository PasswordHasher SpeciesRepository ProductRepository TreeRepository PhotoRepository PhotoStorage ImageProcessor ApplicationRepository ScheduleRepository ProblemRepository CaseRepository WorkRepository PlannedWorkRepository AlertFactsReader DismissedAlertRepository ReminderFailureRepository WorkTemplateRepository MemoRepository DoneMemoRepository FeedingPlanRepository DiagnosisAdvisor DiagnosisSuggestionRepository RuleRepository ExportReader
+//go:generate go tool moq -out repositories_mock_test.go -pkg app_test . UserRepository SessionRepository PasswordHasher SpeciesRepository ProductRepository TreeRepository PhotoRepository PhotoStorage ImageProcessor ApplicationRepository ScheduleRepository ProblemRepository CaseRepository WorkRepository PlannedWorkRepository AlertFactsReader DismissedAlertRepository ReminderFailureRepository WorkTemplateRepository MemoRepository DoneMemoRepository FeedingPlanRepository DiagnosisAdvisor DiagnosisSuggestionRepository RuleRepository ExportReader BackupRepository BackupStores BackupStore SecretBox
 
 type UserRepository interface {
 	Count(ctx context.Context) (int, error)
@@ -281,4 +282,28 @@ type RuleRepository interface {
 
 type ExportReader interface {
 	Tables(ctx context.Context, ownerID uuid.UUID) (map[string][]json.RawMessage, error)
+}
+
+type BackupRepository interface {
+	FindByOwner(ctx context.Context, ownerID uuid.UUID) (*backup.Backup, error)
+	FindCandidates(ctx context.Context) ([]*backup.Backup, error)
+	Save(ctx context.Context, b *backup.Backup) error
+	SaveStatus(ctx context.Context, b *backup.Backup) error
+	Request(ctx context.Context, ownerID uuid.UUID, at time.Time) error
+	Delete(ctx context.Context, ownerID uuid.UUID) error
+}
+
+type BackupStores interface {
+	Open(destination *backup.Destination, secret backup.Secret) BackupStore
+}
+
+type BackupStore interface {
+	List(ctx context.Context, prefix string) (map[string]int64, error)
+	Put(ctx context.Context, key, contentType string, data []byte) error
+	Delete(ctx context.Context, key string) error
+}
+
+type SecretBox interface {
+	Seal(ownerID uuid.UUID, secret backup.Secret) ([]byte, error)
+	Open(ownerID uuid.UUID, sealed []byte) (backup.Secret, error)
 }

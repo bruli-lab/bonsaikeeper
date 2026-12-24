@@ -68,6 +68,9 @@ const (
 	alertReminderFailures = `SELECT f.owner_id, f.reason, (f.failed_since AT TIME ZONE u.timezone)::date
 		FROM reminder_failures f JOIN users u ON u.id = f.owner_id
 		WHERE f.owner_id = $1 AND f.topic = u.ntfy_topic`
+	alertBackupFailures = `SELECT b.owner_id, b.failure_reason, (b.failed_since AT TIME ZONE u.timezone)::date
+		FROM backups b JOIN users u ON u.id = b.owner_id
+		WHERE b.owner_id = $1 AND b.failed_since IS NOT NULL`
 )
 
 type AlertRepository struct {
@@ -111,6 +114,9 @@ func (r *AlertRepository) Facts(ctx context.Context, ownerID uuid.UUID, today ca
 		return nil, recordError(span, err)
 	}
 	if facts.Failures, err = collect(ctx, r.pool, alertReminderFailures, scanReminderFailure, ownerID); err != nil {
+		return nil, recordError(span, err)
+	}
+	if facts.Backups, err = collect(ctx, r.pool, alertBackupFailures, scanBackupFailure, ownerID); err != nil {
 		return nil, recordError(span, err)
 	}
 	span.SetStatus(codes.Ok, "alert facts read")
@@ -206,6 +212,16 @@ func scanUsualWorks(row pgx.CollectableRow) (alert.UsualWorksToPlan, error) {
 func scanReminderFailure(row pgx.CollectableRow) (alert.ReminderFailure, error) {
 	var (
 		f     alert.ReminderFailure
+		since time.Time
+	)
+	err := row.Scan(&f.OwnerID, &f.Reason, &since)
+	f.Since = care.DateOf(since)
+	return f, err
+}
+
+func scanBackupFailure(row pgx.CollectableRow) (alert.BackupFailure, error) {
+	var (
+		f     alert.BackupFailure
 		since time.Time
 	)
 	err := row.Scan(&f.OwnerID, &f.Reason, &since)

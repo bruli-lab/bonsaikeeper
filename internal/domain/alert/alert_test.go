@@ -140,22 +140,24 @@ func TestFind(t *testing.T) {
 			Wirings:  []alert.Wiring{{TreeID: subject, On: date("2026-08-01")}},
 			Cases:    []alert.OpenCase{{ID: subject, LastNews: date("2026-11-01"), LastTreatment: date("2026-11-01")}},
 			Failures: []alert.ReminderFailure{{OwnerID: subject, Reason: alert.Unreachable, Since: today}},
+			Backups:  []alert.BackupFailure{{OwnerID: subject, Reason: "denied", Since: today}},
 			Tasks:    []alert.Task{{ID: subject, DueOn: today}, {ID: other, Work: true, DueOn: date("2026-11-30")}},
 		}
 
 		found := alert.Find(&facts, today, alert.DefaultThresholds())
 
 		require.Equal(t, []alert.Kind{
-			alert.RemindersFailing, alert.TaskDue, alert.TaskDue, alert.CaseQuiet, alert.CaseIdle, alert.WireOn, alert.TreeForgotten, alert.TreeNoPhoto,
+			alert.RemindersFailing, alert.BackupFailing, alert.TaskDue, alert.TaskDue, alert.CaseQuiet,
+			alert.CaseIdle, alert.WireOn, alert.TreeForgotten, alert.TreeNoPhoto,
 		}, kinds(found))
 		require.Equal(t, "unreachable", found[0].Name)
 		require.Equal(t, "reminders_failing:"+subject.String()+":2026-12-04", found[0].Fingerprint())
-		require.Equal(t, other, found[1].SubjectID)
-		require.True(t, found[1].Work)
-		require.Equal(t, "task_due:"+subject.String()+":2026-12-04", found[2].Fingerprint())
-		postponed := found[2]
+		require.Equal(t, other, found[2].SubjectID)
+		require.True(t, found[2].Work)
+		require.Equal(t, "task_due:"+subject.String()+":2026-12-04", found[3].Fingerprint())
+		postponed := found[3]
 		postponed.Since = date("2026-12-05")
-		require.NotEqual(t, found[2].Fingerprint(), postponed.Fingerprint())
+		require.NotEqual(t, found[3].Fingerprint(), postponed.Fingerprint())
 	})
 }
 

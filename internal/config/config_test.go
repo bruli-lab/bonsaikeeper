@@ -81,6 +81,22 @@ func TestNew(t *testing.T) {
 		require.Equal(t, 0, conf.Claude.DailyLimit)
 	})
 
+	t.Run(`Given a backup key,
+	when New function is called,
+	then the backups are enabled with that key`, func(t *testing.T) {
+		setRequiredEnv(t)
+		t.Setenv("BACKUP_SECRET_KEY", "Ym9uc2FpLWtlZXBlci1kZXYtYmFja3VwLWtleS0wMDE=")
+
+		conf, err := config.New()
+
+		require.NoError(t, err)
+		require.True(t, conf.Backup.Enabled())
+		require.Equal(t, 30*time.Second, conf.Backup.Tick)
+		key, err := conf.Backup.Key()
+		require.NoError(t, err)
+		require.Equal(t, "bonsai-keeper-dev-backup-key-001", string(key))
+	})
+
 	t.Run(`Given the ntfy settings,
 	when New function is called,
 	then reminders are enabled`, func(t *testing.T) {
@@ -145,6 +161,9 @@ func TestNew(t *testing.T) {
 		{name: "an unknown Claude effort", key: "DIAGNOSIS_EFFORT", value: "huge", expectedErr: config.ErrInvalidClaudeEffort},
 		{name: "a zero Claude timeout", key: "DIAGNOSIS_TIMEOUT", value: "0s", expectedErr: config.ErrInvalidClaudeTimeout},
 		{name: "a negative diagnosis limit", key: "DIAGNOSIS_DAILY_LIMIT", value: "-1", expectedErr: config.ErrInvalidDiagnosisLimit},
+		{name: "a backup key that is not base64", key: "BACKUP_SECRET_KEY", value: "not base64", expectedErr: config.ErrInvalidBackupKey},
+		{name: "a short backup key", key: "BACKUP_SECRET_KEY", value: "c2hvcnQ=", expectedErr: config.ErrInvalidBackupKey},
+		{name: "a zero backup tick", key: "BACKUP_TICK", value: "0s", expectedErr: config.ErrInvalidBackupTick},
 		{name: "an ntfy URL without user", key: "NTFY_USER", value: "", ntfy: true, expectedErr: config.ErrMissingNtfySettings},
 	}
 	for _, tt := range invalid {

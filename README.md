@@ -48,6 +48,7 @@ It is being built in phases. This version contains the foundations (the web skel
 - Static files embedded in the binary, with content-hashed URLs and long-lived cache.
 - Security headers (CSP, `nosniff`, `DENY` framing) and cross-origin protection for every form.
 - Data export: the profile page downloads a ZIP (`GET /profile/export`) with the original photos in a folder per tree (and the product labels the user uploaded), the trees and the history in CSV (names and headers in the language of the interface; separated by `;` in Catalan and `,` in English) and every row of the user in JSON, with the shared catalogs it points to. Deleted trees are included; the password hash and the sessions never are. The ZIP is streamed with one photo in memory at a time. If the storage does not have some file, the ZIP lists it in `missing-photos.txt`; any other error cuts the download instead of leaving a broken file. It is a copy to keep and read: the app cannot import it.
+- Automatic copy: each user can set in their profile an S3 of their own (address, region, bucket, folder, key and secret), how often to copy (only by hand, every day, week, two weeks, month or three months) and the time. The app uploads each original photo once (`photos/<id>.<ext>`) and the JSON document of the export (`data/<date>.json`, the 30 newest are kept); photos deleted in the app stay in the copy. Buttons test the connection and make a copy now, in the background. A failed copy shows an alert, is told once by ntfy and is retried every hour. The bucket must exist and the content is not encrypted. The secret is stored encrypted, never shown again and never exported. The app cannot restore a copy yet. Without `BACKUP_SECRET_KEY` the section does not show.
 - OpenTelemetry traces for every request, and JSON logs.
 - `GET /healthz` (liveness) and `GET /readyz` (the database answers).
 
@@ -69,18 +70,20 @@ Hexagonal architecture with DDD, CQS and an internal event bus, built on [go-cor
 | `internal/domain/alert` | Alert rules: the kinds, their thresholds and the fingerprint that keeps a hidden alert hidden until its situation changes. |
 | `internal/domain/memo` | `Memo` (a reminder of the agenda) with its title, trees, case and `Repeat`, and the `Done` reminder it leaves. |
 | `internal/domain/work` | `Work` done on a tree and `Planned` work with its due date, and the work `Kind`. |
+| `internal/domain/backup` | `Backup` settings of a user (destination, frequency, time) and the state of their copies: when the next one is due, retries and the reason of a failure. |
 | `internal/domain/session` | Session tokens and sessions. |
 | `internal/app` | Commands and queries (one file per handler) and the ports they use (`repositories.go`). |
 | `internal/infra/password` | Argon2id password hasher. |
 | `internal/infra/postgres` | Connection pool, embedded migrations (`migrations/`) and the user, session, species, product, tree, photo, application, schedule, feeding plan, problem, case, diagnosis suggestion, work, reminder, reminder failure and alert repositories, and the reader of the data export. |
+| `internal/infra/secretbox` | AES-256-GCM encryption of the backup secrets, bound to their owner. |
 | `internal/infra/imaging` | Image validation and processing: format detection, EXIF orientation and date, resizing and JPEG encoding, with a concurrency limit. |
-| `internal/infra/objectstorage` | S3 client for the photo files (`photos/<id>/<size>`). |
+| `internal/infra/objectstorage` | S3 client for the photo files (`photos/<id>/<size>`) and for the backup destination of each user. |
 | `internal/infra/web` | HTTP handler: pages, authentication, profile, species, catalog administration, products, trees, photos, applications, agenda, tree work, reminders, health cases and problems, alerts, static files, health checks, language switch, rate limits and security headers. Templates in `views/`, assets in `static/`. |
 | `internal/infra/web/i18n` | Translation catalogs (`locales/*.json`) and language negotiation. |
 | `internal/infra/claude` | Claude client of the diagnosis suggestion (official Go SDK): adaptive thinking, structured JSON output, prompt caching of the instructions and catalogue, server-side refusal fallbacks on the models that support them. |
 | `internal/infra/ntfy` | ntfy publisher of the reminders (markdown and an **Obre** `view` button). |
 | `internal/infra/listener` | Event listeners: `PublishReminder`, `PublishWorkReminder` and `PublishMemoReminder` format a due application, planned work or reminder notification in the user's language and publish it. |
-| `internal/infra/scheduler` | Ticker that finds the due reminders of schedules, planned works, agenda reminders and feeding plan weeks, sends them and marks them as sent only when ntfy accepted them. |
+| `internal/infra/scheduler` | Ticker that finds the due reminders of schedules, planned works, agenda reminders and feeding plan weeks, sends them and marks them as sent only when ntfy accepted them. Another ticker makes the due backups, one at a time. |
 | `internal/infra/tracing` | OpenTelemetry setup. |
 | `cmd/bonsai-keeper` | Composition root. |
 
@@ -122,6 +125,8 @@ All configuration comes from environment variables.
 | `NTFY_PASSWORD` | with `NTFY_URL` | | Password of that user |
 | `REMINDER_TICK` | no | `1m` | How often due reminders are checked |
 | `REMINDER_TIMEOUT` | no | `30s` | Time limit of each check |
+| `BACKUP_SECRET_KEY` | no | | Key that encrypts the backup secrets: 32 bytes in base64 (`openssl rand -base64 32`). Empty disables the automatic copy. If it changes, each user has to type their secret again |
+| `BACKUP_TICK` | no | `30s` | How often due backups are checked |
 | `ANTHROPIC_API_KEY` | no | | Claude API key. Empty disables the diagnosis suggestion |
 | `DIAGNOSIS_MODEL` | no | `claude-opus-5-5` | Claude model of the suggestion, e.g. `claude-haiku-5-5` for a much cheaper one |
 | `DIAGNOSIS_EFFORT` | no | `high` | `low`, `medium`, `high`, `xhigh` or `max` |
@@ -184,7 +189,7 @@ The GitHub Actions workflow runs on every pull request and on every push to `mai
 
 ## Deployment
 
-`manifests/` contains the Kustomize manifests: namespace, deployment, a `ClusterIP` service for the Cloudflare tunnel, and ExternalSecrets for the database credentials, the photo storage (the cluster SeaweedFS), the ntfy account and the registry. The public address is `https://bonsai.bru-li.me` and the reminders use `https://ntfy.bru-li.me`. Photos are decoded one at a time (`PHOTO_CONCURRENCY=1`) with a 768 MiB memory limit and `GOMEMLIMIT=640MiB`, enough for a 50 MP photo. The app uses the cluster PostgreSQL. The container runs as a non-root user on a distroless image with a read-only root filesystem.
+`manifests/` contains the Kustomize manifests: namespace, deployment, a `ClusterIP` service for the Cloudflare tunnel, and ExternalSecrets for the database credentials, the photo storage (the cluster SeaweedFS), the ntfy account, the Claude API key, the key that encrypts the backup secrets and the registry. The public address is `https://bonsai.bru-li.me` and the reminders use `https://ntfy.bru-li.me`. Photos are decoded one at a time (`PHOTO_CONCURRENCY=1`) with a 768 MiB memory limit and `GOMEMLIMIT=640MiB`, enough for a 50 MP photo. The app uses the cluster PostgreSQL. The container runs as a non-root user on a distroless image with a read-only root filesystem.
 
 ## License
 

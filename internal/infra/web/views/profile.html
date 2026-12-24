@@ -70,6 +70,83 @@
             <button type="submit" class="btn btn-success">{{.T "profile.save_alerts"}}</button>
         </form>
     </section>
+    {{with $d.Backup}}
+    <section class="bk-panel" id="backup">
+        <h2>{{$.T "backup.title"}}</h2>
+        {{template "alert" .Error}}
+        {{if .Tested}}<div class="alert alert-success" role="status">{{$.T "backup.tested"}}</div>{{end}}
+        <p>{{$.T "backup.intro"}}</p>
+        {{if .Saved}}
+        {{with .Failure}}<div class="alert alert-warning" role="status"><i class="bi bi-cloud-slash" aria-hidden="true"></i> {{.}}</div>{{end}}
+        <ul class="list-unstyled">
+            {{with .Running}}<li><i class="bi bi-arrow-repeat" aria-hidden="true"></i> {{.}} <a href="/profile#backup" data-reload>{{$.T "backup.refresh"}}</a></li>{{end}}
+            {{if .Last}}<li><i class="bi bi-cloud-check" aria-hidden="true"></i> {{.Last}} · {{.Copied}}</li>{{else}}<li>{{$.T "backup.never"}}</li>{{end}}
+            {{if .Missing}}<li>{{$.T "backup.missing" .Missing}}</li>{{end}}
+            {{with .Next}}<li><i class="bi bi-clock" aria-hidden="true"></i> {{.}}</li>{{end}}
+        </ul>
+        {{if not .Running}}
+        <form method="post" action="/profile/backup/run" class="mb-4">
+            <button type="submit" class="btn btn-success"><i class="bi bi-cloud-upload" aria-hidden="true"></i> {{$.T "backup.run"}}</button>
+        </form>
+        {{end}}
+        {{end}}
+        <form method="post" action="/profile/backup" class="bk-form" novalidate data-backup-form>
+            <div>
+                <label class="form-label" for="backup_endpoint">{{$.T "field.backup_endpoint"}}</label>
+                <input type="url" class="form-control" id="backup_endpoint" name="backup_endpoint" value="{{.Endpoint}}" maxlength="200" placeholder="https://s3.example.com"
+                    autocomplete="off" spellcheck="false" required aria-describedby="backup_endpoint-note">
+                <div class="form-text" id="backup_endpoint-note">{{$.T "backup.endpoint_note"}}</div>
+            </div>
+            <div>
+                <label class="form-label" for="backup_region">{{$.T "field.backup_region"}}</label>
+                <input type="text" class="form-control" id="backup_region" name="backup_region" value="{{.Region}}" maxlength="40" autocomplete="off" spellcheck="false">
+            </div>
+            <div>
+                <label class="form-label" for="backup_bucket">{{$.T "field.backup_bucket"}}</label>
+                <input type="text" class="form-control" id="backup_bucket" name="backup_bucket" value="{{.Bucket}}" maxlength="63" autocomplete="off" spellcheck="false"
+                    required aria-describedby="backup_bucket-note">
+                <div class="form-text" id="backup_bucket-note">{{$.T "backup.bucket_note"}}</div>
+            </div>
+            <div>
+                <label class="form-label" for="backup_folder">{{$.T "field.backup_folder"}}</label>
+                <input type="text" class="form-control" id="backup_folder" name="backup_folder" value="{{.Folder}}" maxlength="100" autocomplete="off" spellcheck="false">
+            </div>
+            <div>
+                <label class="form-label" for="backup_access_key">{{$.T "field.backup_access_key"}}</label>
+                <input type="text" class="form-control" id="backup_access_key" name="backup_access_key" value="{{.AccessKey}}" maxlength="128" autocomplete="off"
+                    spellcheck="false" required>
+            </div>
+            <div>
+                <label class="form-label" for="backup_secret">{{$.T "field.backup_secret"}}</label>
+                <input type="password" class="form-control" id="backup_secret" name="backup_secret" maxlength="256" autocomplete="new-password"
+                    {{if .Saved}}aria-describedby="backup_secret-note"{{else}}required{{end}}>
+                {{if .Saved}}<div class="form-text" id="backup_secret-note">{{$.T "backup.secret_note"}}</div>{{end}}
+            </div>
+            <div>
+                <label class="form-label" for="backup_frequency">{{$.T "field.backup_frequency"}}</label>
+                <select class="form-select" id="backup_frequency" name="backup_frequency">
+                    {{$selected := .Frequency}}{{range .Frequencies}}<option value="{{.}}"{{if eq (print .) $selected}} selected{{end}}>{{$.T (print "backup.frequency." .)}}</option>{{end}}
+                </select>
+            </div>
+            <div>
+                <label class="form-label" for="backup_run_at">{{$.T "field.backup_run_at"}}</label>
+                <input type="time" class="form-control" id="backup_run_at" name="backup_run_at" value="{{.RunAt}}" required aria-describedby="backup_run_at-note">
+                <div class="form-text" id="backup_run_at-note">{{$.T "profile.reminders_at_note"}}</div>
+            </div>
+            <div class="d-flex flex-wrap gap-2">
+                <button type="submit" class="btn btn-success">{{$.T "backup.save"}}</button>
+                <button type="submit" class="btn btn-outline-secondary" formaction="/profile/backup/test" data-backup-test
+                    data-testing="{{$.T "backup.testing"}}" data-failed="{{$.T "backup.test_failed"}}">{{$.T "backup.test"}}</button>
+            </div>
+            <div role="status" data-backup-result></div>
+        </form>
+        {{if .Saved}}
+        <form method="post" action="/profile/backup/delete" class="mt-3" data-confirm="{{$.T "backup.delete_confirm"}}">
+            <button type="submit" class="btn btn-outline-danger">{{$.T "backup.delete"}}</button>
+        </form>
+        {{end}}
+    </section>
+    {{end}}
     <section class="bk-panel" id="export">
         <h2>{{.T "export.title"}}</h2>
         <p>{{.T "export.intro"}}</p>

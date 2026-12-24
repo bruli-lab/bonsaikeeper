@@ -1,6 +1,7 @@
 package config
 
 import (
+	"encoding/base64"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -11,6 +12,8 @@ import (
 
 	"github.com/caarlos0/env/v11"
 )
+
+const backupKeyBytes = 32
 
 var (
 	ErrInvalidDBPort         = errors.New("DB_PORT must be between 1 and 65535")
@@ -26,6 +29,8 @@ var (
 	ErrInvalidClaudeURL      = errors.New("DIAGNOSIS_API_URL must be an HTTP(S) URL")
 	ErrInvalidClaudeEffort   = errors.New("DIAGNOSIS_EFFORT must be low, medium, high, xhigh or max")
 	ErrInvalidClaudeTimeout  = errors.New("DIAGNOSIS_TIMEOUT must be positive")
+	ErrInvalidBackupKey      = errors.New("BACKUP_SECRET_KEY must be 32 bytes in base64")
+	ErrInvalidBackupTick     = errors.New("BACKUP_TICK must be positive")
 	ErrInvalidDiagnosisLimit = errors.New("DIAGNOSIS_DAILY_LIMIT must not be negative")
 )
 
@@ -46,6 +51,33 @@ type Config struct {
 	ReminderTick    time.Duration `env:"REMINDER_TICK" envDefault:"1m"`
 	ReminderTimeout time.Duration `env:"REMINDER_TIMEOUT" envDefault:"30s"`
 	Claude          Claude
+	Backup          Backup `envPrefix:"BACKUP_"`
+}
+
+type Backup struct {
+	SecretKey string        `env:"SECRET_KEY"`
+	Tick      time.Duration `env:"TICK" envDefault:"30s"`
+}
+
+func (b *Backup) Enabled() bool { return b.SecretKey != "" }
+
+func (b *Backup) Key() ([]byte, error) {
+	key, err := base64.StdEncoding.DecodeString(b.SecretKey)
+	if err != nil || len(key) != backupKeyBytes {
+		return nil, ErrInvalidBackupKey
+	}
+	return key, nil
+}
+
+func (b *Backup) validate() error {
+	if b.Tick <= 0 {
+		return ErrInvalidBackupTick
+	}
+	if !b.Enabled() {
+		return nil
+	}
+	_, err := b.Key()
+	return err
 }
 
 type Claude struct {
@@ -156,17 +188,12 @@ func New() (*Config, error) {
 	if err := env.Parse(&cfg); err != nil {
 		return nil, fmt.Errorf("failed to parse config: %w", err)
 	}
-	if err := cfg.Database.validate(); err != nil {
-		return nil, err
-	}
-	if err := cfg.Storage.validate(); err != nil {
-		return nil, err
-	}
-	if err := cfg.Ntfy.validate(); err != nil {
-		return nil, err
-	}
-	if err := cfg.Claude.validate(); err != nil {
-		return nil, err
+	for _, validate := range []func() error{
+		cfg.Database.validate, cfg.Storage.validate, cfg.Ntfy.validate, cfg.Claude.validate, cfg.Backup.validate,
+	} {
+		if err := validate(); err != nil {
+			return nil, err
+		}
 	}
 	if cfg.PublicURL != "" && !httpURL(cfg.PublicURL) {
 		return nil, ErrInvalidPublicURL

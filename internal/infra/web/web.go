@@ -51,6 +51,7 @@ type Options struct {
 	DefaultTimezone     string
 	RegistrationEnabled bool
 	RemindersEnabled    bool
+	BackupsEnabled      bool
 	DiagnosisEnabled    bool
 	DiagnosisTimeout    time.Duration
 	Log                 *slog.Logger
@@ -101,6 +102,12 @@ func NewHandler(opts *Options) (http.Handler, error) {
 	mux.Handle("POST /profile/reminders", a.requireUser(http.HandlerFunc(a.updateReminders)))
 	mux.Handle("POST /profile/dosing", a.requireUser(http.HandlerFunc(a.updateDosing)))
 	mux.Handle("POST /profile/alerts", a.requireUser(http.HandlerFunc(a.updateAlertThresholds)))
+	if a.opts.BackupsEnabled {
+		mux.Handle("POST /profile/backup", a.requireUser(http.HandlerFunc(a.saveBackup)))
+		mux.Handle("POST /profile/backup/test", a.requireUser(http.HandlerFunc(a.testBackup)))
+		mux.Handle("POST /profile/backup/run", a.requireUser(http.HandlerFunc(a.requestBackup)))
+		mux.Handle("POST /profile/backup/delete", a.requireUser(http.HandlerFunc(a.deleteBackup)))
+	}
 	mux.Handle("GET /profile/export", a.requireUser(http.HandlerFunc(a.exportData)))
 	mux.Handle("GET /species", a.requireUser(http.HandlerFunc(a.speciesPage)))
 	mux.Handle("GET /admin/species", a.requireAdmin(http.HandlerFunc(a.adminSpecies)))

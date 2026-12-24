@@ -254,6 +254,18 @@ func run() error {
 			return err
 		}
 	}
+	stopBackups, err := startBackups(ctx, &backupDeps{
+		conf: conf, bundle: bundle, log: log, tracer: tracer, commands: commandBus, queries: queryBus, publisher: workers.publisher,
+		run: app.RunBackupDeps{
+			Users: users, Photos: photoRepo, Storage: storage, Tables: postgres.NewExportReader(pool, tracer),
+			Backups: postgres.NewBackupRepository(pool, tracer), Stores: objectstorage.NewBackupStores(tracer),
+		},
+	})
+	if err != nil {
+		log.ErrorContext(ctx, "Error initializing backups", "err", err)
+		return err
+	}
+	defer stopBackups()
 	stopWorkers := workers.start(ctx, log)
 	defer stopWorkers()
 
@@ -267,6 +279,7 @@ func run() error {
 		DefaultTimezone:     conf.DefaultTimezone,
 		RegistrationEnabled: conf.Registration,
 		RemindersEnabled:    conf.Ntfy.Enabled(),
+		BackupsEnabled:      conf.Backup.Enabled(),
 		DiagnosisEnabled:    conf.Claude.Enabled(),
 		DiagnosisTimeout:    conf.Claude.Timeout,
 		Log:                 log,

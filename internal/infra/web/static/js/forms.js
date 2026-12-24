@@ -739,3 +739,36 @@ document.querySelectorAll("[data-replaced]").forEach(item => {
     form.addEventListener("change", sync);
     sync();
 });
+
+document.querySelectorAll("[data-backup-test]").forEach(button => {
+    const form = button.form;
+    const result = form.querySelector("[data-backup-result]");
+    button.addEventListener("click", async event => {
+        event.preventDefault();
+        button.disabled = true;
+        result.className = "";
+        result.textContent = button.dataset.testing;
+        try {
+            const response = await fetch(button.formAction, {
+                method: "POST",
+                headers: {"X-Requested-With": "fetch"},
+                body: new URLSearchParams(new FormData(form)),
+            });
+            const answer = await response.json();
+            result.className = answer.ok ? "alert alert-success" : "alert alert-danger";
+            result.textContent = answer.message;
+        } catch {
+            result.className = "alert alert-danger";
+            result.textContent = button.dataset.failed;
+        } finally {
+            button.disabled = false;
+        }
+    });
+});
+
+document.querySelectorAll("[data-reload]").forEach(link => {
+    link.addEventListener("click", event => {
+        event.preventDefault();
+        location.reload();
+    });
+});

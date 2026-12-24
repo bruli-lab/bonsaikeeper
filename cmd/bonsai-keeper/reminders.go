@@ -37,6 +37,7 @@ type reminderWorkers struct {
 	commands  cqs.CommandBus
 	queries   cqs.QueryBus
 	scheduler *scheduler.Scheduler
+	publisher listener.ReminderPublisher
 }
 
 func (w *reminderWorkers) build(d *reminderDeps) error {
@@ -48,6 +49,7 @@ func (w *reminderWorkers) build(d *reminderDeps) error {
 	w.commands.Subscribe(app.RecordReminderFailureCmdName, app.NewRecordReminderFailure(d.failures, d.tracer))
 	w.commands.Subscribe(app.ClearReminderFailureCmdName, app.NewClearReminderFailure(d.failures, d.tracer))
 	publisher := listener.NewTrackFailures(ntfyPublisher, w.commands, d.tracer)
+	w.publisher = publisher
 	eventBus := event.NewBus()
 	eventBus.Subscribe(app.ReminderDueEventName, listener.NewPublishReminder(publisher, d.bundle, d.conf.PublicURL, d.tracer))
 	eventBus.Subscribe(app.WorkReminderDueEventName, listener.NewPublishWorkReminder(publisher, d.bundle, d.conf.PublicURL, d.tracer))

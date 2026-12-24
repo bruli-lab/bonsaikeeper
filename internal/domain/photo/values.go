@@ -37,6 +37,13 @@ func ParseFormat(value string) (Format, error) {
 
 func (f Format) String() string { return string(f) }
 
+func (f Format) Extension() string {
+	if f == JPEG {
+		return "jpg"
+	}
+	return string(f)
+}
+
 func (f Format) ContentType() string { return "image/" + string(f) }
 
 type Size string

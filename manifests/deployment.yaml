@@ -133,6 +133,12 @@ spec:
                   name: ntfy-secret
                   key: password
 
+            - name: BACKUP_SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: backup-secret
+                  key: encryption-key
+
             - name: ANTHROPIC_API_KEY
               valueFrom:
                 secretKeyRef:

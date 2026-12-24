@@ -39,6 +39,8 @@ type envOptions struct {
 	registration  bool
 	reminders     bool
 	diagnosis     bool
+	backups       bool
+	backup        app.BackupView
 	commandErrs   map[string]error
 	queryErr      error
 	admin         bool
@@ -127,6 +129,7 @@ func newEnv(t *testing.T, change func(o *envOptions)) *env {
 		DefaultTimezone:     "Europe/Madrid",
 		RegistrationEnabled: opts.registration,
 		RemindersEnabled:    opts.reminders,
+		BackupsEnabled:      opts.backups,
 		DiagnosisEnabled:    opts.diagnosis,
 		DiagnosisTimeout:    time.Minute,
 		Log:                 slog.New(slog.DiscardHandler),
@@ -351,7 +354,7 @@ func (o *envOptions) answer(query cqs.Query) (any, error) {
 	case app.ListWorksQuery, app.FindWorkQuery, app.ListPlannedWorksQuery, app.FindPlannedWorkQuery:
 		return o.answerWorks(query)
 	case app.ListAlertsQuery, app.CountAlertsQuery, app.ReadPhotoQuery, app.ListWorkTemplatesQuery, app.FindWorkTemplateQuery,
-		app.ListRulesQuery, app.FindRuleQuery, app.ApplicationAdviceQuery, app.ReplacedSchedulesQuery, app.ExportQuery:
+		app.ListRulesQuery, app.FindRuleQuery, app.ApplicationAdviceQuery, app.ReplacedSchedulesQuery, app.ExportQuery, app.FindBackupQuery:
 		return o.answerOther(query)
 	case app.ListMemosQuery, app.FindMemoQuery, app.ListDoneMemosQuery, app.ListFeedingPlansQuery, app.FindFeedingPlanQuery:
 		return o.answerMemos(query)
@@ -401,6 +404,8 @@ func (o *envOptions) answerOther(query cqs.Query) (any, error) {
 		return slices.Clone(o.templates), nil
 	case app.FindWorkTemplateQuery:
 		return findView(o.templates, q.ID, func(v app.WorkTemplateView) uuid.UUID { return v.ID }, work.ErrTemplateNotFound)
+	case app.FindBackupQuery:
+		return o.backup, nil
 	case app.ExportQuery:
 		return o.export, o.exportErr
 	case app.ReadPhotoQuery:

@@ -11,6 +11,7 @@ resources:
   - externalsecret-storage.yaml
   - externalsecret-ntfy.yaml
   - externalsecret-anthropic.yaml
+  - externalsecret-backup.yaml
 
 labels:
   - pairs:

@@ -11,6 +11,7 @@ import (
 
 const (
 	RemindersFailing Kind = "reminders_failing"
+	BackupFailing    Kind = "backup_failing"
 	TaskDue          Kind = "task_due"
 	TaskPostponed    Kind = "task_postponed"
 	CaseQuiet        Kind = "case_quiet"
@@ -33,7 +34,7 @@ const (
 	Rejected    FailureReason = "rejected"
 )
 
-var order = []Kind{RemindersFailing, TaskDue, TaskPostponed, CaseQuiet, CaseIdle, WireOn, TreeForgotten, TreeNoPhoto, UsualWorks}
+var order = []Kind{RemindersFailing, BackupFailing, TaskDue, TaskPostponed, CaseQuiet, CaseIdle, WireOn, TreeForgotten, TreeNoPhoto, UsualWorks}
 
 var ErrInvalidThresholds = errors.New("invalid alert thresholds")
 
@@ -87,7 +88,14 @@ type ReminderFailure struct {
 	Since   care.Date
 }
 
+type BackupFailure struct {
+	OwnerID uuid.UUID
+	Reason  string
+	Since   care.Date
+}
+
 type Facts struct {
+	Backups    []BackupFailure
 	Failures   []ReminderFailure
 	Tasks      []Task
 	Wirings    []Wiring
@@ -136,6 +144,9 @@ func Find(f *Facts, today care.Date, th Thresholds) []Alert {
 	var out []Alert
 	for _, r := range f.Failures {
 		out = append(out, Alert{Kind: RemindersFailing, SubjectID: r.OwnerID, Name: string(r.Reason), Since: r.Since})
+	}
+	for _, b := range f.Backups {
+		out = append(out, Alert{Kind: BackupFailing, SubjectID: b.OwnerID, Name: b.Reason, Since: b.Since})
 	}
 	out = append(out, tasks(f.Tasks, today, th.Postponements)...)
 	for _, c := range f.Cases {

@@ -236,7 +236,7 @@ func (r Repeat) period(start time.Time, p int) []time.Time {
 	case Months:
 		return []time.Time{r.monthly(start, p*int(r.every))}
 	case Years:
-		return []time.Time{addMonths(start, 12*p*int(r.every))}
+		return []time.Time{AddMonths(start, 12*p*int(r.every))}
 	}
 	return nil
 }
@@ -251,10 +251,10 @@ func (r Repeat) monthly(start time.Time, months int) time.Time {
 		last := first.AddDate(0, 1, -1)
 		return last.AddDate(0, 0, -((int(last.Weekday()) - int(start.Weekday()) + 7) % 7))
 	}
-	return addMonths(start, months)
+	return AddMonths(start, months)
 }
 
-func addMonths(t time.Time, months int) time.Time {
+func AddMonths(t time.Time, months int) time.Time {
 	first := time.Date(t.Year(), t.Month(), 1, 0, 0, 0, 0, time.UTC).AddDate(0, months, 0)
 	last := first.AddDate(0, 1, -1).Day()
 	return first.AddDate(0, 0, min(t.Day(), last)-1)

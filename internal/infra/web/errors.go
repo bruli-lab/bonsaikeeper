@@ -5,6 +5,7 @@ import (
 	"net/http"
 
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/alert"
+	"github.com/bruli-lab/bonsaiKeeper/internal/domain/backup"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/care"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/health"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/memo"
@@ -141,6 +142,19 @@ var formErrors = []struct {
 	{err: memo.ErrInvalidDoneOn, key: "error.work.done_on"},
 	{err: memo.ErrNoCaseTrees, key: "error.memo.case_trees"},
 	{err: care.ErrReminderOutdated, key: "error.memo.outdated"},
+	{err: backup.ErrInvalidEndpoint, key: "error.backup.endpoint"},
+	{err: backup.ErrInvalidRegion, key: "error.backup.region"},
+	{err: backup.ErrInvalidBucket, key: "error.backup.bucket"},
+	{err: backup.ErrInvalidFolder, key: "error.backup.folder"},
+	{err: backup.ErrInvalidAccessKey, key: "error.backup.access_key"},
+	{err: backup.ErrInvalidSecret, key: "error.backup.secret"},
+	{err: backup.ErrInvalidFrequency, key: "error.backup.frequency"},
+	{err: backup.ErrSamePlace, key: "error.backup.same_place"},
+	{err: backup.ErrUnreachable, key: "backup.reason.unreachable"},
+	{err: backup.ErrDenied, key: "backup.reason.denied"},
+	{err: backup.ErrBucketNotFound, key: "backup.reason.bucket"},
+	{err: backup.ErrRejected, key: "backup.reason.rejected"},
+	{err: backup.ErrSecretUnusable, key: "backup.reason.secret"},
 	{err: photo.ErrInvalidImage, key: "error.photo.invalid"},
 	{err: photo.ErrUnsupportedFormat, key: "error.photo.format"},
 	{err: photo.ErrInvalidCaption, key: "error.photo.caption"},
