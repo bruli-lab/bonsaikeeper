@@ -266,21 +266,27 @@ func TestRecoveryQueries(t *testing.T) {
 		r.store.files["bonsai-keeper/data/notes.json"] = nil
 		copies, err := app.NewListCopies(&r.deps.RecoveryDeps, tracer()).Handle(t.Context(), app.ListCopiesQuery{OwnerID: careOwnerID})
 		require.NoError(t, err)
-		require.Equal(t, []app.CopyView{{Day: "2026-12-25", Bytes: 2}, {Day: copyDay, Bytes: int64(len(r.store.files[copyFile]))}}, copies)
+		require.Equal(t, app.CopiesView{Possible: true, Copies: []app.CopyView{
+			{Day: "2026-12-25", Bytes: 2}, {Day: copyDay, Bytes: int64(len(r.store.files[copyFile]))},
+		}}, copies)
 		found, err := app.NewFindCopy(&r.deps.RecoveryDeps, tracer()).Handle(t.Context(), app.FindCopyQuery{OwnerID: careOwnerID, Copy: copyDay})
 		require.NoError(t, err)
-		require.Equal(t, app.CopyContentView{Day: copyDay, Trees: 2, Photos: 1, Works: 3}, found)
+		require.Equal(t, app.CopyContentView{Possible: true, Day: copyDay, Trees: 2, Photos: 1, Works: 3}, found)
 		require.Empty(t, r.recoveries.SaveCalls())
 	})
 
 	t.Run(`Given an app with data and a member,
 	when the copies are listed and read,
-	then it returns an error without opening the storage`, func(t *testing.T) {
+	then the first can only look at them and the second gets an error without opening the storage`, func(t *testing.T) {
 		t.Parallel()
 		r := newRecoveryRun(nil)
 		r.recoveries.EmptyFunc = func(context.Context, uuid.UUID) (bool, error) { return false, nil }
-		_, err := app.NewListCopies(&r.deps.RecoveryDeps, tracer()).Handle(t.Context(), app.ListCopiesQuery{OwnerID: careOwnerID})
-		require.ErrorIs(t, err, backup.ErrNotEmpty)
+		copies, err := app.NewListCopies(&r.deps.RecoveryDeps, tracer()).Handle(t.Context(), app.ListCopiesQuery{OwnerID: careOwnerID})
+		require.NoError(t, err)
+		require.Equal(t, app.CopiesView{Copies: []app.CopyView{{Day: copyDay, Bytes: int64(len(r.store.files[copyFile]))}}}, copies)
+		found, err := app.NewFindCopy(&r.deps.RecoveryDeps, tracer()).Handle(t.Context(), app.FindCopyQuery{OwnerID: careOwnerID, Copy: copyDay})
+		require.NoError(t, err)
+		require.Equal(t, app.CopyContentView{Day: copyDay, Trees: 2, Photos: 1, Works: 3}, found)
 		r.deps.Users = usersWithRole(user.RoleMember, nil)
 		r.deps.Stores = &BackupStoresMock{}
 		_, err = app.NewFindCopy(&r.deps.RecoveryDeps, tracer()).Handle(t.Context(), app.FindCopyQuery{OwnerID: careOwnerID, Copy: copyDay})

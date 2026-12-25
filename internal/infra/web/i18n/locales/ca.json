@@ -1253,5 +1253,10 @@
   "recovery.failed": "No s'ha pogut recuperar la còpia del %s, i no s'ha canviat res.",
   "recovery.failed_photos": "Les dades de la còpia del %s ja hi són, però les fotos s'han aturat: %d de %d. Es tornarà a provar cada hora.",
   "recovery.finished": "S'ha recuperat la còpia del %s: %d fotos.",
-  "recovery.missing": "Fotos que no eren a la còpia o no es podien llegir: %d"
+  "recovery.missing": "Fotos que no eren a la còpia o no es podien llegir: %d",
+  "recovery.about": "Mira quines còpies hi ha a l'S3 i què porta cadascuna. Per recuperar-ne una cal una app acabada d'instal·lar, sense dades: així no es pot perdre res del que tens ara.",
+  "recovery.view": "Mira les còpies",
+  "recovery.not_empty": "Aquesta app ja té dades, i per això aquí només pots mirar les còpies. Per recuperar-ne una, instal·la l'app de nou, crea el teu usuari i desa al perfil les dades d'aquest S3.",
+  "recovery.intro_view": "Aquestes són les còpies que hi ha a l'S3. Obre'n una per veure què porta.",
+  "recovery.others": "Mira'n una altra"
 }

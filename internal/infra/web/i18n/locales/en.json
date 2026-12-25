@@ -1253,5 +1253,10 @@
   "recovery.failed": "The copy of %s could not be recovered, and nothing has changed.",
   "recovery.failed_photos": "The data of the copy of %s is in, but the photos stopped: %d of %d. It will be tried again every hour.",
   "recovery.finished": "The copy of %s was recovered: %d photos.",
-  "recovery.missing": "Photos that were not in the copy or could not be read: %d"
+  "recovery.missing": "Photos that were not in the copy or could not be read: %d",
+  "recovery.about": "See which copies are in the S3 and what each one has. Recovering one needs a freshly installed app with no data, so nothing you have now can be lost.",
+  "recovery.view": "See the copies",
+  "recovery.not_empty": "This app already has data, so here you can only look at the copies. To recover one, install the app again, create your user and save the details of this S3 in the profile.",
+  "recovery.intro_view": "These are the copies in the S3. Open one to see what it has.",
+  "recovery.others": "See another one"
 }

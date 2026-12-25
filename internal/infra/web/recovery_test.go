@@ -8,6 +8,7 @@ import (
 
 	"github.com/bruli-lab/bonsaiKeeper/internal/app"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/backup"
+	"github.com/bruli-lab/bonsaiKeeper/internal/domain/user"
 	"github.com/stretchr/testify/require"
 )
 
@@ -71,8 +72,8 @@ func TestHandler_Recovery(t *testing.T) {
 		t.Parallel()
 		e := newEnv(t, func(o *envOptions) {
 			o.backups = true
-			o.copies = []app.CopyView{{Day: "2026-12-25", Bytes: 1 << 20}, {Day: "2026-12-24"}}
-			o.copy = app.CopyContentView{Day: "2026-12-25", Trees: 12, Photos: 34}
+			o.copies = app.CopiesView{Possible: true, Copies: []app.CopyView{{Day: "2026-12-25", Bytes: 1 << 20}, {Day: "2026-12-24"}}}
+			o.copy = app.CopyContentView{Possible: true, Day: "2026-12-25", Trees: 12, Photos: 34}
 		})
 		list := e.get(t, "/profile/recovery", true)
 		require.Contains(t, list.Body, `href="/profile/recovery/2026-12-25"`)
@@ -90,11 +91,31 @@ func TestHandler_Recovery(t *testing.T) {
 		require.Equal(t, "2026-12-25", cmd.Copy)
 	})
 
-	t.Run(`Given an app with data and then a copy that cannot be read,
+	t.Run(`Given an app with data,
+	when the copies are listed, one is opened and it is recovered anyway,
+	then they can be seen but not recovered`, func(t *testing.T) {
+		t.Parallel()
+		e := newEnv(t, func(o *envOptions) {
+			o.backups, o.backup = true, app.BackupView{Saved: true}
+			o.copies = app.CopiesView{Copies: []app.CopyView{{Day: "2026-12-25"}}}
+			o.copy = app.CopyContentView{Day: "2026-12-25", Trees: 12}
+			o.commandErrs[app.RequestRecoveryCmdName] = backup.ErrNotEmpty
+		})
+		require.Contains(t, e.get(t, "/profile/recovery", true).Body, `href="/profile/recovery/2026-12-25"`)
+		page := e.get(t, "/profile/recovery/2026-12-25", true)
+		require.Contains(t, page.Body, "Arbres: 12")
+		require.Contains(t, page.Body, "només pots mirar les còpies")
+		require.NotContains(t, page.Body, `action="/profile/recovery"`)
+		resp := e.post(t, "/profile/recovery", url.Values{"copy": {"2026-12-25"}}, true)
+		require.Equal(t, http.StatusUnprocessableEntity, resp.StatusCode)
+		require.Contains(t, resp.Body, "L&#39;app ja té dades")
+	})
+
+	t.Run(`Given a member and then a copy that cannot be read,
 	when the recovery is requested,
 	then the first goes back to the profile and the second says why`, func(t *testing.T) {
 		t.Parallel()
-		for expected, err := range map[int]error{http.StatusSeeOther: backup.ErrNotEmpty, http.StatusUnprocessableEntity: backup.ErrNewerCopy} {
+		for expected, err := range map[int]error{http.StatusSeeOther: user.ErrForbidden, http.StatusUnprocessableEntity: backup.ErrNewerCopy} {
 			e := newEnv(t, func(o *envOptions) {
 				o.backups = true
 				o.commandErrs[app.RequestRecoveryCmdName] = err

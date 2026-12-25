@@ -41,7 +41,7 @@ type envOptions struct {
 	diagnosis     bool
 	backups       bool
 	backup        app.BackupView
-	copies        []app.CopyView
+	copies        app.CopiesView
 	copy          app.CopyContentView
 	commandErrs   map[string]error
 	queryErr      error

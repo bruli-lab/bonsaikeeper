@@ -83,7 +83,10 @@ func TestRecovery(t *testing.T) {
 		for name := range before {
 			require.ElementsMatch(t, before[name], after[name], name)
 		}
-		require.NotContains(t, again.Get(t, renewed.BaseURL+"/profile").Body, `href="/profile/recovery"`)
+		require.Contains(t, again.Get(t, renewed.BaseURL+"/profile").Body, "Mira les còpies")
+		seen := again.Get(t, renewed.BaseURL+"/profile/recovery/"+day).Body
+		require.Contains(t, seen, "Fotos: 2")
+		require.NotContains(t, seen, `action="/profile/recovery"`)
 		require.NotContains(t, renewed.Logs(), bucket.SecretKey)
 	})
 }

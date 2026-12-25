@@ -4,6 +4,7 @@
     <h1>{{if $d.Copy}}{{.T "recovery.copy_title" $d.Date}}{{else}}{{.T "recovery.title"}}{{end}}</h1>
 </section>
 {{template "alert" $d.Error}}
+{{if not (or $d.Error $d.Possible)}}<div class="alert alert-info"><i class="bi bi-info-circle" aria-hidden="true"></i> {{.T "recovery.not_empty"}}</div>{{end}}
 {{with $d.Copy}}
 <section class="bk-panel">
     <p>{{$.T "recovery.contents"}}</p>
@@ -13,16 +14,20 @@
         <li>{{$.T "recovery.applications" .Applications}}</li>
         <li>{{$.T "recovery.works" .Works}}</li>
     </ul>
+    {{if .Possible}}
     <p>{{$.T "recovery.replaces"}}</p>
     <form method="post" action="/profile/recovery" class="d-flex flex-wrap gap-2">
         <input type="hidden" name="copy" value="{{.Day}}">
         <button type="submit" class="btn btn-success"><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i> {{$.T "recovery.start"}}</button>
         <a class="btn btn-outline-secondary" href="/profile/recovery">{{$.T "recovery.other"}}</a>
     </form>
+    {{else}}
+    <a class="btn btn-outline-secondary" href="/profile/recovery">{{$.T "recovery.others"}}</a>
+    {{end}}
 </section>
 {{else}}
 {{if $d.Copies}}
-<p class="bk-page-intro">{{.T "recovery.intro"}}</p>
+<p class="bk-page-intro">{{if $d.Possible}}{{.T "recovery.intro"}}{{else}}{{.T "recovery.intro_view"}}{{end}}</p>
 <div class="list-group">
     {{range $d.Copies}}
     <a class="list-group-item list-group-item-action d-flex justify-content-between" href="/profile/recovery/{{.Day}}"><span>{{.Date}}</span><span>{{.Size}} MB</span></a>

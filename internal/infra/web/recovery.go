@@ -58,10 +58,11 @@ type copyOption struct {
 }
 
 type recoveryData struct {
-	Error  string
-	Copies []copyOption
-	Copy   *app.CopyContentView
-	Date   string
+	Error    string
+	Possible bool
+	Copies   []copyOption
+	Copy     *app.CopyContentView
+	Date     string
 }
 
 func (a *server) recoveryCopies(w http.ResponseWriter, r *http.Request) {
@@ -73,14 +74,14 @@ func (a *server) recoveryCopies(w http.ResponseWriter, r *http.Request) {
 		a.recoveryError(w, r, err)
 		return
 	}
-	copies, ok := result.([]app.CopyView)
+	found, ok := result.(app.CopiesView)
 	if !ok {
 		a.fail(w, r, "Error listing the copies", errUnexpectedResult)
 		return
 	}
 	localizer := localizerFrom(r.Context())
-	data := &recoveryData{Copies: make([]copyOption, 0, len(copies))}
-	for _, c := range copies {
+	data := &recoveryData{Possible: found.Possible, Copies: make([]copyOption, 0, len(found.Copies))}
+	for _, c := range found.Copies {
 		data.Copies = append(data.Copies, copyOption{
 			Day: c.Day, Date: formatDate(localizer.Locale(), c.Day), Size: localizer.Num(float64(c.Bytes) / (1 << 20)),
 		})
@@ -102,7 +103,9 @@ func (a *server) recoveryCopy(w http.ResponseWriter, r *http.Request) {
 		a.fail(w, r, "Error reading the copy", errUnexpectedResult)
 		return
 	}
-	a.renderRecovery(w, r, http.StatusOK, &recoveryData{Copy: &found, Date: formatDate(localizerFrom(r.Context()).Locale(), found.Day)})
+	a.renderRecovery(w, r, http.StatusOK, &recoveryData{
+		Possible: found.Possible, Copy: &found, Date: formatDate(localizerFrom(r.Context()).Locale(), found.Day),
+	})
 }
 
 func (a *server) requestRecovery(w http.ResponseWriter, r *http.Request) {
@@ -116,7 +119,7 @@ func (a *server) requestRecovery(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *server) recoveryError(w http.ResponseWriter, r *http.Request, err error) {
-	if errors.Is(err, user.ErrForbidden) || errors.Is(err, backup.ErrNotEmpty) || errors.Is(err, backup.ErrNotFound) {
+	if errors.Is(err, user.ErrForbidden) || errors.Is(err, backup.ErrNotFound) {
 		http.Redirect(w, r, backupPath+"#backup", http.StatusSeeOther)
 		return
 	}

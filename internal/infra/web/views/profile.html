@@ -141,6 +141,13 @@
             </div>
             <div role="status" data-backup-result></div>
         </form>
+        {{if and .Saved $.User.IsAdmin (not (or .Recovering.Possible .Recovering.Active))}}
+        <div class="mt-4">
+            <h3 class="fs-5">{{$.T "recovery.title"}}</h3>
+            <p>{{$.T "recovery.about"}}</p>
+            <a class="btn btn-outline-secondary" href="/profile/recovery"><i class="bi bi-list-ul" aria-hidden="true"></i> {{$.T "recovery.view"}}</a>
+        </div>
+        {{end}}
         {{if .Saved}}
         <form method="post" action="/profile/backup/delete" class="mt-3" data-confirm="{{$.T "backup.delete_confirm"}}">
             <button type="submit" class="btn btn-outline-danger">{{$.T "backup.delete"}}</button>

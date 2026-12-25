@@ -88,6 +88,14 @@ func parseCopy(data []byte, ownerID uuid.UUID, schema int64) (*exportDocument, e
 	return &doc, nil
 }
 
+func canRecover(ctx context.Context, users UserRepository, recoveries RecoveryRepository, ownerID uuid.UUID) (bool, error) {
+	err := checkRecoverable(ctx, users, recoveries, ownerID)
+	if errors.Is(err, backup.ErrNotEmpty) {
+		return false, nil
+	}
+	return err == nil, err
+}
+
 func checkRecoverable(ctx context.Context, users UserRepository, recoveries RecoveryRepository, ownerID uuid.UUID) error {
 	if err := requireAdmin(ctx, users, ownerID); err != nil {
 		return err
@@ -118,7 +126,13 @@ type CopyView struct {
 	Bytes int64
 }
 
+type CopiesView struct {
+	Possible bool
+	Copies   []CopyView
+}
+
 type CopyContentView struct {
+	Possible     bool
 	Day          string
 	Trees        int
 	Photos       int
@@ -161,28 +175,28 @@ func (h *ListCopies) Handle(ctx context.Context, query cqs.Query) (any, error) {
 	return copies, nil
 }
 
-func (h *ListCopies) list(ctx context.Context, ownerID uuid.UUID) ([]CopyView, error) {
-	if err := checkRecoverable(ctx, h.deps.Users, h.deps.Recoveries, ownerID); err != nil {
-		return nil, err
+func (h *ListCopies) list(ctx context.Context, ownerID uuid.UUID) (view CopiesView, err error) {
+	if view.Possible, err = canRecover(ctx, h.deps.Users, h.deps.Recoveries, ownerID); err != nil {
+		return view, err
 	}
 	store, folder, err := h.reader.open(ctx, ownerID)
 	if err != nil {
-		return nil, err
+		return view, err
 	}
 	prefix := folder + "/data/"
 	stored, err := store.List(ctx, prefix)
 	if err != nil {
-		return nil, err
+		return view, err
 	}
-	copies := make([]CopyView, 0, len(stored))
+	view.Copies = make([]CopyView, 0, len(stored))
 	for key, size := range stored {
 		day, isData := strings.CutSuffix(strings.TrimPrefix(key, prefix), ".json")
 		if _, err := backup.ParseCopy(day); isData && err == nil {
-			copies = append(copies, CopyView{Day: day, Bytes: size})
+			view.Copies = append(view.Copies, CopyView{Day: day, Bytes: size})
 		}
 	}
-	slices.SortFunc(copies, func(a, b CopyView) int { return strings.Compare(b.Day, a.Day) })
-	return copies, nil
+	slices.SortFunc(view.Copies, func(a, b CopyView) int { return strings.Compare(b.Day, a.Day) })
+	return view, nil
 }
 
 func NewListCopies(deps *RecoveryDeps, tracer trace.Tracer) *ListCopies {
@@ -203,30 +217,32 @@ func (h *FindCopy) Handle(ctx context.Context, query cqs.Query) (any, error) {
 		return nil, recordError(span, cqs.NewInvalidQueryError(FindCopyQueryName, query.Name()))
 	}
 	span.SetAttributes(attribute.String("user.id", q.OwnerID.String()))
-	doc, err := h.find(ctx, &q)
+	doc, possible, err := h.find(ctx, &q)
 	if err != nil {
 		return nil, recordError(span, err)
 	}
 	span.SetStatus(codes.Ok, "copy read")
 	return CopyContentView{
-		Day: q.Copy, Trees: len(doc.Tables["trees"]), Photos: len(doc.Tables["photos"]), Applications: len(doc.Tables["care_applications"]),
+		Possible: possible,
+		Day:      q.Copy, Trees: len(doc.Tables["trees"]), Photos: len(doc.Tables["photos"]), Applications: len(doc.Tables["care_applications"]),
 		Works: len(doc.Tables["tree_works"]),
 	}, nil
 }
 
-func (h *FindCopy) find(ctx context.Context, q *FindCopyQuery) (*exportDocument, error) {
+func (h *FindCopy) find(ctx context.Context, q *FindCopyQuery) (doc *exportDocument, possible bool, err error) {
 	day, err := backup.ParseCopy(q.Copy)
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
-	if err := checkRecoverable(ctx, h.deps.Users, h.deps.Recoveries, q.OwnerID); err != nil {
-		return nil, err
+	if possible, err = canRecover(ctx, h.deps.Users, h.deps.Recoveries, q.OwnerID); err != nil {
+		return nil, false, err
 	}
 	store, folder, err := h.reader.open(ctx, q.OwnerID)
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
-	return h.reader.read(ctx, store, folder, day, q.OwnerID)
+	doc, err = h.reader.read(ctx, store, folder, day, q.OwnerID)
+	return doc, possible, err
 }
 
 func NewFindCopy(deps *RecoveryDeps, tracer trace.Tracer) *FindCopy {
