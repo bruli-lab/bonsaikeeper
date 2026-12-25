@@ -76,6 +76,7 @@
         {{template "alert" .Error}}
         {{if .Tested}}<div class="alert alert-success" role="status">{{$.T "backup.tested"}}</div>{{end}}
         <p>{{$.T "backup.intro"}}</p>
+        {{template "recovery_state" (list $ .)}}
         {{if .Saved}}
         {{with .Failure}}<div class="alert alert-warning" role="status"><i class="bi bi-cloud-slash" aria-hidden="true"></i> {{.}}</div>{{end}}
         <ul class="list-unstyled">
@@ -84,7 +85,7 @@
             {{if .Missing}}<li>{{$.T "backup.missing" .Missing}}</li>{{end}}
             {{with .Next}}<li><i class="bi bi-clock" aria-hidden="true"></i> {{.}}</li>{{end}}
         </ul>
-        {{if not .Running}}
+        {{if .NoTrees}}<p class="form-text">{{$.T "backup.no_trees"}}</p>{{else if not .Running}}
         <form method="post" action="/profile/backup/run" class="mb-4">
             <button type="submit" class="btn btn-success"><i class="bi bi-cloud-upload" aria-hidden="true"></i> {{$.T "backup.run"}}</button>
         </form>
@@ -175,4 +176,30 @@
 <form method="post" action="/logout" class="bk-mobile-logout">
     <button type="submit" class="btn btn-outline-secondary w-100"><i class="bi bi-box-arrow-right" aria-hidden="true"></i> {{.T "nav.logout"}}</button>
 </form>
+{{end}}
+
+{{define "recovery_state"}}{{$p := index . 0}}{{$b := index . 1}}{{$r := $b.Recovering}}
+{{if $r.State}}
+<div class="alert {{if $r.Failed}}alert-warning{{else}}alert-info{{end}}" role="status">
+    <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i> {{$r.State}}
+    {{with $r.Missing}}<br>{{.}}{{end}}
+    {{if $r.Active}}<a href="/profile#backup" data-reload>{{$p.T "backup.refresh"}}</a>{{end}}
+    {{if and $r.Failed $r.Loaded}}
+    <form method="post" action="/profile/recovery" class="mt-2">
+        <input type="hidden" name="copy" value="{{$r.Copy}}">
+        <button type="submit" class="btn btn-sm btn-success">{{$p.T "recovery.retry"}}</button>
+    </form>
+    {{end}}
+</div>
+{{end}}
+{{if and $r.Possible (not $r.Active)}}
+<div class="alert alert-info">
+    {{if $b.Saved}}
+    <p>{{$p.T "recovery.offer"}}</p>
+    <a class="btn btn-success" href="/profile/recovery"><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i> {{$p.T "recovery.title"}}</a>
+    {{else}}
+    <p class="mb-0">{{$p.T "recovery.offer_unsaved"}}</p>
+    {{end}}
+</div>
+{{end}}
 {{end}}

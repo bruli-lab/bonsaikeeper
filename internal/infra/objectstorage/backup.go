@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"time"
 
@@ -70,6 +71,25 @@ func (s *BackupStore) List(ctx context.Context, prefix string) (map[string]int64
 	return found, nil
 }
 
+func (s *BackupStore) Get(ctx context.Context, key string, limit int64) ([]byte, error) {
+	ctx, span := s.tracer.Start(ctx, "BackupStore.Get", trace.WithAttributes(attribute.String("s3.key", key)))
+	defer span.End()
+	object, err := s.client.GetObject(ctx, &s3.GetObjectInput{Bucket: aws.String(s.bucket), Key: aws.String(key)})
+	if err != nil {
+		return nil, recordError(span, backupError("read "+key, err))
+	}
+	data, err := io.ReadAll(io.LimitReader(object.Body, limit+1))
+	if err = errors.Join(err, object.Body.Close()); err != nil {
+		return nil, recordError(span, fmt.Errorf("failed to read %s: %w: %w", key, backup.ErrUnreachable, err))
+	}
+	if int64(len(data)) > limit {
+		return nil, recordError(span, fmt.Errorf("%s is too large: %w", key, backup.ErrInvalidCopy))
+	}
+	span.SetAttributes(attribute.Int("s3.bytes", len(data)))
+	span.SetStatus(codes.Ok, "copied object read")
+	return data, nil
+}
+
 func (s *BackupStore) Put(ctx context.Context, key, contentType string, data []byte) error {
 	ctx, span := s.tracer.Start(ctx, "BackupStore.Put", trace.WithAttributes(attribute.String("s3.key", key), attribute.Int("s3.bytes", len(data))))
 	defer span.End()
@@ -104,6 +124,8 @@ func backupCause(err error) error {
 		switch apiErr.ErrorCode() {
 		case "NoSuchBucket":
 			return backup.ErrBucketNotFound
+		case "NoSuchKey":
+			return backup.ErrFileNotFound
 		case "AccessDenied", "InvalidAccessKeyId", "SignatureDoesNotMatch", "Forbidden", "Unauthorized", "AuthorizationHeaderMalformed":
 			return backup.ErrDenied
 		}

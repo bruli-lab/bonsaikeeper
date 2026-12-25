@@ -23,6 +23,7 @@ func (FindDueBackupsQuery) Name() string {
 
 type FindDueBackups struct {
 	users   UserRepository
+	trees   TreeRepository
 	backups BackupRepository
 	tracer  trace.Tracer
 }
@@ -44,7 +45,14 @@ func (h *FindDueBackups) Handle(ctx context.Context, query cqs.Query) (any, erro
 		if err != nil {
 			return nil, recordError(span, err)
 		}
-		if b.Due(q.Now, owner.Timezone().Location()) {
+		if !b.Due(q.Now, owner.Timezone().Location()) {
+			continue
+		}
+		trees, err := h.trees.FindByOwner(ctx, b.OwnerID())
+		if err != nil {
+			return nil, recordError(span, err)
+		}
+		if len(trees) > 0 {
 			due = append(due, b.OwnerID())
 		}
 	}
@@ -53,6 +61,6 @@ func (h *FindDueBackups) Handle(ctx context.Context, query cqs.Query) (any, erro
 	return due, nil
 }
 
-func NewFindDueBackups(users UserRepository, backups BackupRepository, tracer trace.Tracer) *FindDueBackups {
-	return &FindDueBackups{users: users, backups: backups, tracer: tracer}
+func NewFindDueBackups(users UserRepository, trees TreeRepository, backups BackupRepository, tracer trace.Tracer) *FindDueBackups {
+	return &FindDueBackups{users: users, trees: trees, backups: backups, tracer: tracer}
 }

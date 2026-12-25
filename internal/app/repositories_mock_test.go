@@ -7170,6 +7170,9 @@ var _ app.ExportReader = &ExportReaderMock{}
 //
 //		// make and configure a mocked app.ExportReader
 //		mockedExportReader := &ExportReaderMock{
+//			SchemaFunc: func(ctx context.Context) (int64, error) {
+//				panic("mock out the Schema method")
+//			},
 //			TablesFunc: func(ctx context.Context, ownerID uuid.UUID) (map[string][]json.RawMessage, error) {
 //				panic("mock out the Tables method")
 //			},
@@ -7180,11 +7183,19 @@ var _ app.ExportReader = &ExportReaderMock{}
 //
 //	}
 type ExportReaderMock struct {
+	// SchemaFunc mocks the Schema method.
+	SchemaFunc func(ctx context.Context) (int64, error)
+
 	// TablesFunc mocks the Tables method.
 	TablesFunc func(ctx context.Context, ownerID uuid.UUID) (map[string][]json.RawMessage, error)
 
 	// calls tracks calls to the methods.
 	calls struct {
+		// Schema holds details about calls to the Schema method.
+		Schema []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+		}
 		// Tables holds details about calls to the Tables method.
 		Tables []struct {
 			// Ctx is the ctx argument value.
@@ -7193,7 +7204,40 @@ type ExportReaderMock struct {
 			OwnerID uuid.UUID
 		}
 	}
+	lockSchema sync.RWMutex
 	lockTables sync.RWMutex
+}
+
+// Schema calls SchemaFunc.
+func (mock *ExportReaderMock) Schema(ctx context.Context) (int64, error) {
+	if mock.SchemaFunc == nil {
+		panic("ExportReaderMock.SchemaFunc: method is nil but ExportReader.Schema was just called")
+	}
+	callInfo := struct {
+		Ctx context.Context
+	}{
+		Ctx: ctx,
+	}
+	mock.lockSchema.Lock()
+	mock.calls.Schema = append(mock.calls.Schema, callInfo)
+	mock.lockSchema.Unlock()
+	return mock.SchemaFunc(ctx)
+}
+
+// SchemaCalls gets all the calls that were made to Schema.
+// Check the length with:
+//
+//	len(mockedExportReader.SchemaCalls())
+func (mock *ExportReaderMock) SchemaCalls() []struct {
+	Ctx context.Context
+} {
+	var calls []struct {
+		Ctx context.Context
+	}
+	mock.lockSchema.RLock()
+	calls = mock.calls.Schema
+	mock.lockSchema.RUnlock()
+	return calls
 }
 
 // Tables calls TablesFunc.
@@ -7639,6 +7683,9 @@ var _ app.BackupStore = &BackupStoreMock{}
 //			DeleteFunc: func(ctx context.Context, key string) error {
 //				panic("mock out the Delete method")
 //			},
+//			GetFunc: func(ctx context.Context, key string, limit int64) ([]byte, error) {
+//				panic("mock out the Get method")
+//			},
 //			ListFunc: func(ctx context.Context, prefix string) (map[string]int64, error) {
 //				panic("mock out the List method")
 //			},
@@ -7655,6 +7702,9 @@ type BackupStoreMock struct {
 	// DeleteFunc mocks the Delete method.
 	DeleteFunc func(ctx context.Context, key string) error
 
+	// GetFunc mocks the Get method.
+	GetFunc func(ctx context.Context, key string, limit int64) ([]byte, error)
+
 	// ListFunc mocks the List method.
 	ListFunc func(ctx context.Context, prefix string) (map[string]int64, error)
 
@@ -7669,6 +7719,15 @@ type BackupStoreMock struct {
 			Ctx context.Context
 			// Key is the key argument value.
 			Key string
+		}
+		// Get holds details about calls to the Get method.
+		Get []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// Key is the key argument value.
+			Key string
+			// Limit is the limit argument value.
+			Limit int64
 		}
 		// List holds details about calls to the List method.
 		List []struct {
@@ -7690,6 +7749,7 @@ type BackupStoreMock struct {
 		}
 	}
 	lockDelete sync.RWMutex
+	lockGet    sync.RWMutex
 	lockList   sync.RWMutex
 	lockPut    sync.RWMutex
 }
@@ -7727,6 +7787,46 @@ func (mock *BackupStoreMock) DeleteCalls() []struct {
 	mock.lockDelete.RLock()
 	calls = mock.calls.Delete
 	mock.lockDelete.RUnlock()
+	return calls
+}
+
+// Get calls GetFunc.
+func (mock *BackupStoreMock) Get(ctx context.Context, key string, limit int64) ([]byte, error) {
+	if mock.GetFunc == nil {
+		panic("BackupStoreMock.GetFunc: method is nil but BackupStore.Get was just called")
+	}
+	callInfo := struct {
+		Ctx   context.Context
+		Key   string
+		Limit int64
+	}{
+		Ctx:   ctx,
+		Key:   key,
+		Limit: limit,
+	}
+	mock.lockGet.Lock()
+	mock.calls.Get = append(mock.calls.Get, callInfo)
+	mock.lockGet.Unlock()
+	return mock.GetFunc(ctx, key, limit)
+}
+
+// GetCalls gets all the calls that were made to Get.
+// Check the length with:
+//
+//	len(mockedBackupStore.GetCalls())
+func (mock *BackupStoreMock) GetCalls() []struct {
+	Ctx   context.Context
+	Key   string
+	Limit int64
+} {
+	var calls []struct {
+		Ctx   context.Context
+		Key   string
+		Limit int64
+	}
+	mock.lockGet.RLock()
+	calls = mock.calls.Get
+	mock.lockGet.RUnlock()
 	return calls
 }
 
@@ -7929,5 +8029,277 @@ func (mock *SecretBoxMock) SealCalls() []struct {
 	mock.lockSeal.RLock()
 	calls = mock.calls.Seal
 	mock.lockSeal.RUnlock()
+	return calls
+}
+
+// Ensure, that RecoveryRepositoryMock does implement app.RecoveryRepository.
+// If this is not the case, regenerate this file with moq.
+var _ app.RecoveryRepository = &RecoveryRepositoryMock{}
+
+// RecoveryRepositoryMock is a mock implementation of app.RecoveryRepository.
+//
+//	func TestSomethingThatUsesRecoveryRepository(t *testing.T) {
+//
+//		// make and configure a mocked app.RecoveryRepository
+//		mockedRecoveryRepository := &RecoveryRepositoryMock{
+//			EmptyFunc: func(ctx context.Context, ownerID uuid.UUID) (bool, error) {
+//				panic("mock out the Empty method")
+//			},
+//			FindByOwnerFunc: func(ctx context.Context, ownerID uuid.UUID) (*backup.Recovery, error) {
+//				panic("mock out the FindByOwner method")
+//			},
+//			FindUnfinishedFunc: func(ctx context.Context) ([]*backup.Recovery, error) {
+//				panic("mock out the FindUnfinished method")
+//			},
+//			LoadFunc: func(ctx context.Context, r *backup.Recovery, tables map[string][]json.RawMessage) error {
+//				panic("mock out the Load method")
+//			},
+//			SaveFunc: func(ctx context.Context, r *backup.Recovery) error {
+//				panic("mock out the Save method")
+//			},
+//		}
+//
+//		// use mockedRecoveryRepository in code that requires app.RecoveryRepository
+//		// and then make assertions.
+//
+//	}
+type RecoveryRepositoryMock struct {
+	// EmptyFunc mocks the Empty method.
+	EmptyFunc func(ctx context.Context, ownerID uuid.UUID) (bool, error)
+
+	// FindByOwnerFunc mocks the FindByOwner method.
+	FindByOwnerFunc func(ctx context.Context, ownerID uuid.UUID) (*backup.Recovery, error)
+
+	// FindUnfinishedFunc mocks the FindUnfinished method.
+	FindUnfinishedFunc func(ctx context.Context) ([]*backup.Recovery, error)
+
+	// LoadFunc mocks the Load method.
+	LoadFunc func(ctx context.Context, r *backup.Recovery, tables map[string][]json.RawMessage) error
+
+	// SaveFunc mocks the Save method.
+	SaveFunc func(ctx context.Context, r *backup.Recovery) error
+
+	// calls tracks calls to the methods.
+	calls struct {
+		// Empty holds details about calls to the Empty method.
+		Empty []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// OwnerID is the ownerID argument value.
+			OwnerID uuid.UUID
+		}
+		// FindByOwner holds details about calls to the FindByOwner method.
+		FindByOwner []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// OwnerID is the ownerID argument value.
+			OwnerID uuid.UUID
+		}
+		// FindUnfinished holds details about calls to the FindUnfinished method.
+		FindUnfinished []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+		}
+		// Load holds details about calls to the Load method.
+		Load []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// R is the r argument value.
+			R *backup.Recovery
+			// Tables is the tables argument value.
+			Tables map[string][]json.RawMessage
+		}
+		// Save holds details about calls to the Save method.
+		Save []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// R is the r argument value.
+			R *backup.Recovery
+		}
+	}
+	lockEmpty          sync.RWMutex
+	lockFindByOwner    sync.RWMutex
+	lockFindUnfinished sync.RWMutex
+	lockLoad           sync.RWMutex
+	lockSave           sync.RWMutex
+}
+
+// Empty calls EmptyFunc.
+func (mock *RecoveryRepositoryMock) Empty(ctx context.Context, ownerID uuid.UUID) (bool, error) {
+	if mock.EmptyFunc == nil {
+		panic("RecoveryRepositoryMock.EmptyFunc: method is nil but RecoveryRepository.Empty was just called")
+	}
+	callInfo := struct {
+		Ctx     context.Context
+		OwnerID uuid.UUID
+	}{
+		Ctx:     ctx,
+		OwnerID: ownerID,
+	}
+	mock.lockEmpty.Lock()
+	mock.calls.Empty = append(mock.calls.Empty, callInfo)
+	mock.lockEmpty.Unlock()
+	return mock.EmptyFunc(ctx, ownerID)
+}
+
+// EmptyCalls gets all the calls that were made to Empty.
+// Check the length with:
+//
+//	len(mockedRecoveryRepository.EmptyCalls())
+func (mock *RecoveryRepositoryMock) EmptyCalls() []struct {
+	Ctx     context.Context
+	OwnerID uuid.UUID
+} {
+	var calls []struct {
+		Ctx     context.Context
+		OwnerID uuid.UUID
+	}
+	mock.lockEmpty.RLock()
+	calls = mock.calls.Empty
+	mock.lockEmpty.RUnlock()
+	return calls
+}
+
+// FindByOwner calls FindByOwnerFunc.
+func (mock *RecoveryRepositoryMock) FindByOwner(ctx context.Context, ownerID uuid.UUID) (*backup.Recovery, error) {
+	if mock.FindByOwnerFunc == nil {
+		panic("RecoveryRepositoryMock.FindByOwnerFunc: method is nil but RecoveryRepository.FindByOwner was just called")
+	}
+	callInfo := struct {
+		Ctx     context.Context
+		OwnerID uuid.UUID
+	}{
+		Ctx:     ctx,
+		OwnerID: ownerID,
+	}
+	mock.lockFindByOwner.Lock()
+	mock.calls.FindByOwner = append(mock.calls.FindByOwner, callInfo)
+	mock.lockFindByOwner.Unlock()
+	return mock.FindByOwnerFunc(ctx, ownerID)
+}
+
+// FindByOwnerCalls gets all the calls that were made to FindByOwner.
+// Check the length with:
+//
+//	len(mockedRecoveryRepository.FindByOwnerCalls())
+func (mock *RecoveryRepositoryMock) FindByOwnerCalls() []struct {
+	Ctx     context.Context
+	OwnerID uuid.UUID
+} {
+	var calls []struct {
+		Ctx     context.Context
+		OwnerID uuid.UUID
+	}
+	mock.lockFindByOwner.RLock()
+	calls = mock.calls.FindByOwner
+	mock.lockFindByOwner.RUnlock()
+	return calls
+}
+
+// FindUnfinished calls FindUnfinishedFunc.
+func (mock *RecoveryRepositoryMock) FindUnfinished(ctx context.Context) ([]*backup.Recovery, error) {
+	if mock.FindUnfinishedFunc == nil {
+		panic("RecoveryRepositoryMock.FindUnfinishedFunc: method is nil but RecoveryRepository.FindUnfinished was just called")
+	}
+	callInfo := struct {
+		Ctx context.Context
+	}{
+		Ctx: ctx,
+	}
+	mock.lockFindUnfinished.Lock()
+	mock.calls.FindUnfinished = append(mock.calls.FindUnfinished, callInfo)
+	mock.lockFindUnfinished.Unlock()
+	return mock.FindUnfinishedFunc(ctx)
+}
+
+// FindUnfinishedCalls gets all the calls that were made to FindUnfinished.
+// Check the length with:
+//
+//	len(mockedRecoveryRepository.FindUnfinishedCalls())
+func (mock *RecoveryRepositoryMock) FindUnfinishedCalls() []struct {
+	Ctx context.Context
+} {
+	var calls []struct {
+		Ctx context.Context
+	}
+	mock.lockFindUnfinished.RLock()
+	calls = mock.calls.FindUnfinished
+	mock.lockFindUnfinished.RUnlock()
+	return calls
+}
+
+// Load calls LoadFunc.
+func (mock *RecoveryRepositoryMock) Load(ctx context.Context, r *backup.Recovery, tables map[string][]json.RawMessage) error {
+	if mock.LoadFunc == nil {
+		panic("RecoveryRepositoryMock.LoadFunc: method is nil but RecoveryRepository.Load was just called")
+	}
+	callInfo := struct {
+		Ctx    context.Context
+		R      *backup.Recovery
+		Tables map[string][]json.RawMessage
+	}{
+		Ctx:    ctx,
+		R:      r,
+		Tables: tables,
+	}
+	mock.lockLoad.Lock()
+	mock.calls.Load = append(mock.calls.Load, callInfo)
+	mock.lockLoad.Unlock()
+	return mock.LoadFunc(ctx, r, tables)
+}
+
+// LoadCalls gets all the calls that were made to Load.
+// Check the length with:
+//
+//	len(mockedRecoveryRepository.LoadCalls())
+func (mock *RecoveryRepositoryMock) LoadCalls() []struct {
+	Ctx    context.Context
+	R      *backup.Recovery
+	Tables map[string][]json.RawMessage
+} {
+	var calls []struct {
+		Ctx    context.Context
+		R      *backup.Recovery
+		Tables map[string][]json.RawMessage
+	}
+	mock.lockLoad.RLock()
+	calls = mock.calls.Load
+	mock.lockLoad.RUnlock()
+	return calls
+}
+
+// Save calls SaveFunc.
+func (mock *RecoveryRepositoryMock) Save(ctx context.Context, r *backup.Recovery) error {
+	if mock.SaveFunc == nil {
+		panic("RecoveryRepositoryMock.SaveFunc: method is nil but RecoveryRepository.Save was just called")
+	}
+	callInfo := struct {
+		Ctx context.Context
+		R   *backup.Recovery
+	}{
+		Ctx: ctx,
+		R:   r,
+	}
+	mock.lockSave.Lock()
+	mock.calls.Save = append(mock.calls.Save, callInfo)
+	mock.lockSave.Unlock()
+	return mock.SaveFunc(ctx, r)
+}
+
+// SaveCalls gets all the calls that were made to Save.
+// Check the length with:
+//
+//	len(mockedRecoveryRepository.SaveCalls())
+func (mock *RecoveryRepositoryMock) SaveCalls() []struct {
+	Ctx context.Context
+	R   *backup.Recovery
+} {
+	var calls []struct {
+		Ctx context.Context
+		R   *backup.Recovery
+	}
+	mock.lockSave.RLock()
+	calls = mock.calls.Save
+	mock.lockSave.RUnlock()
 	return calls
 }

@@ -42,6 +42,14 @@ func TestBackupStore(t *testing.T) {
 		require.NoError(t, err)
 		require.Equal(t, map[string]int64{"bonsai/photos/a.jpg": 5}, found)
 
+		data, err := store.Get(t.Context(), "bonsai/photos/a.jpg", 5)
+		require.NoError(t, err)
+		require.Equal(t, "12345", string(data))
+		_, err = store.Get(t.Context(), "bonsai/photos/a.jpg", 4)
+		require.ErrorIs(t, err, backup.ErrInvalidCopy)
+		_, err = store.Get(t.Context(), "bonsai/photos/b.jpg", 5)
+		require.ErrorIs(t, err, backup.ErrFileNotFound)
+
 		denied := stores.Open(&backup.Destination{Endpoint: endpoint, Region: "us-east-1", Bucket: bucket, AccessKey: accessKey}, wrong)
 		require.ErrorIs(t, denied.Put(t.Context(), "bonsai/x", "text/plain", []byte("x")), backup.ErrDenied)
 	})

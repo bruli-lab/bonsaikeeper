@@ -46,6 +46,7 @@ type ExportView struct {
 type exportDocument struct {
 	Format     string                       `json:"format"`
 	Version    int                          `json:"version"`
+	Schema     int64                        `json:"schema"`
 	ExportedAt time.Time                    `json:"exported_at"`
 	Tables     map[string][]json.RawMessage `json:"tables"`
 }
@@ -84,7 +85,11 @@ func exportData(ctx context.Context, reader ExportReader, ownerID uuid.UUID, at 
 	if err != nil {
 		return nil, err
 	}
-	data, err := json.MarshalIndent(exportDocument{Format: exportFormat, Version: exportVersion, ExportedAt: at, Tables: tables}, "", "  ")
+	schema, err := reader.Schema(ctx)
+	if err != nil {
+		return nil, err
+	}
+	data, err := json.MarshalIndent(exportDocument{Format: exportFormat, Version: exportVersion, Schema: schema, ExportedAt: at, Tables: tables}, "", "  ")
 	if err != nil {
 		return nil, fmt.Errorf("failed to encode the export: %w", err)
 	}

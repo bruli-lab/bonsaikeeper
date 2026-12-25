@@ -106,6 +106,9 @@ func NewHandler(opts *Options) (http.Handler, error) {
 		mux.Handle("POST /profile/backup", a.requireUser(http.HandlerFunc(a.saveBackup)))
 		mux.Handle("POST /profile/backup/test", a.requireUser(http.HandlerFunc(a.testBackup)))
 		mux.Handle("POST /profile/backup/run", a.requireUser(http.HandlerFunc(a.requestBackup)))
+		mux.Handle("GET /profile/recovery", a.requireUser(http.HandlerFunc(a.recoveryCopies)))
+		mux.Handle("POST /profile/recovery", a.requireUser(http.HandlerFunc(a.requestRecovery)))
+		mux.Handle("GET /profile/recovery/{copy}", a.requireUser(http.HandlerFunc(a.recoveryCopy)))
 		mux.Handle("POST /profile/backup/delete", a.requireUser(http.HandlerFunc(a.deleteBackup)))
 	}
 	mux.Handle("GET /profile/export", a.requireUser(http.HandlerFunc(a.exportData)))

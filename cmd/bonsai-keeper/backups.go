@@ -25,6 +25,22 @@ type backupDeps struct {
 	queries   cqs.QueryBus
 	publisher listener.ReminderPublisher
 	run       app.RunBackupDeps
+	trees     app.TreeRepository
+	images    app.ImageProcessor
+	recovery  app.RecoveryRepository
+}
+
+func subscribeRecovery(d *backupDeps) {
+	deps := app.RecoveryDeps{
+		Users: d.run.Users, Backups: d.run.Backups, Recoveries: d.recovery, Tables: d.run.Tables, Box: d.run.Box, Stores: d.run.Stores,
+	}
+	d.commands.Subscribe(app.RequestRecoveryCmdName, app.NewRequestRecovery(d.run.Users, d.recovery, d.tracer))
+	d.commands.Subscribe(app.RunRecoveryCmdName, app.NewRunRecovery(&app.RunRecoveryDeps{
+		RecoveryDeps: deps, Photos: d.run.Photos, Storage: d.run.Storage, Images: d.images,
+	}, d.tracer))
+	d.queries.Subscribe(app.ListCopiesQueryName, app.NewListCopies(&deps, d.tracer))
+	d.queries.Subscribe(app.FindCopyQueryName, app.NewFindCopy(&deps, d.tracer))
+	d.queries.Subscribe(app.FindDueRecoveriesQueryName, app.NewFindDueRecoveries(d.recovery, d.tracer))
 }
 
 func startBackups(ctx context.Context, d *backupDeps) (func(), error) {
@@ -53,8 +69,9 @@ func startBackups(ctx context.Context, d *backupDeps) (func(), error) {
 	d.commands.Subscribe(app.TestBackupCmdName, app.NewTestBackup(backups, box, d.run.Stores, own, d.tracer))
 	d.commands.Subscribe(app.RequestBackupCmdName, app.NewRequestBackup(backups, d.tracer))
 	d.commands.Subscribe(app.DeleteBackupCmdName, app.NewDeleteBackup(backups, d.tracer))
-	d.queries.Subscribe(app.FindBackupQueryName, app.NewFindBackup(d.run.Users, backups, d.tracer))
-	d.queries.Subscribe(app.FindDueBackupsQueryName, app.NewFindDueBackups(d.run.Users, backups, d.tracer))
+	d.queries.Subscribe(app.FindBackupQueryName, app.NewFindBackup(d.run.Users, d.trees, backups, d.recovery, d.tracer))
+	d.queries.Subscribe(app.FindDueBackupsQueryName, app.NewFindDueBackups(d.run.Users, d.trees, backups, d.tracer))
+	subscribeRecovery(d)
 	worker := scheduler.NewBackups(d.queries, d.commands, d.conf.Backup.Tick, d.log)
 	workerCtx, cancel := context.WithCancel(ctx)
 	var wg sync.WaitGroup

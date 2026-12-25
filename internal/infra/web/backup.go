@@ -25,6 +25,7 @@ type backupPanel struct {
 	Copied      string
 	Failure     string
 	Next        string
+	Recovering  *recoveryPanel
 	Error       string
 	Tested      bool
 }
@@ -40,10 +41,10 @@ func (a *server) backupPanel(r *http.Request) (*backupPanel, error) {
 		return nil, errUnexpectedResult
 	}
 	localizer := localizerFrom(r.Context())
-	panel := &backupPanel{BackupView: v, Frequencies: backup.Frequencies}
+	panel := &backupPanel{BackupView: v, Frequencies: backup.Frequencies, Recovering: newRecoveryPanel(localizer, &v.Recovery)}
 	if !v.StartedAt.IsZero() {
 		panel.Running = localizer.T("backup.running", formatMoment(localizer.Locale(), v.StartedAt))
-	} else if v.Requested {
+	} else if v.Requested && !v.NoTrees {
 		panel.Running = localizer.T("backup.requested")
 	}
 	if !v.SucceededAt.IsZero() {
@@ -52,7 +53,7 @@ func (a *server) backupPanel(r *http.Request) (*backupPanel, error) {
 	}
 	if !v.FailedSince.IsZero() {
 		panel.Failure = localizer.T("backup.failing", formatMoment(localizer.Locale(), v.FailedSince)) + " " + localizer.T("backup.reason."+v.Reason)
-	} else if !v.NextAt.IsZero() && panel.Running == "" {
+	} else if !v.NextAt.IsZero() && panel.Running == "" && !v.NoTrees {
 		next := v.NextAt
 		if next.Before(time.Now()) {
 			next = time.Now().In(next.Location())

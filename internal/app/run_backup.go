@@ -119,7 +119,7 @@ func (h *RunBackup) copy(ctx context.Context, b *backup.Backup, owner *user.User
 	if err != nil {
 		return backup.Copied{}, err
 	}
-	copied, err := h.copyPhotos(ctx, store, settings.Destination.Folder+"/photos/", photos)
+	copied, err := h.copyPhotos(ctx, store, settings.Destination.Folder, photos)
 	if err != nil {
 		return backup.Copied{}, err
 	}
@@ -136,13 +136,13 @@ func (h *RunBackup) copy(ctx context.Context, b *backup.Backup, owner *user.User
 }
 
 func (h *RunBackup) copyPhotos(ctx context.Context, store BackupStore, folder string, photos []*photo.Photo) (backup.Copied, error) {
-	stored, err := store.List(ctx, folder)
+	stored, err := store.List(ctx, folder+"/photos/")
 	if err != nil {
 		return backup.Copied{}, err
 	}
 	var copied backup.Copied
 	for _, p := range photos {
-		key := folder + p.ID().String() + "." + p.File().Format.Extension()
+		key := photoKey(folder, p)
 		size, found := stored[key]
 		if !found || size != p.File().Bytes {
 			size, err = h.copyPhoto(ctx, store, p, key)

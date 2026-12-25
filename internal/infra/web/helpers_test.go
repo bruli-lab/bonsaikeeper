@@ -41,6 +41,8 @@ type envOptions struct {
 	diagnosis     bool
 	backups       bool
 	backup        app.BackupView
+	copies        []app.CopyView
+	copy          app.CopyContentView
 	commandErrs   map[string]error
 	queryErr      error
 	admin         bool
@@ -354,7 +356,8 @@ func (o *envOptions) answer(query cqs.Query) (any, error) {
 	case app.ListWorksQuery, app.FindWorkQuery, app.ListPlannedWorksQuery, app.FindPlannedWorkQuery:
 		return o.answerWorks(query)
 	case app.ListAlertsQuery, app.CountAlertsQuery, app.ReadPhotoQuery, app.ListWorkTemplatesQuery, app.FindWorkTemplateQuery,
-		app.ListRulesQuery, app.FindRuleQuery, app.ApplicationAdviceQuery, app.ReplacedSchedulesQuery, app.ExportQuery, app.FindBackupQuery:
+		app.ListRulesQuery, app.FindRuleQuery, app.ApplicationAdviceQuery, app.ReplacedSchedulesQuery, app.ExportQuery, app.FindBackupQuery,
+		app.ListCopiesQuery, app.FindCopyQuery:
 		return o.answerOther(query)
 	case app.ListMemosQuery, app.FindMemoQuery, app.ListDoneMemosQuery, app.ListFeedingPlansQuery, app.FindFeedingPlanQuery:
 		return o.answerMemos(query)
@@ -404,6 +407,10 @@ func (o *envOptions) answerOther(query cqs.Query) (any, error) {
 		return slices.Clone(o.templates), nil
 	case app.FindWorkTemplateQuery:
 		return findView(o.templates, q.ID, func(v app.WorkTemplateView) uuid.UUID { return v.ID }, work.ErrTemplateNotFound)
+	case app.ListCopiesQuery:
+		return o.copies, nil
+	case app.FindCopyQuery:
+		return o.copy, nil
 	case app.FindBackupQuery:
 		return o.backup, nil
 	case app.ExportQuery:

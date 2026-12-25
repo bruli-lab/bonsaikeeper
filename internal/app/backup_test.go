@@ -6,12 +6,14 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"slices"
 	"testing"
 	"time"
 
 	"github.com/bruli-lab/bonsaiKeeper/internal/app"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/backup"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/photo"
+	"github.com/bruli-lab/bonsaiKeeper/internal/domain/tree"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/user"
 	"github.com/bruli-lab/bonsaiKeeper/internal/fixtures"
 	"github.com/bruli-lab/go-core/cqs"
@@ -123,6 +125,7 @@ type memoryStore struct {
 	files   map[string][]byte
 	putErr  error
 	listErr error
+	getErr  error
 	puts    []string
 	onPut   func()
 }
@@ -137,6 +140,16 @@ func (m *memoryStore) mock() *BackupStoreMock {
 				}
 			}
 			return found, m.listErr
+		},
+		GetFunc: func(_ context.Context, key string, _ int64) ([]byte, error) {
+			if m.getErr != nil {
+				return nil, m.getErr
+			}
+			data, found := m.files[key]
+			if !found {
+				return nil, backup.ErrFileNotFound
+			}
+			return data, nil
 		},
 		PutFunc: func(_ context.Context, key, _ string, data []byte) error {
 			if m.onPut != nil {
@@ -210,6 +223,19 @@ type backupRun struct {
 	photos  []*photo.Photo
 }
 
+func schemaOf(version int64) func(context.Context) (int64, error) {
+	return func(context.Context) (int64, error) { return version, nil }
+}
+
+func treesOf(owners ...uuid.UUID) *TreeRepositoryMock {
+	return &TreeRepositoryMock{FindByOwnerFunc: func(_ context.Context, ownerID uuid.UUID) ([]*tree.Tree, error) {
+		if slices.Contains(owners, ownerID) {
+			return []*tree.Tree{fixtures.TreeBuilder{OwnerID: &ownerID}.Build()}, nil
+		}
+		return nil, nil
+	}}
+}
+
 func newBackupRun(status *backup.Status) *backupRun {
 	content := []byte("original")
 	size := int64(len(content))
@@ -229,7 +255,7 @@ func newBackupRun(status *backup.Status) *backupRun {
 			return fixtures.UserBuilder{Reminders: new(fixtures.MustReminders("bonsai-pau", "09:00", "ca"))}.Build(), nil
 		}},
 		Photos: &PhotoRepositoryMock{FindByOwnerFunc: func(context.Context, uuid.UUID) ([]*photo.Photo, error) { return r.photos, nil }},
-		Tables: &ExportReaderMock{TablesFunc: func(context.Context, uuid.UUID) (map[string][]json.RawMessage, error) {
+		Tables: &ExportReaderMock{SchemaFunc: schemaOf(5), TablesFunc: func(context.Context, uuid.UUID) (map[string][]json.RawMessage, error) {
 			return map[string][]json.RawMessage{"trees": {}}, nil
 		}},
 		Storage: r.storage, Backups: r.backups, Box: fakeBox(), Stores: storesOf(r.store),
@@ -261,6 +287,7 @@ func TestRunBackup_Handle(t *testing.T) {
 		data := "bonsai-keeper/data/2026-12-25.json"
 		require.Equal(t, []string{"bonsai-keeper/photos/" + r.photos[1].ID().String() + ".jpg", data}, r.store.puts)
 		require.Contains(t, string(r.store.files[data]), "bonsai-keeper-export")
+		require.Contains(t, string(r.store.files[data]), `"schema": 5`)
 		require.NotContains(t, r.store.files, "bonsai-keeper/data/2026-10-02.json")
 		require.Contains(t, r.store.files, "bonsai-keeper/data/2026-10-03.json")
 		require.Contains(t, r.store.files, "bonsai-keeper/data/notes.txt")
@@ -368,9 +395,10 @@ func TestBackupRequestsAndQueries(t *testing.T) {
 	when they are read,
 	then the defaults are returned`, func(t *testing.T) {
 		t.Parallel()
-		result, err := app.NewFindBackup(users, backupsOf(nil, backup.ErrNotFound), tracer()).Handle(t.Context(), app.FindBackupQuery{OwnerID: careOwnerID})
+		result, err := app.NewFindBackup(users, treesOf(), backupsOf(nil, backup.ErrNotFound), recoveriesOf(nil, false), tracer()).
+			Handle(t.Context(), app.FindBackupQuery{OwnerID: careOwnerID})
 		require.NoError(t, err)
-		require.Equal(t, app.BackupView{Region: "us-east-1", Folder: "bonsai-keeper", Frequency: "monthly", RunAt: "03:00"}, result)
+		require.Equal(t, app.BackupView{Region: "us-east-1", Folder: "bonsai-keeper", Frequency: "monthly", RunAt: "03:00", NoTrees: true}, result)
 	})
 
 	t.Run(`Given stored settings with a copy,
@@ -378,7 +406,8 @@ func TestBackupRequestsAndQueries(t *testing.T) {
 	then the moments are in the timezone of the owner`, func(t *testing.T) {
 		t.Parallel()
 		stored := fixtures.BackupBuilder{Status: &backup.Status{SucceededAt: now, Copied: backup.Copied{Photos: 4, Bytes: 9}}}.Build()
-		result, err := app.NewFindBackup(users, backupsOf(stored, nil), tracer()).Handle(t.Context(), app.FindBackupQuery{OwnerID: careOwnerID})
+		result, err := app.NewFindBackup(users, treesOf(careOwnerID), backupsOf(stored, nil), recoveriesOf(nil, false), tracer()).
+			Handle(t.Context(), app.FindBackupQuery{OwnerID: careOwnerID})
 		require.NoError(t, err)
 		view, ok := result.(app.BackupView)
 		require.True(t, ok)
@@ -388,18 +417,19 @@ func TestBackupRequestsAndQueries(t *testing.T) {
 		require.Equal(t, 4, view.Photos)
 	})
 
-	t.Run(`Given a due copy and another one that is not,
+	t.Run(`Given a due copy, another one that is not and another one of an owner without trees,
 	when the due ones are listed,
 	then only the first is returned`, func(t *testing.T) {
 		t.Parallel()
-		due, later := uuid.New(), uuid.New()
+		due, later, empty := uuid.New(), uuid.New(), uuid.New()
 		backups := &BackupRepositoryMock{FindCandidatesFunc: func(context.Context) ([]*backup.Backup, error) {
 			return []*backup.Backup{
 				fixtures.BackupBuilder{OwnerID: &due, Status: &backup.Status{RequestedAt: now}}.Build(),
+				fixtures.BackupBuilder{OwnerID: &empty, Status: &backup.Status{RequestedAt: now}}.Build(),
 				fixtures.BackupBuilder{OwnerID: &later, Status: &backup.Status{SucceededAt: now}}.Build(),
 			}, nil
 		}}
-		result, err := app.NewFindDueBackups(users, backups, tracer()).Handle(t.Context(), app.FindDueBackupsQuery{Now: now})
+		result, err := app.NewFindDueBackups(users, treesOf(due, later), backups, tracer()).Handle(t.Context(), app.FindDueBackupsQuery{Now: now})
 		require.NoError(t, err)
 		require.Equal(t, []uuid.UUID{due}, result)
 	})

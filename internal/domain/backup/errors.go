@@ -18,6 +18,13 @@ var (
 	ErrBucketNotFound = errors.New("the backup bucket does not exist")
 	ErrRejected       = errors.New("the backup storage rejects the request")
 	ErrSecretUnusable = errors.New("the backup secret cannot be decrypted")
+
+	ErrFileNotFound     = errors.New("the file is not in the backup storage")
+	ErrCopyNotFound     = errors.New("copy not found")
+	ErrInvalidCopy      = errors.New("the copy cannot be read")
+	ErrNewerCopy        = errors.New("the copy was made by a newer version")
+	ErrNotEmpty         = errors.New("the app already has data")
+	ErrRecoveryNotFound = errors.New("recovery not found")
 )
 
 type Reason string
@@ -29,21 +36,35 @@ const (
 	Rejected       Reason = "rejected"
 	SecretUnusable Reason = "secret"
 	Internal       Reason = "internal"
+	NoSettings     Reason = "settings"
+	CopyNotFound   Reason = "copy"
+	InvalidCopy    Reason = "invalid"
+	NewerCopy      Reason = "newer"
+	NotEmpty       Reason = "not_empty"
 )
 
+var reasons = []struct {
+	err    error
+	reason Reason
+}{
+	{err: ErrUnreachable, reason: Unreachable},
+	{err: ErrDenied, reason: Denied},
+	{err: ErrBucketNotFound, reason: BucketNotFound},
+	{err: ErrRejected, reason: Rejected},
+	{err: ErrSecretUnusable, reason: SecretUnusable},
+	{err: ErrNotFound, reason: NoSettings},
+	{err: ErrFileNotFound, reason: CopyNotFound},
+	{err: ErrCopyNotFound, reason: CopyNotFound},
+	{err: ErrInvalidCopy, reason: InvalidCopy},
+	{err: ErrNewerCopy, reason: NewerCopy},
+	{err: ErrNotEmpty, reason: NotEmpty},
+}
+
 func ReasonOf(err error) Reason {
-	switch {
-	case errors.Is(err, ErrUnreachable):
-		return Unreachable
-	case errors.Is(err, ErrDenied):
-		return Denied
-	case errors.Is(err, ErrBucketNotFound):
-		return BucketNotFound
-	case errors.Is(err, ErrRejected):
-		return Rejected
-	case errors.Is(err, ErrSecretUnusable):
-		return SecretUnusable
-	default:
-		return Internal
+	for _, known := range reasons {
+		if errors.Is(err, known.err) {
+			return known.reason
+		}
 	}
+	return Internal
 }

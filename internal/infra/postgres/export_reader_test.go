@@ -29,7 +29,7 @@ func TestExportReader(t *testing.T) {
 		own, err := reader.Tables(t.Context(), w.owner)
 		require.NoError(t, err)
 		rows, err := w.pool.Query(t.Context(), `SELECT table_name::text FROM information_schema.tables
-			WHERE table_schema = 'public' AND table_name NOT IN ('schema_migrations', 'user_sessions', 'backups')`)
+			WHERE table_schema = 'public' AND table_name NOT IN ('schema_migrations', 'user_sessions', 'backups', 'recoveries')`)
 		require.NoError(t, err)
 		names, err := pgx.CollectRows(rows, pgx.RowTo[string])
 		require.NoError(t, err)

@@ -22,7 +22,7 @@ import (
 	"github.com/google/uuid"
 )
 
-//go:generate go tool moq -out repositories_mock_test.go -pkg app_test . UserRepository SessionRepository PasswordHasher SpeciesRepository ProductRepository TreeRepository PhotoRepository PhotoStorage ImageProcessor ApplicationRepository ScheduleRepository ProblemRepository CaseRepository WorkRepository PlannedWorkRepository AlertFactsReader DismissedAlertRepository ReminderFailureRepository WorkTemplateRepository MemoRepository DoneMemoRepository FeedingPlanRepository DiagnosisAdvisor DiagnosisSuggestionRepository RuleRepository ExportReader BackupRepository BackupStores BackupStore SecretBox
+//go:generate go tool moq -out repositories_mock_test.go -pkg app_test . UserRepository SessionRepository PasswordHasher SpeciesRepository ProductRepository TreeRepository PhotoRepository PhotoStorage ImageProcessor ApplicationRepository ScheduleRepository ProblemRepository CaseRepository WorkRepository PlannedWorkRepository AlertFactsReader DismissedAlertRepository ReminderFailureRepository WorkTemplateRepository MemoRepository DoneMemoRepository FeedingPlanRepository DiagnosisAdvisor DiagnosisSuggestionRepository RuleRepository ExportReader BackupRepository BackupStores BackupStore SecretBox RecoveryRepository
 
 type UserRepository interface {
 	Count(ctx context.Context) (int, error)
@@ -282,6 +282,7 @@ type RuleRepository interface {
 
 type ExportReader interface {
 	Tables(ctx context.Context, ownerID uuid.UUID) (map[string][]json.RawMessage, error)
+	Schema(ctx context.Context) (int64, error)
 }
 
 type BackupRepository interface {
@@ -299,8 +300,17 @@ type BackupStores interface {
 
 type BackupStore interface {
 	List(ctx context.Context, prefix string) (map[string]int64, error)
+	Get(ctx context.Context, key string, limit int64) ([]byte, error)
 	Put(ctx context.Context, key, contentType string, data []byte) error
 	Delete(ctx context.Context, key string) error
+}
+
+type RecoveryRepository interface {
+	FindByOwner(ctx context.Context, ownerID uuid.UUID) (*backup.Recovery, error)
+	FindUnfinished(ctx context.Context) ([]*backup.Recovery, error)
+	Empty(ctx context.Context, ownerID uuid.UUID) (bool, error)
+	Save(ctx context.Context, r *backup.Recovery) error
+	Load(ctx context.Context, r *backup.Recovery, tables map[string][]json.RawMessage) error
 }
 
 type SecretBox interface {

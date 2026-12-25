@@ -35,13 +35,41 @@ func (b *Backups) Run(ctx context.Context) {
 }
 
 func (b *Backups) Tick(ctx context.Context, now time.Time) error {
-	result, err := b.queries.Handle(ctx, app.FindDueBackupsQuery{Now: now})
+	return errors.Join(b.recover(ctx, now), b.backUp(ctx, now))
+}
+
+func (b *Backups) due(ctx context.Context, query cqs.Query) ([]uuid.UUID, error) {
+	result, err := b.queries.Handle(ctx, query)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	owners, ok := result.([]uuid.UUID)
 	if !ok {
-		return UnexpectedResultError{result: result}
+		return nil, UnexpectedResultError{result: result}
+	}
+	return owners, nil
+}
+
+func (b *Backups) recover(ctx context.Context, now time.Time) error {
+	owners, err := b.due(ctx, app.FindDueRecoveriesQuery{Now: now})
+	if err != nil {
+		return err
+	}
+	var errs []error
+	for _, id := range owners {
+		if _, err := b.commands.Handle(ctx, app.RunRecoveryCmd{OwnerID: id, At: now}); err != nil {
+			errs = append(errs, fmt.Errorf("recovery of %s: %w", id, err))
+			continue
+		}
+		b.log.InfoContext(ctx, "Recovery done", "user", id)
+	}
+	return errors.Join(errs...)
+}
+
+func (b *Backups) backUp(ctx context.Context, now time.Time) error {
+	owners, err := b.due(ctx, app.FindDueBackupsQuery{Now: now})
+	if err != nil {
+		return err
 	}
 	var errs []error
 	for _, id := range owners {

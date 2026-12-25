@@ -78,6 +78,17 @@ func NewExportReader(pool *pgxpool.Pool, tracer trace.Tracer) *ExportReader {
 	return &ExportReader{pool: pool, tracer: tracer}
 }
 
+func (r *ExportReader) Schema(ctx context.Context) (int64, error) {
+	ctx, span := r.tracer.Start(ctx, "ExportReader.Schema")
+	defer span.End()
+	var version int64
+	if err := r.pool.QueryRow(ctx, "SELECT version FROM schema_migrations").Scan(&version); err != nil {
+		return 0, recordError(span, fmt.Errorf("failed to read the version of the database: %w", err))
+	}
+	span.SetStatus(codes.Ok, "version read")
+	return version, nil
+}
+
 func (r *ExportReader) Tables(ctx context.Context, ownerID uuid.UUID) (map[string][]json.RawMessage, error) {
 	ctx, span := r.tracer.Start(ctx, "ExportReader.Tables", trace.WithAttributes(attribute.String("user.id", ownerID.String())))
 	defer span.End()

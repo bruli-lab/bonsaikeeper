@@ -41,7 +41,7 @@ func TestExport_Handle(t *testing.T) {
 		when Handle method is called,
 		then it returns the expected export`, func(t *testing.T) {
 			t.Parallel()
-			tables := &ExportReaderMock{TablesFunc: func(_ context.Context, id uuid.UUID) (map[string][]json.RawMessage, error) {
+			tables := &ExportReaderMock{SchemaFunc: schemaOf(5), TablesFunc: func(_ context.Context, id uuid.UUID) (map[string][]json.RawMessage, error) {
 				require.Equal(t, ownerID, id)
 				return map[string][]json.RawMessage{"trees": {json.RawMessage(`{"name":"Savina"}`)}}, tt.tablesErr
 			}}
@@ -65,7 +65,8 @@ func TestExport_Handle(t *testing.T) {
 			require.NoError(t, err)
 			view, ok := result.(app.ExportView)
 			require.True(t, ok)
-			require.JSONEq(t, `{"format":"bonsai-keeper-export","version":1,"exported_at":"2026-12-24T18:00:00Z","tables":{"trees":[{"name":"Savina"}]}}`, string(view.Data))
+			require.JSONEq(t, `{"format":"bonsai-keeper-export","version":1,"schema":5,
+				"exported_at":"2026-12-24T18:00:00Z","tables":{"trees":[{"name":"Savina"}]}}`, string(view.Data))
 			require.Equal(t, []app.ExportPhotoView{
 				{ID: photoID, SubjectID: treeID, Subject: "Savina", TakenOn: "2025-05-10", Format: "jpeg"},
 				{ID: labelID, SubjectID: productID, Subject: "Calci", Label: true, TakenOn: "2025-06-01", Format: "jpeg"},

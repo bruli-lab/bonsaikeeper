@@ -1,0 +1,35 @@
+{{define "content"}}{{$d := .Data}}
+<a class="bk-back" href="/profile#backup"><i class="bi bi-arrow-left" aria-hidden="true"></i> {{.T "recovery.back"}}</a>
+<section class="bk-page-header">
+    <h1>{{if $d.Copy}}{{.T "recovery.copy_title" $d.Date}}{{else}}{{.T "recovery.title"}}{{end}}</h1>
+</section>
+{{template "alert" $d.Error}}
+{{with $d.Copy}}
+<section class="bk-panel">
+    <p>{{$.T "recovery.contents"}}</p>
+    <ul>
+        <li>{{$.T "recovery.trees" .Trees}}</li>
+        <li>{{$.T "recovery.photos" .Photos}}</li>
+        <li>{{$.T "recovery.applications" .Applications}}</li>
+        <li>{{$.T "recovery.works" .Works}}</li>
+    </ul>
+    <p>{{$.T "recovery.replaces"}}</p>
+    <form method="post" action="/profile/recovery" class="d-flex flex-wrap gap-2">
+        <input type="hidden" name="copy" value="{{.Day}}">
+        <button type="submit" class="btn btn-success"><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i> {{$.T "recovery.start"}}</button>
+        <a class="btn btn-outline-secondary" href="/profile/recovery">{{$.T "recovery.other"}}</a>
+    </form>
+</section>
+{{else}}
+{{if $d.Copies}}
+<p class="bk-page-intro">{{.T "recovery.intro"}}</p>
+<div class="list-group">
+    {{range $d.Copies}}
+    <a class="list-group-item list-group-item-action d-flex justify-content-between" href="/profile/recovery/{{.Day}}"><span>{{.Date}}</span><span>{{.Size}} MB</span></a>
+    {{end}}
+</div>
+{{else if not $d.Error}}
+<p class="bk-empty">{{.T "recovery.empty"}}</p>
+{{end}}
+{{end}}
+{{end}}

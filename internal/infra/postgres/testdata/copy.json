@@ -1,0 +1,127 @@
+{
+  "format": "bonsai-keeper-export",
+  "version": 1,
+  "exported_at": "2026-12-24T18:05:06Z",
+  "tables": {
+    "users": [
+      {"id": "90000000-0000-4000-8000-000000000001", "role": "admin", "email": "old@example.com", "timezone": "Europe/London", "created_at": "2026-12-24T18:05:06.123456+00:00", "ntfy_topic": "bonsai-copy", "updated_at": "2026-12-24T18:05:06.123456+00:00", "reminder_at": "08:15", "display_name": "Pau de la còpia", "dosing_mix_ml": 75.5, "reminder_locale": "ca", "alert_postponements": 5, "dosing_water_litres": 10, "alert_wire_on_months": 3, "alert_case_quiet_days": 14, "alert_tree_forgotten_days": 60, "alert_tree_no_photo_months": 6}
+    ],
+    "species": [
+      {"id": "87000000-0000-4000-8000-000000000001", "family": "Copiaceae", "foliage": "evergreen", "name_ca": "Espècie de la còpia", "name_en": "Species of the copy", "created_at": "2026-12-24T18:05:06.123456+00:00", "updated_at": "2026-12-24T18:05:06.123456+00:00", "plant_group": "conifer", "scientific_name": "Copia exemplaris"}
+    ],
+    "products": [
+      {"id": "98000000-0000-4000-8000-000000000001", "dose": "", "name": "Sabó", "brand": "", "methods": ["spray", "other"], "owner_id": "90000000-0000-4000-8000-000000000001", "rotation": "oil", "created_at": "2026-12-24T18:05:06.123456+00:00", "updated_at": "2026-12-24T18:05:06.123456+00:00", "composition": "", "description": "", "product_type": "insecticide", "yearly_limit": 3},
+      {"id": "98000000-0000-4000-8000-000000000002", "dose": "", "name": "Producte del catàleg", "brand": "", "methods": ["watering"], "owner_id": null, "rotation": "", "created_at": "2026-12-24T18:05:06.123456+00:00", "updated_at": "2026-12-24T18:05:06.123456+00:00", "composition": "", "description": "", "product_type": "fertilizer", "yearly_limit": null}
+    ],
+    "user_products": [
+      {"user_id": "90000000-0000-4000-8000-000000000001", "product_id": "98000000-0000-4000-8000-000000000002", "selected_at": "2026-12-24T18:05:06.123456+00:00"}
+    ],
+    "trees": [
+      {"id": "91000000-0000-4000-8000-000000000001", "name": "Olivera «vella»", "notes": "dues\nlínies", "source": "yamadori", "status": "active", "owner_id": "90000000-0000-4000-8000-000000000001", "created_at": "2026-12-24T18:05:06.123456+00:00", "deleted_at": null, "species_id": "87000000-0000-4000-8000-000000000001", "updated_at": "2026-12-24T18:05:06.123456+00:00", "acquired_on": "2020-02-03", "cover_photo_id": "92000000-0000-4000-8000-000000000001"},
+      {"id": "91000000-0000-4000-8000-000000000002", "name": "Esborrat", "notes": "", "source": "", "status": "dead", "owner_id": "90000000-0000-4000-8000-000000000001", "created_at": "2026-12-24T18:05:06.123456+00:00", "deleted_at": "2026-12-24T18:05:06.123456+00:00", "species_id": "87000000-0000-4000-8000-000000000001", "updated_at": "2026-12-24T18:05:06.123456+00:00", "acquired_on": null, "cover_photo_id": null}
+    ],
+    "photos": [
+      {"id": "92000000-0000-4000-8000-000000000001", "width": 600, "format": "jpeg", "height": 400, "caption": "Peu", "case_id": "97000000-0000-4000-8000-000000000001", "tree_id": "91000000-0000-4000-8000-000000000001", "owner_id": "90000000-0000-4000-8000-000000000001", "taken_on": "2026-11-01", "created_at": "2026-12-24T18:05:06.123456+00:00", "product_id": null, "size_bytes": 1234, "updated_at": "2026-12-24T18:05:06.123456+00:00"},
+      {"id": "92000000-0000-4000-8000-000000000002", "width": 600, "format": "jpeg", "height": 400, "caption": "", "case_id": null, "tree_id": null, "owner_id": "90000000-0000-4000-8000-000000000001", "taken_on": "2026-11-01", "created_at": "2026-12-24T18:05:06.123456+00:00", "product_id": "98000000-0000-4000-8000-000000000001", "size_bytes": 1234, "updated_at": "2026-12-24T18:05:06.123456+00:00"}
+    ],
+    "care_applications": [
+      {"id": "93000000-0000-4000-8000-000000000001", "notes": "", "method": "fertigation", "case_id": "97000000-0000-4000-8000-000000000001", "owner_id": "90000000-0000-4000-8000-000000000001", "applied_on": "2026-11-03", "created_at": "2026-12-24T18:05:06.123456+00:00", "updated_at": "2026-12-24T18:05:06.123456+00:00", "dosing_mix_ml": 60.25, "dosing_water_litres": 10}
+    ],
+    "care_application_products": [
+      {"dose": "2 ml/L", "position": 0, "product_id": "98000000-0000-4000-8000-000000000001", "application_id": "93000000-0000-4000-8000-000000000001"}
+    ],
+    "care_application_species": [
+      {"species_id": "87000000-0000-4000-8000-000000000001", "application_id": "93000000-0000-4000-8000-000000000001"}
+    ],
+    "care_application_trees": [
+      {"tree_id": "91000000-0000-4000-8000-000000000001", "application_id": "93000000-0000-4000-8000-000000000001"}
+    ],
+    "care_schedules": [
+      {"id": "94000000-0000-4000-8000-000000000001", "notes": "", "method": "spray", "paused": false, "case_id": "97000000-0000-4000-8000-000000000001", "next_on": "2027-01-05", "owner_id": "90000000-0000-4000-8000-000000000001", "start_on": "2026-11-03", "created_at": "2026-12-24T18:05:06.123456+00:00", "updated_at": "2026-12-24T18:05:06.123456+00:00", "reminded_at": "2026-12-24T18:05:06.123456+00:00", "repeat_unit": "week", "postponed_to": null, "repeat_count": null, "repeat_every": 2, "dosing_mix_ml": null, "postponements": 2, "repeat_ends_on": null, "repeat_month_by": "", "repeat_weekdays": 4, "repeat_season_end": "", "dosing_water_litres": null}
+    ],
+    "care_schedule_products": [
+      {"dose": "1 ml/L", "position": 0, "product_id": "98000000-0000-4000-8000-000000000001", "schedule_id": "94000000-0000-4000-8000-000000000001"}
+    ],
+    "care_schedule_species": [
+      {"species_id": "87000000-0000-4000-8000-000000000001", "schedule_id": "94000000-0000-4000-8000-000000000001"}
+    ],
+    "care_schedule_trees": [
+      {"tree_id": "91000000-0000-4000-8000-000000000001", "schedule_id": "94000000-0000-4000-8000-000000000001"}
+    ],
+    "feeding_plans": [
+      {"id": "95000000-0000-4000-8000-000000000001", "name": "Adob", "paused": false, "owner_id": "90000000-0000-4000-8000-000000000001", "prep_day": 5, "start_on": "2026-03-01", "bottle_ml": 500, "created_at": "2026-12-24T18:05:06.123456+00:00", "updated_at": "2026-12-24T18:05:06.123456+00:00", "reminded_at": null, "postponed_to": null}
+    ],
+    "feeding_bottles": [
+      {"id": "96000000-0000-4000-8000-000000000001", "notes": "Ampolla", "plan_id": "95000000-0000-4000-8000-000000000001", "position": 0}
+    ],
+    "feeding_bottle_products": [
+      {"dose": "2 ml/L", "position": 0, "bottle_id": "96000000-0000-4000-8000-000000000001", "product_id": "98000000-0000-4000-8000-000000000001"}
+    ],
+    "feeding_plan_weeks": [
+      {"week": 12, "plan_id": "95000000-0000-4000-8000-000000000001", "bottle_id": "96000000-0000-4000-8000-000000000001"}
+    ],
+    "feeding_plan_marks": [
+      {"week": 12, "year": 2026, "state": "done", "plan_id": "95000000-0000-4000-8000-000000000001", "application_id": "93000000-0000-4000-8000-000000000001"}
+    ],
+    "health_problems": [
+      {"id": "99000000-0000-4000-8000-000000000001", "kind": "fungus", "name_ca": "Taca", "name_en": "Spot", "owner_id": "90000000-0000-4000-8000-000000000001", "signs_ca": "", "signs_en": "", "advice_ca": "", "advice_en": "", "created_at": "2026-12-24T18:05:06.123456+00:00", "updated_at": "2026-12-24T18:05:06.123456+00:00"}
+    ],
+    "health_cases": [
+      {"id": "97000000-0000-4000-8000-000000000001", "kind": "fungus", "parts": 5, "lessons": "", "owner_id": "90000000-0000-4000-8000-000000000001", "symptoms": "Taques", "certainty": "confirmed", "closed_on": null, "created_at": "2026-12-24T18:05:06.123456+00:00", "noticed_on": "2026-11-01", "problem_id": "99000000-0000-4000-8000-000000000001", "updated_at": "2026-12-24T18:05:06.123456+00:00", "problem_name": ""}
+    ],
+    "health_case_trees": [
+      {"result": null, "case_id": "97000000-0000-4000-8000-000000000001", "tree_id": "91000000-0000-4000-8000-000000000001", "position": 0}
+    ],
+    "health_observations": [
+      {"id": "86000000-0000-4000-8000-000000000001", "notes": "Millor", "trend": "better", "case_id": "97000000-0000-4000-8000-000000000001", "created_at": "2026-12-24T18:05:06.123456+00:00", "observed_on": "2026-11-02", "diagnosis_kind": "fungus", "diagnosis_certainty": "confirmed", "diagnosis_problem_id": "99000000-0000-4000-8000-000000000001", "diagnosis_problem_name": ""}
+    ],
+    "health_case_suggestions": [
+      {"model": "model", "case_id": "97000000-0000-4000-8000-000000000001", "context": "", "owner_id": "90000000-0000-4000-8000-000000000001", "dismissed": ["99000000-0000-4000-8000-000000000001"], "candidates": [{"a": 1.5}], "created_at": "2026-12-24T18:05:06.123456+00:00", "fingerprint": "abc"}
+    ],
+    "diagnosis_requests": [
+      {"id": 1, "case_id": "97000000-0000-4000-8000-000000000001", "owner_id": "90000000-0000-4000-8000-000000000001", "created_at": "2026-12-24T18:05:06.123456+00:00"}
+    ],
+    "tree_works": [
+      {"id": "81000000-0000-4000-8000-000000000001", "kind": "transplant", "notes": "", "case_id": null, "done_on": "2026-03-01", "tree_id": "91000000-0000-4000-8000-000000000001", "owner_id": "90000000-0000-4000-8000-000000000001", "created_at": "2026-12-24T18:05:06.123456+00:00", "updated_at": "2026-12-24T18:05:06.123456+00:00"}
+    ],
+    "planned_works": [
+      {"id": "82000000-0000-4000-8000-000000000001", "kind": "pinching", "notes": "", "due_on": "2027-05-01", "case_id": null, "owner_id": "90000000-0000-4000-8000-000000000001", "yearly_on": "2026-05-01", "created_at": "2026-12-24T18:05:06.123456+00:00", "updated_at": "2026-12-24T18:05:06.123456+00:00", "reminded_at": null, "template_id": "14000000-0000-4000-8000-000000000001", "postponements": 0}
+    ],
+    "planned_work_trees": [
+      {"done": true, "tree_id": "91000000-0000-4000-8000-000000000001", "planned_work_id": "82000000-0000-4000-8000-000000000001"}
+    ],
+    "work_templates": [
+      {"id": "14000000-0000-4000-8000-000000000001", "kind": "candle_removal", "scope": "Pinus thunbergii", "to_day": 15, "name_ca": "Mekiri", "name_en": "Mekiri", "from_day": 15, "position": 1, "to_month": 7, "from_month": 6, "description_ca": "Tallar completament les veles de primavera quan ja han madurat, primer les febles i una o dues setmanes després les fortes. Provoca una segona brotació amb agulles més curtes. Només en arbres sans i vigorosos en fase de refinament; un arbre en formació es deixa créixer.", "description_en": "Cut the spring candles off completely once they have matured, the weak ones first and the strong ones one or two weeks later. It brings a second flush with shorter needles. Only on healthy, vigorous trees being refined; a tree in development is left to grow."}
+    ],
+    "work_template_declines": [
+      {"tree_id": "91000000-0000-4000-8000-000000000001", "owner_id": "90000000-0000-4000-8000-000000000001", "declined_at": "2026-12-24T18:05:06.123456+00:00", "template_id": "14000000-0000-4000-8000-000000000001"}
+    ],
+    "memos": [
+      {"id": "83000000-0000-4000-8000-000000000001", "notes": "", "title": "Girar", "case_id": null, "next_on": "2027-01-01", "owner_id": "90000000-0000-4000-8000-000000000001", "start_on": "2026-12-01", "created_at": "2026-12-24T18:05:06.123456+00:00", "updated_at": "2026-12-24T18:05:06.123456+00:00", "reminded_at": null, "repeat_unit": "month", "postponed_to": null, "repeat_count": null, "repeat_every": 1, "postponements": 0, "repeat_ends_on": null, "repeat_month_by": "day", "repeat_weekdays": 0, "repeat_season_end": ""}
+    ],
+    "memo_trees": [
+      {"memo_id": "83000000-0000-4000-8000-000000000001", "tree_id": "91000000-0000-4000-8000-000000000001"}
+    ],
+    "done_memos": [
+      {"id": "84000000-0000-4000-8000-000000000001", "notes": "", "title": "Girar", "due_on": "2026-12-01", "case_id": null, "done_on": "2026-12-02", "memo_id": "83000000-0000-4000-8000-000000000001", "owner_id": "90000000-0000-4000-8000-000000000001", "created_at": "2026-12-24T18:05:06.123456+00:00"}
+    ],
+    "done_memo_trees": [
+      {"tree_id": "91000000-0000-4000-8000-000000000001", "done_memo_id": "84000000-0000-4000-8000-000000000001"}
+    ],
+    "care_rules": [
+      {"id": "85000000-0000-4000-8000-000000000001", "notes": "", "title": "", "method": "spray", "months": [3, 4], "owner_id": "90000000-0000-4000-8000-000000000001", "created_at": "2026-12-24T18:05:06.123456+00:00", "problem_id": "99000000-0000-4000-8000-000000000001", "updated_at": "2026-12-24T18:05:06.123456+00:00", "all_species": false, "trigger_kind": "disease", "replaces_product_id": "98000000-0000-4000-8000-000000000002"}
+    ],
+    "care_rule_species": [
+      {"rule_id": "85000000-0000-4000-8000-000000000001", "species_id": "87000000-0000-4000-8000-000000000001"}
+    ],
+    "care_rule_products": [
+      {"dose": "", "rule_id": "85000000-0000-4000-8000-000000000001", "position": 0, "product_id": "98000000-0000-4000-8000-000000000001"}
+    ],
+    "dismissed_alerts": [
+      {"owner_id": "90000000-0000-4000-8000-000000000001", "fingerprint": "task_due:94000000-0000-4000-8000-000000000001:2027-01-05", "dismissed_at": "2026-12-24T18:05:06.123456+00:00"}
+    ],
+    "reminder_failures": [
+      {"topic": "bonsai-copy", "reason": "rejected", "owner_id": "90000000-0000-4000-8000-000000000001", "failed_since": "2026-12-24T18:05:06.123456+00:00"}
+    ]
+  }
+}

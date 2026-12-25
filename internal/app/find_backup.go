@@ -41,12 +41,16 @@ type BackupView struct {
 	Photos      int
 	Missing     int
 	Bytes       int64
+	NoTrees     bool
+	Recovery    RecoveryView
 }
 
 type FindBackup struct {
-	users   UserRepository
-	backups BackupRepository
-	tracer  trace.Tracer
+	users      UserRepository
+	trees      TreeRepository
+	backups    BackupRepository
+	recoveries RecoveryRepository
+	tracer     trace.Tracer
 }
 
 func (h *FindBackup) Handle(ctx context.Context, query cqs.Query) (any, error) {
@@ -57,19 +61,40 @@ func (h *FindBackup) Handle(ctx context.Context, query cqs.Query) (any, error) {
 		return nil, recordError(span, cqs.NewInvalidQueryError(FindBackupQueryName, query.Name()))
 	}
 	span.SetAttributes(attribute.String("user.id", q.OwnerID.String()))
-	found, err := h.backups.FindByOwner(ctx, q.OwnerID)
-	if errors.Is(err, backup.ErrNotFound) {
-		span.SetStatus(codes.Ok, "no backup settings")
-		return BackupView{Region: backup.DefaultRegion, Folder: backup.DefaultFolder, Frequency: backup.Monthly.String(), RunAt: backup.DefaultTime}, nil
-	}
-	if err != nil {
-		return nil, recordError(span, err)
-	}
-	owner, err := h.users.FindByID(ctx, q.OwnerID)
+	view, err := h.find(ctx, q.OwnerID)
 	if err != nil {
 		return nil, recordError(span, err)
 	}
 	span.SetStatus(codes.Ok, "backup settings found")
+	return view, nil
+}
+
+func (h *FindBackup) find(ctx context.Context, ownerID uuid.UUID) (BackupView, error) {
+	view, err := h.settings(ctx, ownerID)
+	if err != nil {
+		return BackupView{}, err
+	}
+	trees, err := h.trees.FindByOwner(ctx, ownerID)
+	if err != nil {
+		return BackupView{}, err
+	}
+	view.NoTrees = len(trees) == 0
+	view.Recovery, err = findRecovery(ctx, h.users, h.recoveries, ownerID)
+	return view, err
+}
+
+func (h *FindBackup) settings(ctx context.Context, ownerID uuid.UUID) (BackupView, error) {
+	found, err := h.backups.FindByOwner(ctx, ownerID)
+	if errors.Is(err, backup.ErrNotFound) {
+		return BackupView{Region: backup.DefaultRegion, Folder: backup.DefaultFolder, Frequency: backup.Monthly.String(), RunAt: backup.DefaultTime}, nil
+	}
+	if err != nil {
+		return BackupView{}, err
+	}
+	owner, err := h.users.FindByID(ctx, ownerID)
+	if err != nil {
+		return BackupView{}, err
+	}
 	return backupViewOf(found, owner.Timezone().Location()), nil
 }
 
@@ -89,6 +114,8 @@ func backupViewOf(b *backup.Backup, loc *time.Location) BackupView {
 	}
 }
 
-func NewFindBackup(users UserRepository, backups BackupRepository, tracer trace.Tracer) *FindBackup {
-	return &FindBackup{users: users, backups: backups, tracer: tracer}
+func NewFindBackup(
+	users UserRepository, trees TreeRepository, backups BackupRepository, recoveries RecoveryRepository, tracer trace.Tracer,
+) *FindBackup {
+	return &FindBackup{users: users, trees: trees, backups: backups, recoveries: recoveries, tracer: tracer}
 }

@@ -256,6 +256,7 @@ func run() error {
 	}
 	stopBackups, err := startBackups(ctx, &backupDeps{
 		conf: conf, bundle: bundle, log: log, tracer: tracer, commands: commandBus, queries: queryBus, publisher: workers.publisher,
+		trees: treeRepo, images: images, recovery: postgres.NewRecoveryRepository(pool, tracer),
 		run: app.RunBackupDeps{
 			Users: users, Photos: photoRepo, Storage: storage, Tables: postgres.NewExportReader(pool, tracer),
 			Backups: postgres.NewBackupRepository(pool, tracer), Stores: objectstorage.NewBackupStores(tracer),

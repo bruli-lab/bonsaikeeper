@@ -39,6 +39,7 @@ var savedMessages = map[string]string{
 	"backup":           "backup.saved",
 	"backup_requested": "backup.request_saved",
 	"backup_deleted":   "backup.deleted",
+	"recovery":         "recovery.requested_saved",
 }
 
 type profileData struct {
