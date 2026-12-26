@@ -4,6 +4,11 @@ vars:
   APP: 'bonsai-keeper'
   GOLANGCI_LINT_VERSION: 'v2.15.0'
   DOCKER_COMPOSE: 'docker compose'
+  PENTEST_COMPOSE: 'docker compose -f docker-compose.pentest.yaml'
+  PENTEST_URL: 'http://localhost:8195'
+  PENTEST_SCANNER: >-
+    docker run --rm --init --user "$(id -u):$(id -g)" --cap-drop ALL --security-opt no-new-privileges
+    --network bonsaikeeper-pentest_default -v "$PWD/tmp/pentest:/out" pentest-casa
 
 tasks:
   default:
@@ -47,6 +52,100 @@ tasks:
       - '{{.DOCKER_COMPOSE}} up -d --wait postgres storage ntfy lgtm'
       - echo "🌳 Running bonsaiKeeper at http://localhost:8095..."
       - go run ./cmd/bonsai-keeper
+
+  pentest:
+    desc: Start a throwaway copy of a version and scan it (REF=v1.2.3, by default the newest tag)
+    cmds:
+      - task: pentest-up
+        vars: {REF: '{{.REF}}'}
+      - task: pentest-scan
+
+  pentest-up:
+    desc: Start the throwaway copy with two test users (REF=v1.2.3, by default the newest tag)
+    vars:
+      NEWEST:
+        sh: git tag --sort=-v:refname | head -n1
+      REF: '{{.REF | default .NEWEST}}'
+    cmds:
+      - echo "🚀 Building {{.REF}} with the production Dockerfile..."
+      - git archive --format=tar "{{.REF}}" | docker build -q -t bonsaikeeper:pentest -
+      - '{{.PENTEST_COMPOSE}} up -d'
+      - curl -fsS --retry 30 --retry-delay 1 --retry-all-errors -o /dev/null {{.PENTEST_URL}}/readyz
+      - task: pentest-users
+      - echo "🌳 {{.REF}} at {{.PENTEST_URL}}, test users in tmp/pentest/users.env"
+
+  pentest-users:
+    internal: true
+    silent: true
+    cmds:
+      - |
+        set -euo pipefail
+        mkdir -p tmp/pentest
+        chmod 700 tmp/pentest
+        [ -f tmp/pentest/users.env ] || printf 'PASSWORD_A=%s\nPASSWORD_B=%s\n' "$(openssl rand -hex 16)" "$(openssl rand -hex 16)" > tmp/pentest/users.env
+        . tmp/pentest/users.env
+        for user in a:setup:$PASSWORD_A b:register:$PASSWORD_B; do
+          IFS=: read -r name page password <<< "$user"
+          jar="tmp/pentest/$name.cookies"
+          rm -f "$jar"
+          for path in "$page" login; do
+            curl -sS -o /dev/null -c "$jar" --data-urlencode "email=$name@pentest.test" --data-urlencode "name=User $name" \
+              --data-urlencode "password=$password" "{{.PENTEST_URL}}/$path"
+            grep -q session "$jar" && break
+          done
+          grep -q session "$jar" || { echo "❌ User $name cannot log in; run task pentest-down and start again"; exit 1; }
+        done
+
+  pentest-scan:
+    desc: Scan the running throwaway copy, without and with a session (results in tmp/pentest)
+    preconditions:
+      - sh: docker image inspect pentest-casa
+        msg: "Build the scanner first: ./pt build in the pentest-casa project"
+      - sh: curl -fsS -o /dev/null {{.PENTEST_URL}}/readyz
+        msg: "Run task pentest-up first"
+    cmds:
+      - task: pentest-users
+      - task: pentest-scanners
+      - echo "📋 Findings:"
+      - cat tmp/pentest/nuclei-anonymous.txt tmp/pentest/nuclei-session.txt | sort -u
+      - echo "📋 Paths found with a session:" && cat tmp/pentest/paths-session.txt
+
+  pentest-scanners:
+    internal: true
+    deps:
+      - task: pentest-nuclei
+        vars: {NAME: anonymous}
+      - task: pentest-nuclei
+        vars: {NAME: session}
+      - pentest-paths
+
+  pentest-nuclei:
+    internal: true
+    silent: true
+    cmds:
+      - |
+        set -euo pipefail
+        header=()
+        if [ "{{.NAME}}" = session ]; then header=(-H "Cookie: session=$(awk '$6 == "session" {print $7}' tmp/pentest/a.cookies)"); fi
+        : > tmp/pentest/nuclei-{{.NAME}}.txt
+        {{.PENTEST_SCANNER}} nuclei -u http://app:8080 -t /opt/nuclei-templates/http/ \
+          -etags dos,intrusive,fuzz,bruteforce,brute-force,default-login \
+          -rl 150 -c 25 -dr -ni -duc -nc -silent "${header[@]}" -o /out/nuclei-{{.NAME}}.txt > /dev/null
+
+  pentest-paths:
+    internal: true
+    silent: true
+    cmds:
+      - |
+        set -euo pipefail
+        {{.PENTEST_SCANNER}} ffuf -u http://app:8080/FUZZ -w /usr/share/dirb/wordlists/common.txt -rate 150 -t 10 -ac \
+          -noninteractive -s -H "Cookie: session=$(awk '$6 == "session" {print $7}' tmp/pentest/a.cookies)" > tmp/pentest/paths-session.txt
+
+  pentest-down:
+    desc: Remove the throwaway copy with its data and users (keeps the results)
+    cmds:
+      - '{{.PENTEST_COMPOSE}} down -v'
+      - rm -f tmp/pentest/users.env tmp/pentest/a.cookies tmp/pentest/b.cookies
 
   fmt:
     desc: Format code with gofumpt
