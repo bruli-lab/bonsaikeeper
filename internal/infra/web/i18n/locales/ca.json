@@ -1213,6 +1213,7 @@
   "backup.reason.denied": "L'S3 no accepta la clau o la clau no té prou permisos.",
   "backup.reason.bucket": "El bucket no existeix.",
   "backup.reason.rejected": "L'S3 ha rebutjat la petició. Revisa l'adreça, la regió i el bucket.",
+  "backup.reason.failed": "No s'ha pogut verificar la connexió amb l'S3. Revisa l'adreça, la regió, el bucket i les claus.",
   "backup.reason.secret": "La clau secreta desada ja no es pot llegir. Torna-la a escriure.",
   "backup.reason.internal": "L'app no ha pogut llegir les dades o les fotos.",
   "alerts.backup_failing": "La còpia automàtica falla des del %s.",

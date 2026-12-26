@@ -105,24 +105,36 @@ func TestHandler_BackupForms(t *testing.T) {
 		require.NotContains(t, resp.Body, "hidden-secret")
 	})
 
-	t.Run(`Given a storage that denies the key,
+	t.Run(`Given a storage that cannot be reached,
 	when the connection is tested with and without JavaScript,
-	then both say why`, func(t *testing.T) {
+	then neither reveals which internal cause it was`, func(t *testing.T) {
 		t.Parallel()
-		e := newEnv(t, func(o *envOptions) {
-			o.backups = true
-			o.commandErrs[app.TestBackupCmdName] = backup.ErrDenied
-		})
-		resp := e.post(t, "/profile/backup/test", backupForm(), true)
-		require.Equal(t, http.StatusUnprocessableEntity, resp.StatusCode)
-		require.Contains(t, resp.Body, "L&#39;S3 no accepta la clau")
+		const generic = "verificar la connexió"
+		revealing := []string{"no accepta la clau", "No es pot connectar", "El bucket no existeix", "ha rebutjat la petició"}
+		for name, cause := range map[string]error{
+			"unreachable": backup.ErrUnreachable, "denied": backup.ErrDenied, "bucket": backup.ErrBucketNotFound, "rejected": backup.ErrRejected,
+		} {
+			t.Run(name, func(t *testing.T) {
+				t.Parallel()
+				e := newEnv(t, func(o *envOptions) {
+					o.backups = true
+					o.commandErrs[app.TestBackupCmdName] = cause
+				})
+				resp := e.post(t, "/profile/backup/test", backupForm(), true)
+				require.Equal(t, http.StatusUnprocessableEntity, resp.StatusCode)
+				require.Contains(t, resp.Body, generic)
 
-		req := newRequest(t, http.MethodPost, "/profile/backup/test", backupForm())
-		req.Header.Set("X-Requested-With", "fetch")
-		e.logIn(req)
-		resp = serve(e.handler, req)
-		require.Equal(t, http.StatusOK, resp.StatusCode)
-		require.JSONEq(t, `{"ok":false,"message":"L'S3 no accepta la clau o la clau no té prou permisos."}`, resp.Body)
+				req := newRequest(t, http.MethodPost, "/profile/backup/test", backupForm())
+				req.Header.Set("X-Requested-With", "fetch")
+				e.logIn(req)
+				resp = serve(e.handler, req)
+				require.Equal(t, http.StatusOK, resp.StatusCode)
+				require.JSONEq(t, `{"ok":false,"message":"No s'ha pogut verificar la connexió amb l'S3. Revisa l'adreça, la regió, el bucket i les claus."}`, resp.Body)
+				for _, text := range revealing {
+					require.NotContains(t, resp.Body, text)
+				}
+			})
+		}
 	})
 
 	t.Run(`Given a storage that works,

@@ -97,7 +97,7 @@ tasks:
         done
 
   pentest-scan:
-    desc: Scan the running throwaway copy, without and with a session (results in tmp/pentest)
+    desc: Scan the running throwaway copy; fails if nuclei finds a vulnerability at SEVERITY or above (default low)
     preconditions:
       - sh: docker image inspect pentest-casa
         msg: "Build the scanner first: ./pt build in the pentest-casa project"
@@ -106,9 +106,26 @@ tasks:
     cmds:
       - task: pentest-users
       - task: pentest-scanners
-      - echo "📋 Findings:"
-      - cat tmp/pentest/nuclei-anonymous.txt tmp/pentest/nuclei-session.txt | sort -u
-      - echo "📋 Paths found with a session:" && cat tmp/pentest/paths-session.txt
+      - |
+        set -euo pipefail
+        case "{{.SEVERITY | default "low"}}" in
+          info)     levels="info|low|medium|high|critical" ;;
+          low)      levels="low|medium|high|critical" ;;
+          medium)   levels="medium|high|critical" ;;
+          high)     levels="high|critical" ;;
+          critical) levels="critical" ;;
+          *) echo "SEVERITY must be info, low, medium, high or critical"; exit 2 ;;
+        esac
+        findings="$(sort -u tmp/pentest/nuclei-anonymous.txt tmp/pentest/nuclei-session.txt)"
+        echo "📋 nuclei findings:"; [ -n "$findings" ] && printf '%s\n' "$findings" || echo "  (none)"
+        echo "📋 Paths found with a session:"; cat tmp/pentest/paths-session.txt
+        serious="$(printf '%s\n' "$findings" | grep -E "\] \[($levels)\] " || true)"
+        if [ -n "$serious" ]; then
+          echo "❌ Vulnerabilities at severity {{.SEVERITY | default "low"}} or above:"
+          printf '%s\n' "$serious"
+          exit 1
+        fi
+        echo "✅ No vulnerability at severity {{.SEVERITY | default "low"}} or above."
 
   pentest-scanners:
     internal: true

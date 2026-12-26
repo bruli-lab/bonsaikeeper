@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"time"
 
@@ -21,7 +22,10 @@ import (
 	"go.opentelemetry.io/otel/trace"
 )
 
-const backupTimeout = 5 * time.Minute
+const (
+	backupTimeout = 5 * time.Minute
+	dialTimeout   = 10 * time.Second
+)
 
 type BackupStores struct {
 	http   *http.Client
@@ -29,8 +33,19 @@ type BackupStores struct {
 }
 
 func NewBackupStores(tracer trace.Tracer) *BackupStores {
+	dialer := &net.Dialer{Timeout: dialTimeout, Control: blockInternal}
+	transport := &http.Transport{
+		Proxy:                 http.ProxyFromEnvironment,
+		DialContext:           dialer.DialContext,
+		ForceAttemptHTTP2:     true,
+		MaxIdleConns:          100,
+		IdleConnTimeout:       90 * time.Second,
+		TLSHandshakeTimeout:   dialTimeout,
+		ExpectContinueTimeout: time.Second,
+	}
 	return &BackupStores{tracer: tracer, http: &http.Client{
 		Timeout:       backupTimeout,
+		Transport:     transport,
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 	}}
 }

@@ -1213,6 +1213,7 @@
   "backup.reason.denied": "The S3 does not accept the key, or the key lacks permissions.",
   "backup.reason.bucket": "The bucket does not exist.",
   "backup.reason.rejected": "The S3 has rejected the request. Check the address, the region and the bucket.",
+  "backup.reason.failed": "Could not verify the connection to the S3. Check the address, region, bucket and keys.",
   "backup.reason.secret": "The stored secret key can no longer be read. Type it again.",
   "backup.reason.internal": "The app could not read the data or the photos.",
   "alerts.backup_failing": "The automatic copy has been failing since %s.",

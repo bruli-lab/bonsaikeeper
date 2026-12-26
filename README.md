@@ -170,7 +170,7 @@ The app is at http://localhost:8095, PostgreSQL at `localhost:5442`, the Seaweed
 | `task security` | govulncheck |
 | `task check` | fmt, lint, security and unit tests |
 | `task docker-up` / `task docker-down` / `task docker-logs` | Local stack with Docker Compose |
-| `task pentest` / `task pentest-down` | Starts a throwaway copy of a version (`REF=v1.2.3`, by default the newest tag) at http://localhost:8195 with test data and scans it with nuclei and ffuf, without and with a session; results in `tmp/pentest`. Needs the `pentest-casa` image |
+| `task pentest` / `task pentest-down` | Starts a throwaway copy of a version (`REF=v1.2.3`, by default the newest tag) at http://localhost:8195 with test data and scans it with nuclei and ffuf, without and with a session; results in `tmp/pentest`. **Exits non-zero if nuclei finds a vulnerability at `SEVERITY` or above (default `low`; info-level noise and discovered paths never fail).** Needs the `pentest-casa` image |
 
 ### Translations
 
