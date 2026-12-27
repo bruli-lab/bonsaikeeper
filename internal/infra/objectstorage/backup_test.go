@@ -3,8 +3,8 @@
 package objectstorage_test
 
 import (
+	"net"
 	"net/http"
-	"net/http/httptest"
 	"strings"
 	"testing"
 
@@ -60,7 +60,8 @@ func TestBackupStore(t *testing.T) {
 		t.Parallel()
 		_, err := stores.Open(&backup.Destination{Endpoint: endpoint, Region: "us-east-1", Bucket: "no-such-bucket", AccessKey: accessKey}, secret).List(t.Context(), "a")
 		require.ErrorIs(t, err, backup.ErrBucketNotFound)
-		_, err = stores.Open(&backup.Destination{Endpoint: "http://127.0.0.1:1", Region: "us-east-1", Bucket: "copy", AccessKey: accessKey}, secret).List(t.Context(), "a")
+		nobody := "http://" + net.JoinHostPort(hostIP, "1")
+		_, err = stores.Open(&backup.Destination{Endpoint: nobody, Region: "us-east-1", Bucket: "copy", AccessKey: accessKey}, secret).List(t.Context(), "a")
 		require.ErrorIs(t, err, backup.ErrUnreachable)
 	})
 
@@ -69,14 +70,12 @@ func TestBackupStore(t *testing.T) {
 	then it is rejected and the redirect is not followed`, func(t *testing.T) {
 		t.Parallel()
 		followed := false
-		other := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { followed = true }))
-		t.Cleanup(other.Close)
+		other := newServer(t, func(http.ResponseWriter, *http.Request) { followed = true })
 		for _, status := range []int{http.StatusMethodNotAllowed, http.StatusTemporaryRedirect} {
-			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			server := newServer(t, func(w http.ResponseWriter, _ *http.Request) {
 				w.Header().Set("Location", other.URL)
 				w.WriteHeader(status)
-			}))
-			t.Cleanup(server.Close)
+			})
 			store := stores.Open(&backup.Destination{Endpoint: server.URL, Region: "us-east-1", Bucket: "copy", AccessKey: accessKey}, secret)
 			require.ErrorIs(t, store.Put(t.Context(), "a", "text/plain", []byte("x")), backup.ErrRejected)
 		}

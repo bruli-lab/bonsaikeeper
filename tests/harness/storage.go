@@ -5,6 +5,7 @@ package harness
 import (
 	"context"
 	"fmt"
+	"net"
 	"strings"
 	"time"
 
@@ -35,10 +36,13 @@ func StartStorage(ctx context.Context) (cleanup func(), err error) {
 		cleanup()
 		return nil, fmt.Errorf("failed to start SeaweedFS: %w", err)
 	}
-	if storageEndpoint, err = container.PortEndpoint(ctx, "8333/tcp", "http"); err != nil {
+	// The app refuses to copy to a loopback address, so the published port on localhost cannot be used.
+	ip, err := container.ContainerIP(ctx)
+	if err != nil {
 		cleanup()
-		return nil, fmt.Errorf("failed to read the SeaweedFS endpoint: %w", err)
+		return nil, fmt.Errorf("failed to read the SeaweedFS address: %w", err)
 	}
+	storageEndpoint = "http://" + net.JoinHostPort(ip, "8333")
 	return cleanup, nil
 }
 

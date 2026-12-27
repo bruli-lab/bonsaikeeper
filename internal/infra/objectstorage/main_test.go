@@ -4,12 +4,17 @@ package objectstorage_test
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"net"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"testing"
 	"time"
 
 	"github.com/bruli-lab/bonsaiKeeper/internal/config"
+	"github.com/stretchr/testify/require"
 	"github.com/testcontainers/testcontainers-go"
 	"github.com/testcontainers/testcontainers-go/wait"
 )
@@ -20,7 +25,8 @@ const (
 	secretKey    = "bonsai-secret"
 )
 
-var endpoint string
+// endpoint and hostIP are not loopback addresses, because the backup client refuses to connect to those.
+var endpoint, hostIP string
 
 func TestMain(m *testing.M) {
 	os.Exit(run(m))
@@ -41,11 +47,40 @@ func run(m *testing.M) int {
 		_, _ = fmt.Fprintln(os.Stderr, err)
 		return 1
 	}
-	if endpoint, err = container.PortEndpoint(ctx, "8333/tcp", "http"); err != nil {
+	ip, err := container.ContainerIP(ctx)
+	if err != nil {
+		_, _ = fmt.Fprintln(os.Stderr, err)
+		return 1
+	}
+	address := net.JoinHostPort(ip, "8333")
+	endpoint = "http://" + address
+	if hostIP, err = localIP(ctx, address); err != nil {
 		_, _ = fmt.Fprintln(os.Stderr, err)
 		return 1
 	}
 	return m.Run()
+}
+
+// localIP returns the address of this machine that reaches the given one; UDP sends nothing when it connects.
+func localIP(ctx context.Context, address string) (string, error) {
+	conn, err := new(net.Dialer).DialContext(ctx, "udp", address)
+	if err != nil {
+		return "", err
+	}
+	host, _, err := net.SplitHostPort(conn.LocalAddr().String())
+	return host, errors.Join(err, conn.Close())
+}
+
+func newServer(t *testing.T, handler http.HandlerFunc) *httptest.Server {
+	t.Helper()
+	listener, err := new(net.ListenConfig).Listen(t.Context(), "tcp", net.JoinHostPort(hostIP, "0"))
+	require.NoError(t, err)
+	server := httptest.NewUnstartedServer(handler)
+	require.NoError(t, server.Listener.Close())
+	server.Listener = listener
+	server.Start()
+	t.Cleanup(server.Close)
+	return server
 }
 
 func storageConfig(bucket string) *config.Storage {
