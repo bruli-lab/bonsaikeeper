@@ -157,7 +157,9 @@ func (h *RunRecovery) recoverPhoto(ctx context.Context, store BackupStore, folde
 }
 
 func isBrokenImage(err error) bool {
-	for _, broken := range []error{photo.ErrInvalidImage, photo.ErrUnsupportedFormat, photo.ErrTooLarge, photo.ErrTooManyPixels} {
+	for _, broken := range []error{
+		photo.ErrInvalidImage, photo.ErrUnsupportedFormat, photo.ErrTooLarge, photo.ErrTooManyPixels, photo.ErrTooDemanding,
+	} {
 		if errors.Is(err, broken) {
 			return true
 		}

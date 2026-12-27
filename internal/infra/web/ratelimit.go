@@ -1,6 +1,9 @@
 package web
 
 import (
+	"net"
+	"net/http"
+	"net/netip"
 	"sync"
 	"time"
 
@@ -10,10 +13,10 @@ import (
 const (
 	loginAttemptEvery  = 12 * time.Second
 	loginAttemptBurst  = 5
-	globalAttemptEvery = 2 * time.Second
-	globalAttemptBurst = 30
+	clientAttemptEvery = 2 * time.Second
+	clientAttemptBurst = 30
+	clientIPv6Bits     = 64
 	maxLimiterKeys     = 10000
-	globalLimiterKey   = "global"
 )
 
 type attemptLimiter struct {
@@ -39,4 +42,25 @@ func (l *attemptLimiter) Allow(key string) bool {
 		l.limiters[key] = limiter
 	}
 	return limiter.Allow()
+}
+
+func (a *server) clientKey(r *http.Request) string {
+	if a.opts.ClientIPHeader != "" {
+		if address, err := netip.ParseAddr(r.Header.Get(a.opts.ClientIPHeader)); err == nil {
+			return addressKey(address)
+		}
+	}
+	host, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		return r.RemoteAddr
+	}
+	return host
+}
+
+func addressKey(address netip.Addr) string {
+	address = address.Unmap().WithZone("")
+	if address.Is4() {
+		return address.String()
+	}
+	return netip.PrefixFrom(address, clientIPv6Bits).Masked().String()
 }

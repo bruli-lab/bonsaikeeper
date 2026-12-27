@@ -295,6 +295,7 @@
   "error.photo.format": "Aquest format no s'admet: puja una foto JPEG, PNG o WebP. A l'iPhone, tria «Més compatible» a Ajustos › Càmera › Formats.",
   "error.photo.too_large": "La foto supera els %d MB.",
   "error.photo.pixels": "La foto té massa píxels (com a màxim %d megapíxels).",
+  "error.photo.demanding": "Aquesta foto necessita massa memòria per processar-la. Desa-la com a JPEG normal o amb menys píxels.",
   "error.photo.caption": "El peu de foto pot tenir fins a 300 caràcters, sense salts de línia.",
   "error.photo.taken_on": "Posa una data vàlida que no sigui posterior a avui.",
   "error.photo.too_many": "Puja com a màxim %d fotos alhora.",

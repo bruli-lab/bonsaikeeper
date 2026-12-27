@@ -51,6 +51,7 @@ func TestNew(t *testing.T) {
 		require.Equal(t, "us-east-1", conf.Storage.Region)
 		require.Equal(t, "http://localhost:8333", conf.Storage.Endpoint)
 		require.Equal(t, 1, conf.PhotoWorkers)
+		require.Empty(t, conf.ClientIPHeader)
 		require.False(t, conf.Ntfy.Enabled())
 		require.Equal(t, time.Minute, conf.ReminderTick)
 		require.Equal(t, 30*time.Second, conf.ReminderTimeout)
@@ -59,6 +60,18 @@ func TestNew(t *testing.T) {
 		require.Equal(t, "high", conf.Claude.Effort)
 		require.Equal(t, 90*time.Second, conf.Claude.Timeout)
 		require.Equal(t, 10, conf.Claude.DailyLimit)
+	})
+
+	t.Run(`Given the header with the address of the client,
+	when New function is called,
+	then the config has it`, func(t *testing.T) {
+		setRequiredEnv(t)
+		t.Setenv("CLIENT_IP_HEADER", "CF-Connecting-IP")
+
+		conf, err := config.New()
+
+		require.NoError(t, err)
+		require.Equal(t, "CF-Connecting-IP", conf.ClientIPHeader)
 	})
 
 	t.Run(`Given the Claude settings,

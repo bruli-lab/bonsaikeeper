@@ -163,6 +163,7 @@ var formErrors = []struct {
 	{err: backup.ErrNotEmpty, key: "backup.reason.not_empty"},
 	{err: photo.ErrInvalidImage, key: "error.photo.invalid"},
 	{err: photo.ErrUnsupportedFormat, key: "error.photo.format"},
+	{err: photo.ErrTooDemanding, key: "error.photo.demanding"},
 	{err: photo.ErrInvalidCaption, key: "error.photo.caption"},
 	{err: photo.ErrInvalidTakenOn, key: "error.photo.taken_on"},
 }

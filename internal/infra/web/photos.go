@@ -1,6 +1,7 @@
 package web
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"io"
@@ -18,18 +19,20 @@ import (
 )
 
 const (
-	photosField     = "photos"
-	labelField      = "label"
-	maxUploadFiles  = 10
-	maxUploadBytes  = maxUploadFiles*photo.MaxBytes + 1<<20
-	uploadTimeout   = 10 * time.Minute
-	fetchHeader     = "X-Requested-With"
-	fetchValue      = "fetch"
-	photoCacheRule  = "private, max-age=31536000, immutable"
-	maxPhotoMB      = photo.MaxBytes >> 20
-	maxMegapixels   = photo.MaxPixels / 1_000_000
-	photosAnchor    = "#photos"
-	photoSavedParam = "saved"
+	photosField      = "photos"
+	labelField       = "label"
+	maxUploadFiles   = 10
+	maxUploadsAtOnce = 3
+	maxUploadBytes   = maxUploadFiles*photo.MaxBytes + 1<<20
+	uploadTimeout    = 10 * time.Minute
+	uploadWait       = uploadTimeout / 2
+	fetchHeader      = "X-Requested-With"
+	fetchValue       = "fetch"
+	photoCacheRule   = "private, max-age=31536000, immutable"
+	maxPhotoMB       = photo.MaxBytes >> 20
+	maxMegapixels    = photo.MaxPixels / 1_000_000
+	photosAnchor     = "#photos"
+	photoSavedParam  = "saved"
 )
 
 var (
@@ -59,6 +62,20 @@ func extendDeadlines(w http.ResponseWriter) {
 	deadline := time.Now().Add(uploadTimeout)
 	_ = rc.SetReadDeadline(deadline)
 	_ = rc.SetWriteDeadline(deadline)
+}
+
+func (a *server) waitForUploadSlot(w http.ResponseWriter, r *http.Request) (release func(), ok bool) {
+	extendDeadlines(w)
+	ctx, cancel := context.WithTimeout(r.Context(), uploadWait)
+	defer cancel()
+	select {
+	case a.uploadSlots <- struct{}{}:
+		extendDeadlines(w)
+		return func() { <-a.uploadSlots }, true
+	case <-ctx.Done():
+		http.Error(w, "too many uploads", http.StatusServiceUnavailable)
+		return nil, false
+	}
 }
 
 func photoErrorMessage(r *http.Request, err error, fileName string) (string, bool) {
@@ -131,7 +148,11 @@ func (a *server) uploadTreePhotos(w http.ResponseWriter, r *http.Request) {
 		a.notFound(w, r)
 		return
 	}
-	extendDeadlines(w)
+	release, ok := a.waitForUploadSlot(w, r)
+	if !ok {
+		return
+	}
+	defer release()
 	r.Body = http.MaxBytesReader(w, r.Body, maxUploadBytes)
 	reader, err := r.MultipartReader()
 	if err != nil {
@@ -465,7 +486,11 @@ func (a *server) uploadLabel(w http.ResponseWriter, r *http.Request) {
 		a.notFound(w, r)
 		return
 	}
-	extendDeadlines(w)
+	release, ok := a.waitForUploadSlot(w, r)
+	if !ok {
+		return
+	}
+	defer release()
 	r.Body = http.MaxBytesReader(w, r.Body, photo.MaxBytes+1<<20)
 	reader, err := r.MultipartReader()
 	if err != nil {

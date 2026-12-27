@@ -283,6 +283,7 @@ func run() error {
 		BackupsEnabled:      conf.Backup.Enabled(),
 		DiagnosisEnabled:    conf.Claude.Enabled(),
 		DiagnosisTimeout:    conf.Claude.Timeout,
+		ClientIPHeader:      conf.ClientIPHeader,
 		Log:                 log,
 	})
 	if err != nil {

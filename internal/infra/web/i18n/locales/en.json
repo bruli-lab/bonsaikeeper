@@ -295,6 +295,7 @@
   "error.photo.format": "This format is not supported: upload a JPEG, PNG or WebP photo. On an iPhone, choose “Most Compatible” in Settings › Camera › Formats.",
   "error.photo.too_large": "The photo is larger than %d MB.",
   "error.photo.pixels": "The photo has too many pixels (at most %d megapixels).",
+  "error.photo.demanding": "This photo needs too much memory to process. Save it as a standard JPEG or with fewer pixels.",
   "error.photo.caption": "The caption can have up to 300 characters, without line breaks.",
   "error.photo.taken_on": "Enter a valid date that is not after today.",
   "error.photo.too_many": "Upload at most %d photos at once.",

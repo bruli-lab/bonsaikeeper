@@ -86,8 +86,11 @@ func newRecoveryRun(stored *backup.Recovery) *recoveryRun {
 		Photos:  &PhotoRepositoryMock{FindByOwnerFunc: func(context.Context, uuid.UUID) ([]*photo.Photo, error) { return r.photos, nil }},
 		Storage: r.storage,
 		Images: &ImageProcessorMock{ProcessFunc: func(_ context.Context, data []byte) (*app.ProcessedImage, error) {
-			if string(data) == "broken" {
+			switch string(data) {
+			case "broken":
 				return nil, photo.ErrInvalidImage
+			case "demanding":
+				return nil, photo.ErrTooDemanding
 			}
 			return &app.ProcessedImage{File: photo.File{Format: photo.JPEG, Width: 10, Height: 10, Bytes: 8}}, nil
 		}},
@@ -130,6 +133,21 @@ func TestRunRecovery_Handle(t *testing.T) {
 		require.Len(t, r.storage.PutCalls(), 3)
 		require.Equal(t, r.photos[1].ID(), r.storage.PutCalls()[0].ID)
 		require.Equal(t, photo.Thumb, r.storage.PutCalls()[2].Size)
+		done := last(r)
+		require.False(t, done.FinishedAt.IsZero())
+		require.Equal(t, backup.Recovered{Photos: 2, Missing: 2, Total: 1}, done.Recovered)
+	})
+
+	t.Run(`Given a photo of the copy that needs too much memory,
+	when Handle method is called,
+	then it counts as missing and the recovery finishes`, func(t *testing.T) {
+		t.Parallel()
+		r := newRecoveryRun(requestedRecovery(nil))
+		r.store.files["bonsai-keeper/photos/"+r.photos[2].ID().String()+".jpg"] = []byte("demanding")
+
+		_, err := app.NewRunRecovery(&r.deps, tracer()).Handle(t.Context(), cmd)
+
+		require.NoError(t, err)
 		done := last(r)
 		require.False(t, done.FinishedAt.IsZero())
 		require.Equal(t, backup.Recovered{Photos: 2, Missing: 2, Total: 1}, done.Recovered)

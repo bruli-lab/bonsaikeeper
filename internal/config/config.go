@@ -47,6 +47,7 @@ type Config struct {
 	Storage         Storage       `envPrefix:"STORAGE_"`
 	PhotoWorkers    int           `env:"PHOTO_CONCURRENCY" envDefault:"1"`
 	PublicURL       string        `env:"PUBLIC_URL"`
+	ClientIPHeader  string        `env:"CLIENT_IP_HEADER"`
 	Ntfy            Ntfy          `envPrefix:"NTFY_"`
 	ReminderTick    time.Duration `env:"REMINDER_TICK" envDefault:"1m"`
 	ReminderTimeout time.Duration `env:"REMINDER_TIMEOUT" envDefault:"30s"`

@@ -54,6 +54,7 @@ type Options struct {
 	BackupsEnabled      bool
 	DiagnosisEnabled    bool
 	DiagnosisTimeout    time.Duration
+	ClientIPHeader      string
 	Log                 *slog.Logger
 }
 
@@ -62,7 +63,8 @@ type server struct {
 	pages        map[string]*template.Template
 	assets       map[string]string
 	loginLimits  *attemptLimiter
-	globalLimits *attemptLimiter
+	clientLimits *attemptLimiter
+	uploadSlots  chan struct{}
 }
 
 func NewHandler(opts *Options) (http.Handler, error) {
@@ -74,7 +76,8 @@ func NewHandler(opts *Options) (http.Handler, error) {
 		opts:         *opts,
 		assets:       assets,
 		loginLimits:  newAttemptLimiter(loginAttemptEvery, loginAttemptBurst),
-		globalLimits: newAttemptLimiter(globalAttemptEvery, globalAttemptBurst),
+		clientLimits: newAttemptLimiter(clientAttemptEvery, clientAttemptBurst),
+		uploadSlots:  make(chan struct{}, maxUploadsAtOnce),
 	}
 	if a.pages, err = parsePages(template.FuncMap{"asset": a.asset, "list": list}); err != nil {
 		return nil, err

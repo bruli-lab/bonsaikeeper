@@ -7,6 +7,7 @@ import (
 	"image"
 	"image/jpeg"
 	"image/png"
+	"runtime/debug"
 
 	"github.com/bruli-lab/bonsaiKeeper/internal/app"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/photo"
@@ -43,7 +44,10 @@ func (p *Processor) Process(ctx context.Context, data []byte) (*app.ProcessedIma
 	}
 	select {
 	case p.slots <- struct{}{}:
-		defer func() { <-p.slots }()
+		defer func() {
+			debug.FreeOSMemory()
+			<-p.slots
+		}()
 	case <-ctx.Done():
 		return nil, recordError(span, fmt.Errorf("waiting to process the image: %w", ctx.Err()))
 	}
@@ -51,6 +55,7 @@ func (p *Processor) Process(ctx context.Context, data []byte) (*app.ProcessedIma
 	if err != nil {
 		return nil, recordError(span, err)
 	}
+	debug.FreeOSMemory()
 	info := readEXIF(data, format)
 	bounds := img.Bounds()
 	file := photo.File{Format: format, Width: bounds.Dx(), Height: bounds.Dy(), Bytes: int64(len(data))}
@@ -106,6 +111,9 @@ func decode(data []byte, format photo.Format) (image.Image, error) {
 	}
 	if int64(cfg.Width)*int64(cfg.Height) > photo.MaxPixels {
 		return nil, photo.ErrTooManyPixels
+	}
+	if processingBytes(data, format, &cfg) > maxProcessingBytes {
+		return nil, photo.ErrTooDemanding
 	}
 	img, err := decodeImage(bytes.NewReader(data))
 	if err != nil {

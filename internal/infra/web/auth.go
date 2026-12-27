@@ -158,7 +158,7 @@ func (a *server) register(w http.ResponseWriter, r *http.Request) {
 
 func (a *server) createAccount(w http.ResponseWriter, r *http.Request, template, titleKey string) {
 	form := &authForm{Email: r.PostFormValue("email"), Name: r.PostFormValue("name")}
-	if !a.globalLimits.Allow(globalLimiterKey) {
+	if !a.clientLimits.Allow(a.clientKey(r)) {
 		form.Error = localizerFrom(r.Context()).T("error.too_many_attempts")
 		a.renderAuth(w, r, http.StatusTooManyRequests, template, titleKey, form)
 		return
@@ -196,8 +196,9 @@ func (a *server) loginForm(w http.ResponseWriter, r *http.Request) {
 
 func (a *server) login(w http.ResponseWriter, r *http.Request) {
 	form := &authForm{Email: r.PostFormValue("email"), Next: localPath(r.PostFormValue("next"))}
-	emailKey := "email:" + strings.ToLower(strings.TrimSpace(form.Email))
-	if !a.globalLimits.Allow(globalLimiterKey) || !a.loginLimits.Allow(emailKey) {
+	client := a.clientKey(r)
+	emailKey := client + " " + strings.ToLower(strings.TrimSpace(form.Email))
+	if !a.clientLimits.Allow(client) || !a.loginLimits.Allow(emailKey) {
 		form.Error = localizerFrom(r.Context()).T("error.too_many_attempts")
 		a.renderAuth(w, r, http.StatusTooManyRequests, "login.html", "auth.login.title", form)
 		return

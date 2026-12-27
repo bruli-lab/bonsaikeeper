@@ -2,6 +2,7 @@ package web_test
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"mime/multipart"
 	"net/http"
@@ -10,11 +11,14 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/bruli-lab/bonsaiKeeper/internal/app"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/photo"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/tree"
 	"github.com/bruli-lab/bonsaiKeeper/internal/domain/user"
+	"github.com/bruli-lab/go-core/cqs"
+	"github.com/bruli-lab/go-core/event"
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
 )
@@ -54,6 +58,11 @@ func photoFile(name string) upload {
 
 func (e *env) postFiles(t *testing.T, path string, files []upload, fetch bool) response {
 	t.Helper()
+	return serve(e.handler, e.newUpload(t, path, files, fetch))
+}
+
+func (e *env) newUpload(t *testing.T, path string, files []upload, fetch bool) *http.Request {
+	t.Helper()
 	var body bytes.Buffer
 	writer := multipart.NewWriter(&body)
 	require.NoError(t, writer.WriteField("note", "ignored"))
@@ -70,7 +79,7 @@ func (e *env) postFiles(t *testing.T, path string, files []upload, fetch bool) r
 		req.Header.Set("X-Requested-With", "fetch")
 	}
 	e.logIn(req)
-	return serve(e.handler, req)
+	return req
 }
 
 func jsonError(t *testing.T, resp response) string {
@@ -250,6 +259,11 @@ func TestHandler_UploadTreePhotos(t *testing.T) {
 		{
 			name: "too many pixels", files: []upload{photoFile("pano.jpg")}, commandErr: photo.ErrTooManyPixels,
 			expectedStatus: http.StatusUnprocessableEntity, expectedMessage: "«pano.jpg»: La foto té massa píxels (com a màxim 50 megapíxels).",
+		},
+		{
+			name: "a photo that needs too much memory", files: []upload{photoFile("print.png")}, commandErr: photo.ErrTooDemanding,
+			expectedStatus:  http.StatusUnprocessableEntity,
+			expectedMessage: "«print.png»: Aquesta foto necessita massa memòria per processar-la. Desa-la com a JPEG normal o amb menys píxels.",
 		},
 		{name: "an unknown tree", files: []upload{photoFile("a.jpg")}, commandErr: tree.ErrNotFound, expectedStatus: http.StatusNotFound},
 		{name: "an unknown tree and the script", files: []upload{photoFile("a.jpg")}, commandErr: tree.ErrNotFound, fetch: true, expectedStatus: http.StatusNotFound},
@@ -714,6 +728,47 @@ func TestHandler_ProductLabel(t *testing.T) {
 
 			require.Equal(t, tt.expectedStatus, resp.StatusCode)
 			require.Equal(t, tt.expectedLocation, resp.Header.Get("Location"))
+		})
+	}
+}
+
+func TestHandler_UploadsAtOnce(t *testing.T) {
+	t.Parallel()
+	const uploads, allowed = 8, 3
+	paths := map[string]struct {
+		path  string
+		field string
+	}{
+		"photos of a tree":   {path: treePath("/photos"), field: "photos"},
+		"labels of products": {path: "/products/" + uuid.NewString() + "/label", field: "label"},
+	}
+	for name, tt := range paths {
+		t.Run(`Given many `+name+` sent at once,
+		when they are uploaded,
+		then only a few are kept in memory and the others wait for their turn`, func(t *testing.T) {
+			t.Parallel()
+			e := newEnv(t, withTrees)
+			started, release := make(chan struct{}, uploads), make(chan struct{})
+			e.commands.HandleFunc = func(context.Context, cqs.Command) ([]event.Event, error) {
+				started <- struct{}{}
+				<-release
+				return nil, nil
+			}
+			statuses := make(chan int, uploads)
+			for range uploads {
+				req := e.newUpload(t, tt.path, []upload{{field: tt.field, name: "a.jpg", data: []byte("image")}}, false)
+				go func() { statuses <- serve(e.handler, req).StatusCode }()
+			}
+			for range allowed {
+				<-started
+			}
+
+			require.Never(t, func() bool { return len(started) > 0 }, 200*time.Millisecond, 10*time.Millisecond)
+			close(release)
+
+			for range uploads {
+				require.Equal(t, http.StatusSeeOther, <-statuses)
+			}
 		})
 	}
 }

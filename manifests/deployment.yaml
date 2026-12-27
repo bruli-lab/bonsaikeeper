@@ -88,6 +88,9 @@ spec:
             - name: PUBLIC_URL
               value: https://bonsai.bru-li.me
 
+            - name: CLIENT_IP_HEADER
+              value: CF-Connecting-IP
+
             - name: STORAGE_ENDPOINT
               valueFrom:
                 secretKeyRef:

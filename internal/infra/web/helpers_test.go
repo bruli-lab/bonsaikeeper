@@ -33,46 +33,47 @@ import (
 )
 
 type envOptions struct {
-	deletedTrees  []app.TreeView
-	readiness     web.ReadinessChecker
-	setupRequired bool
-	registration  bool
-	reminders     bool
-	diagnosis     bool
-	backups       bool
-	backup        app.BackupView
-	copies        app.CopiesView
-	copy          app.CopyContentView
-	commandErrs   map[string]error
-	queryErr      error
-	admin         bool
-	species       []app.SpeciesView
-	products      []app.ProductView
-	trees         []app.TreeView
-	photos        []app.PhotoView
-	files         map[uuid.UUID]string
-	applications  []app.ApplicationView
-	schedules     []app.ScheduleView
-	calendar      []app.CalendarEntry
-	dashboard     app.DashboardView
-	cases         []app.CaseView
-	problems      []app.ProblemView
-	knowledge     app.KnowledgeView
-	advice        app.CaseAdviceView
-	works         []app.WorkView
-	planned       []app.WorkView
-	alerts        app.AlertsView
-	alertCount    int
-	templates     []app.WorkTemplateView
-	memos         []app.MemoView
-	doneMemos     []app.DoneMemoView
-	plans         []app.FeedingPlanView
-	rules         []app.RuleView
-	ruleAdvice    app.ApplicationAdviceView
-	replaced      []app.ReplacedScheduleView
-	export        app.ExportView
-	exportErr     error
-	photoErrs     map[uuid.UUID]error
+	deletedTrees   []app.TreeView
+	readiness      web.ReadinessChecker
+	setupRequired  bool
+	registration   bool
+	reminders      bool
+	diagnosis      bool
+	backups        bool
+	clientIPHeader string
+	backup         app.BackupView
+	copies         app.CopiesView
+	copy           app.CopyContentView
+	commandErrs    map[string]error
+	queryErr       error
+	admin          bool
+	species        []app.SpeciesView
+	products       []app.ProductView
+	trees          []app.TreeView
+	photos         []app.PhotoView
+	files          map[uuid.UUID]string
+	applications   []app.ApplicationView
+	schedules      []app.ScheduleView
+	calendar       []app.CalendarEntry
+	dashboard      app.DashboardView
+	cases          []app.CaseView
+	problems       []app.ProblemView
+	knowledge      app.KnowledgeView
+	advice         app.CaseAdviceView
+	works          []app.WorkView
+	planned        []app.WorkView
+	alerts         app.AlertsView
+	alertCount     int
+	templates      []app.WorkTemplateView
+	memos          []app.MemoView
+	doneMemos      []app.DoneMemoView
+	plans          []app.FeedingPlanView
+	rules          []app.RuleView
+	ruleAdvice     app.ApplicationAdviceView
+	replaced       []app.ReplacedScheduleView
+	export         app.ExportView
+	exportErr      error
+	photoErrs      map[uuid.UUID]error
 }
 
 type env struct {
@@ -134,6 +135,7 @@ func newEnv(t *testing.T, change func(o *envOptions)) *env {
 		BackupsEnabled:      opts.backups,
 		DiagnosisEnabled:    opts.diagnosis,
 		DiagnosisTimeout:    time.Minute,
+		ClientIPHeader:      opts.clientIPHeader,
 		Log:                 slog.New(slog.DiscardHandler),
 	})
 	require.NoError(t, err)
